@@ -373,10 +373,14 @@ class PairProcessor:
             except ReadBackMismatch as e:
                 raise PairFailed(f"the {k} record for save {i} did not read back to its hash") from e
             _fsync_dir(st.root)
+            if fence is not None:
+                fence()                        # each commit is inside the deadline, or the try fails
         entry = {"i": i, "seal": seal, **{k: digest_of(envs[k]) for k in PASSES}, "products": products_enc}
         bad = self.check(entry, path, prev)
         if bad:
             raise PairFailed("; ".join(bad))
+        if fence is not None:
+            fence()
         return entry
 
     def check(self, entry, path, prev):

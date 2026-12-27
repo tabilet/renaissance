@@ -244,6 +244,7 @@ class Segment2Runner:
             raise ValueError(f"segment-2 journal lacks {missing}")
         if state["identity"] != self.identity:
             raise ValueError("the journal is another run's (identity)")
+        self._load_guard(state)                       # before any shared record is touched or debited
         bad = self._schedule_problems()
         done, resume = state["done"], state["resume"]
         tr = self.identity.get("transition")
@@ -334,7 +335,15 @@ class Segment2Runner:
         for c in state["checks"].values():
             for t in (c or {}).get("tries", []):
                 if t.get("state") == "started" and isinstance(t.get("key"), str) and isinstance(t.get("t0"), (int, float)):
-                    self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
+                    if t.get("worker"):           # its journaled debits, then the time since the last
+                        ds = [d for d in t.get("debits", []) if isinstance(d, dict)]
+                        for d in ds:
+                            self.charge(d["s"], d["key"])
+                        until = ds[-1]["until"] if ds else t["t0"]
+                        self.charge(max(0.0, self.clock() - until),
+                                    t["key"] if not ds else f"{t['key']}/recovery-{len(ds)}")
+                    else:
+                        self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
 
     def _reauthenticated(self, entries):
         """The journaled pairs that still hold, re-checked from their records (never from a
@@ -364,6 +373,43 @@ class Segment2Runner:
             raise ValueError("a released save has no processed record")
         return ok
 
+    def _load_guard(self, state):
+        """On reload, before any mutation or debit: an open worker record, or a worker's started
+        try, needs this runner's analysis worker; the record must reconcile (nothing of it can
+        run) and be bound to its journaled try (Dots, Dec 27 04:35 UTC, item 4)."""
+        from experiments.stg04_3d.driver import worker as wk
+        checks = state.get("checks") if isinstance(state.get("checks"), dict) else {}
+        worker_tries = [t for c in checks.values() for t in (c or {}).get("tries", [])
+                        if isinstance(t, dict) and t.get("worker") and t.get("state") == "started"]
+        opened = os.path.exists(os.path.join(self.root, wk.RECORD))
+        if not (opened or worker_tries):
+            return
+        if self.analysis is None:
+            self.pause("a worker record or a worker's try is open, and this runner has no analysis worker")
+        if opened:
+            done = state.get("done") if isinstance(state.get("done"), list) else []
+            processed = state.get("processed") if isinstance(state.get("processed"), list) else []
+            self.analysis.clear(self._try_of(checks, done, processed))
+
+    def _debit(self, t, end, key):
+        """A worker try's debit: its intent (key, seconds, interval end) journaled first, then the
+        keyed ledger charged, so a replay after any cut charges each interval once and loses none
+        (Dots, Dec 27 04:35 UTC, item 3)."""
+        until = t["debits"][-1]["until"] if t.get("debits") else t["t0"]
+        d = {"key": key, "s": max(0.0, end - until), "until": max(end, until)}
+        t.setdefault("debits", []).append(d)
+        self._save()
+        self.charge(d["s"], d["key"])
+
+    def _charge_worker_try(self, t):
+        """Everything a worker try has cost up to now: the debits already journaled are replayed
+        (the ledger refuses a key twice), and the time since the last one is debited under the
+        try's key, or under its next recovery key once the try's own key has been debited."""
+        for d in t.get("debits", []):
+            self.charge(d["s"], d["key"])
+        n = len(t.get("debits", []))
+        self._debit(t, self.clock(), t["key"] if n == 0 else f"{t['key']}/recovery-{n}")
+
     def _analysis_clear(self):
         """Before any launch, adoption, release or success: no worker record of the analysis is
         left unresolved (overlap step 2b-1; Dots' Crosswalk answers, Dec 26 16:12 and 16:25 UTC)."""
@@ -379,14 +425,21 @@ class Segment2Runner:
         if self.charge is None or self.remaining_s is None:
             raise ValueError("a run with an analysis worker needs its budget and its keyed ledger")
 
+        self.analysis.clear(self._try_of(self.checks, self.done, self.processed))
+
+    def _try_of(self, checks, done, processed):
         def try_of(key):
-            for save, c in self.checks.items():
+            for save, c in checks.items():
                 for t in c.get("tries", []):
                     if t.get("key") == key:
                         i = int(save)
-                        return i, t, (self.done[i]["digest"] if i < len(self.done) else None)
+                        if i >= len(done):
+                            return None
+                        prev = processed[i - 1] if 0 < i <= len(processed) else None
+                        return {"save": i, "t": t, "seal": done[i].get("digest"),
+                                "path": self._abs(done[i]["path"]), "prev": prev}
             return None
-        self.analysis.clear(try_of)
+        return try_of
 
     def _process_through(self, k):
         """Process saves len(processed) .. k in order, each under the check rule, made durable
@@ -431,10 +484,13 @@ class Segment2Runner:
                     except _processing().PairFailed as e:   # the verdict names the try's own failure
                         t["state"], why = "failed", str(e)
                     t["why"] = why or t.get("why")
-                    if self.charge is not None:       # charged under its key in every outcome
-                        self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
                     if t.get("worker"):
+                        if t["state"] in ("failed", "interrupted"):
+                            self.processor.set_aside(i, t["key"])   # stores with no on-time receipt
+                        self._charge_worker_try(t)    # the whole try, recovery included, once
                         self.analysis.release(t["key"])
+                    elif self.charge is not None:     # charged under its key in every outcome
+                        self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
                     if entry:
                         self.processed.append(entry)
                     if t["state"] == "source changed":
@@ -457,16 +513,17 @@ class Segment2Runner:
                 raise chain.Failure(f"the analysis of save {i} failed twice: {c['terminal']}")
             attempt = "first" if not this_run else "retry"
             n = len(tries) + 1                        # a replay after a damaged record is a new try
-            if self.analysis is not None and self.remaining_s() <= 0:
-                self.pause("no time left on the run's budget for the analysis worker")   # nothing journaled
-            t = {"attempt": attempt, "key": f"process-{i}-{n}-{attempt}", "state": "started", "t0": self.clock(),
-                 "run": run}
-            if self.analysis is not None:
-                t["worker"] = True
             if prev is not None and self.processor.check(prev, self._abs(self.done[i - 1]["path"]),
                                                          self.processed[-2] if len(self.processed) > 1 else None):
                 self._drop_from(i - 1)                # the save before no longer holds: replay it
                 continue
+            if self.analysis is not None and not self.analysis.can_start(self.remaining_s()):
+                # checked just before the durable start: nothing is journaled, no miss is counted
+                self.pause("too little time left on the run's budget for the analysis worker")
+            t = {"attempt": attempt, "key": f"process-{i}-{n}-{attempt}", "state": "started", "t0": self.clock(),
+                 "run": run}
+            if self.analysis is not None:
+                t["worker"] = True
             tries.append(t)
             self._save()                              # the intent, before any work
             self._hook("process-started")
@@ -487,7 +544,9 @@ class Segment2Runner:
                     changed = e
                 elif isinstance(e, _processing().PredecessorChanged):
                     t["state"], t["why"] = "predecessor changed", why
-            if self.charge is not None:               # every outcome is charged under its key
+            if self.analysis is not None:
+                self._debit(t, self.clock(), t["key"])   # the whole try, journaled then charged
+            elif self.charge is not None:             # every outcome is charged under its key
                 self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
             self._hook("process-charged")
             if self.analysis is not None:             # the worker's record settles under that key
@@ -603,8 +662,8 @@ class Segment2Runner:
     def drain(self):
         """The final drain: every save processed, in order."""
         if self.processor is not None:
-            self._recover(self.adapter_for(len(self.sched["saves"]) - 1))
             self._analysis_clear()
+            self._recover(self.adapter_for(len(self.sched["saves"]) - 1))
             self._ended()
             bad3 = self._condition3_problems()
             if bad3:
@@ -661,8 +720,8 @@ class Segment2Runner:
         """True once every save is done and nothing is left open: an attempt a crash left after
         the last promotion is reconciled, charged once and closed, and the volume inventoried."""
         a = self.adapter_for(len(self.sched["saves"]) - 1)
-        self._recover(a)
         self._analysis_clear()                    # no success over an unresolved worker
+        self._recover(a)
         from experiments.stg04_3d.driver import worker as wk
         if os.path.exists(os.path.join(self.root, wk.RECORD)):
             return False                          # a worker record not yet settled and closed
@@ -678,8 +737,8 @@ class Segment2Runner:
             raise ValueError("every save is done; call complete()")
         i = ss.next_index(self.sched, [x["i"] for x in self.done])
         a = self.adapter_for(i)
+        self._analysis_clear()                    # the worker's ownership first, before any release
         self._recover(a)
-        self._analysis_clear()
         self._ended()                             # a third launch is never made
         bad3 = self._condition3_problems()
         if bad3:
@@ -715,6 +774,9 @@ class Segment2Runner:
         crashed = False
         if a.current_attempt() is not None:           # never launch over an open attempt
             self.pause("an attempt's in-flight record is still open")
+        from experiments.stg04_3d.driver import worker as wk
+        if os.path.exists(os.path.join(self.root, wk.RECORD)):
+            self.pause("an analysis worker's record is not yet settled and closed")
         try:
             try:
                 out = a.invoke(src, max(0.0, deadline - self.clock()))

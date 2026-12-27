@@ -160,6 +160,15 @@ def pin(pid):
         return None
 
 
+def is_subreaper():
+    """Whether this process is a child subreaper now (PR_GET_CHILD_SUBREAPER)."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    v = ctypes.c_int(0)
+    if libc.prctl(37, ctypes.byref(v), 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "PR_GET_CHILD_SUBREAPER")
+    return bool(v.value)
+
+
 def _subreaper(on=True):
     """Make this controller the reaper of its orphaned descendants (PR_SET_CHILD_SUBREAPER), so a
     worker's descendants whose parent exits stay below the controller instead of passing to init.
@@ -333,6 +342,7 @@ class WorkerOwner:
         self.listdir = listdir
         self.group_empty = group_empty or _group_empty
         self.subreaper = lambda on=True: _subreaper(on)
+        self.monotonic = time.monotonic
         self.reap_zombies = lambda n, held, skip: _reap_own_zombies(n, held, skip, self.proc)
         self.popen, self.grace_s, self.sleep = popen, grace_s, sleep
         self.hook = hook or (lambda point: None)
@@ -411,10 +421,10 @@ class WorkerOwner:
                 if h is not None:
                     h.send(signal.SIGKILL)
                     h.close()
-                try:
-                    p.wait(timeout=self.grace_s)   # bounded: an unresolved child is left to the scan
-                except subprocess.TimeoutExpired:
-                    pass
+            try:
+                p.wait(timeout=self.grace_s)   # collected (it never passed the gate); bounded
+            except subprocess.TimeoutExpired:
+                pass                           # left to the scan
             return p                           # left spawning: resolved by the scan and window
         self._write(dict(rec, state="running", pid=p.pid, sid=p.pid, start_identity=st[3]))
         self.hook("bound")
@@ -596,13 +606,12 @@ class WorkerOwner:
             for h, _ in c:
                 h.send(sig)
                 h.close()
-            waited = 0.0
-            while waited < self.grace_s:       # an exiting member can read as unknown for a moment
+            t0 = self.monotonic()
+            while self.monotonic() - t0 < self.grace_s:   # real elapsed, not counted sleeps
                 left = self.owners(rec)
                 if left == []:
                     return left
                 self.sleep(0.1)
-                waited += 0.1
         return self.owners(rec)
 
     # -- resolution ----------------------------------------------------------------------------
@@ -685,5 +694,7 @@ class WorkerOwner:
         self.hook("removed")
         if getattr(self, "_reaping", False):
             self.subreaper(False)              # orphans below the controller go to init again
+            if self.subreaper is not None and self.proc == "/proc" and is_subreaper():
+                raise RuntimeError("the controller could not stop being its workers' reaper")
             self._reaping = False
         return True

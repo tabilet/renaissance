@@ -51,13 +51,75 @@ import time
 from experiments.stg04_3d.driver import worker as w
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-SPEC_FIELDS = {"key", "save", "nonce", "bind", "path", "seal", "prev", "factory", "factory_args"}
-BIND_FIELDS = {"t0", "run", "path", "seal", "prev"}
+BODY_FIELDS = {"key", "save", "path", "seal", "prev", "t0", "run", "factory", "factory_args"}
+SPEC_FIELDS = BODY_FIELDS | {"nonce", "bind"}
+BIND_FIELDS = {"t0", "run", "path", "seal", "prev", "spec"}
 OK, FAILED, BROKEN, SOURCE, PREDECESSOR = 0, 1, 2, 3, 4
 OUTCOMES = {OK: "ok", FAILED: "failed", BROKEN: "broken", SOURCE: "source", PREDECESSOR: "predecessor"}
 RESERVE_FRACTION = 0.25
 RESERVE_MAX_S = 3600.0
-VERDICT_FIELDS = {"key", "nonce", "deadline", "exit", "timed_out", "late", "stray", "outcome"}
+VERDICT_FIELDS = {"key", "nonce", "deadline", "spec", "exit", "timed_out", "late", "stray", "outcome"}
+RECEIPT_FIELDS = {"key", "nonce", "deadline", "spec", "reducer", "reference", "completed"}
+EXIT_OF = {"ok": OK, "failed": FAILED, "broken": BROKEN, "source": SOURCE, "predecessor": PREDECESSOR}
+
+
+def spec_digest(body):
+    """The SHA-256 of a spec's body (every input of the try, and the factory and its arguments)."""
+    import hashlib
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def verdict_problems(v):
+    """Whether a verdict is whole and its outcome agrees with its exit and flags."""
+    import math
+    if not isinstance(v, dict) or set(v) != VERDICT_FIELDS:
+        return ["fields"]
+    p = []
+    if not (isinstance(v["deadline"], (int, float)) and not isinstance(v["deadline"], bool)
+            and math.isfinite(v["deadline"])):
+        p.append("deadline")
+    flags = (v["timed_out"], v["late"], v["stray"])
+    if not all(isinstance(f, bool) for f in flags) or sum(flags) > 1:
+        p.append("flags")
+    o, code = v["outcome"], v["exit"]
+    if o in EXIT_OF:
+        if code != EXIT_OF[o] or any(flags):
+            p.append("outcome")
+    elif o == "timeout":
+        if not v["timed_out"]:
+            p.append("outcome")
+    elif o == "late":
+        if not v["late"]:
+            p.append("outcome")
+    elif o == "stray":
+        if not v["stray"]:
+            p.append("outcome")
+    elif o == "unknown":
+        if any(flags) or code in EXIT_OF.values():
+            p.append("outcome")
+    else:
+        p.append("outcome")
+    return p
+
+
+def _no_clobber(path, obj):
+    """Write once: an identical replay is accepted, a different one refuses."""
+    body = json.dumps(obj, sort_keys=True, indent=1)
+    if os.path.exists(path):
+        with open(path) as f:
+            if f.read() != body:
+                raise RuntimeError(f"a different {os.path.basename(path)} already exists")
+    else:
+        tmp = path + ".new"
+        with open(tmp, "w") as f:
+            f.write(body)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            os.link(tmp, path)
+        finally:
+            os.remove(tmp)
+    w._fsync_dir(os.path.dirname(path))
 
 
 def _spec_problems(spec):
@@ -69,8 +131,10 @@ def _spec_problems(spec):
         p.append("key or save")
     if not (isinstance(spec["path"], str) and isinstance(spec["seal"], str) and isinstance(spec["nonce"], str)):
         p.append("path, seal or nonce")
+    body = {k: spec[k] for k in BODY_FIELDS}
     if not (isinstance(spec["bind"], dict) and set(spec["bind"]) == BIND_FIELDS
-            and all(spec["bind"][k] == spec[k] for k in ("path", "seal", "prev"))):
+            and all(spec["bind"][k] == spec[k] for k in ("path", "seal", "prev", "t0", "run"))
+            and spec["bind"]["spec"] == spec_digest(body)):
         p.append("binding")
     if not (isinstance(spec["factory"], str) and spec["factory"].count(":") == 1
             and isinstance(spec["factory_args"], dict)):
@@ -110,10 +174,6 @@ def _atomic_json(path, obj):
     w._atomic_json(path, obj)
 
 
-def reserve_s(allowance_s):
-    return min(RESERVE_MAX_S, RESERVE_FRACTION * max(0.0, allowance_s))
-
-
 def _exited(pid):
     """(code, status) once the child has exited, without waiting for it; None while it runs."""
     try:
@@ -127,13 +187,14 @@ def _exited(pid):
 
 class WorkerAnalysis:
     def __init__(self, processor, owner, factory, factory_args, remaining_s, clock=time.time,
-                 poll_s=0.2, sleep=time.sleep, python=sys.executable, cwd=REPO, hook=None):
+                 poll_s=0.2, sleep=time.sleep, python=sys.executable, cwd=REPO, hook=None,
+                 monotonic=time.monotonic):
         if remaining_s is None:
             raise ValueError("a worker runs only on a run's budget")
         self.processor, self.owner = processor, owner
         self.factory, self.factory_args = factory, dict(factory_args)
         self.remaining_s, self.clock, self.poll_s, self.sleep = remaining_s, clock, poll_s, sleep
-        self.python, self.cwd = python, cwd
+        self.python, self.cwd, self.monotonic = python, cwd, monotonic
         self.hook = hook or (lambda point: None)
         self.specs = os.path.join(owner.root, "worker-specs")
         self.verdicts = os.path.join(owner.root, "worker-verdicts")
@@ -142,48 +203,108 @@ class WorkerAnalysis:
         from experiments.stg04_3d.driver import chain
         raise chain.StopRun(why)
 
-    # -- the verdict ---------------------------------------------------------------------------
-    def verdict(self, key):
-        """The parent's durable verdict on the try's worker, or None when there is none whole."""
-        p = os.path.join(self.verdicts, str(key) + ".json")
+    # -- the try's inputs ----------------------------------------------------------------------
+    def body(self, key, i, path, seal, prev, t0, run):
+        return {"key": key, "save": i, "path": path, "seal": seal, "prev": prev, "t0": t0, "run": run,
+                "factory": self.factory, "factory_args": self.factory_args}
+
+    def reserve_s(self, allowance_s):
+        """Kept inside the absolute deadline for cleanup and the parent's checks: at least three
+        grace periods, else a quarter of the allowance, at most an hour."""
+        return max(3 * self.owner.grace_s, min(RESERVE_MAX_S, RESERVE_FRACTION * max(0.0, allowance_s)))
+
+    def can_start(self, left_s):
+        allowance = min(w.DAY_S, left_s)
+        return allowance > self.reserve_s(allowance)
+
+    # -- the record, open or archived ----------------------------------------------------------
+    def record_of(self, key):
+        rec = self.owner.record()
+        if rec is not None and rec["key"] == key:
+            return rec
+        p = os.path.join(self.owner.root, "workers", str(key) + ".json")
         try:
             with open(p) as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            return None
+        return rec if not w.record_problems(rec) and rec.get("key") == key else None
+
+    # -- the verdict and the acceptance receipt ------------------------------------------------
+    def verdict(self, key):
+        """The parent's verdict on the try's worker, authenticated against the try's own record
+        (open or archived): the same nonce, deadline and spec, and an outcome that agrees with its
+        exit and flags. None when there is no such verdict."""
+        try:
+            with open(os.path.join(self.verdicts, str(key) + ".json")) as f:
                 v = json.load(f)
         except (OSError, ValueError):
             return None
-        known = set(OUTCOMES.values()) | {"timeout", "late", "stray", "unknown"}
-        if not isinstance(v, dict) or set(v) != VERDICT_FIELDS or v["key"] != key or v["outcome"] not in known \
-                or not isinstance(v["deadline"], (int, float)):
+        rec = self.record_of(key)
+        if rec is None or verdict_problems(v) or v["key"] != key or v["nonce"] != rec["nonce"] \
+                or v["deadline"] != rec["deadline"] or v["spec"] != rec["bind"].get("spec"):
             return None
         return v
 
     def _write_verdict(self, key, rec, **kw):
         os.makedirs(self.verdicts, exist_ok=True)
-        _atomic_json(os.path.join(self.verdicts, key + ".json"),
-                     dict(kw, key=key, nonce=rec["nonce"], deadline=rec["deadline"]))
+        _no_clobber(os.path.join(self.verdicts, key + ".json"),
+                    dict(kw, key=key, nonce=rec["nonce"], deadline=rec["deadline"], spec=rec["bind"]["spec"]))
+
+    def receipt(self, key, entry=None):
+        """The parent's on-time acceptance receipt for the try, authenticated like its verdict
+        and, given an entry, naming that entry's two digests. None when there is none."""
+        try:
+            with open(os.path.join(self.verdicts, str(key) + ".accepted.json")) as f:
+                r = json.load(f)
+        except (OSError, ValueError):
+            return None
+        rec = self.record_of(key)
+        if rec is None or not isinstance(r, dict) or set(r) != RECEIPT_FIELDS or r["key"] != key \
+                or r["nonce"] != rec["nonce"] or r["deadline"] != rec["deadline"] \
+                or r["spec"] != rec["bind"].get("spec") or not isinstance(r["completed"], (int, float)) \
+                or not r["completed"] < rec["deadline"]:
+            return None
+        if entry is not None and (r["reducer"] != entry.get("reducer") or r["reference"] != entry.get("reference")):
+            return None
+        return r
+
+    def _accept(self, key, rec, entry):
+        """Record the on-time completion of the pair, or refuse a late one (no receipt)."""
+        from experiments.stg04_3d.driver import processing as pr
+        now = self.clock()
+        if not now < rec["deadline"]:
+            raise pr.PairFailed("the try reached its absolute deadline before its pair was accepted")
+        _no_clobber(os.path.join(self.verdicts, key + ".accepted.json"),
+                    {"key": key, "nonce": rec["nonce"], "deadline": rec["deadline"], "spec": rec["bind"]["spec"],
+                     "reducer": entry["reducer"], "reference": entry["reference"], "completed": now})
+        self.hook("accepted")
+        return entry
 
     def fence(self, deadline):
         from experiments.stg04_3d.driver import processing as pr
 
         def check():
-            if self.clock() >= deadline:
+            if not self.clock() < deadline:
                 raise pr.PairFailed("the try reached its absolute deadline before its pair was committed")
         return check
 
     # -- before anything else ------------------------------------------------------------------
     def clear(self, try_of):
-        """See the module notes. try_of(key) -> (save, try dict, save's seal) or None."""
+        """See the module notes. try_of(key) -> {"save", "t", "seal", "path", "prev"} or None."""
         got = self.owner.reconcile()           # raises StopRun while anything may run
         if got is None:
             return None
         rec = self.owner.record()
         found = try_of(rec["key"])
-        b = rec["bind"]
         if found is None:
             self._pause(f"the worker record of {rec['key']} names no journaled try")
-        save, t, seal = found
-        if save != rec["save"] or set(b) != BIND_FIELDS or b["t0"] != t.get("t0") \
-                or b["run"] != t.get("run", 0) or b["seal"] != seal:
+        t, b = found["t"], rec["bind"]
+        want = spec_digest(self.body(rec["key"], found["save"], found["path"], found["seal"], found["prev"],
+                                     t.get("t0"), t.get("run", 0)))
+        if found["save"] != rec["save"] or set(b) != BIND_FIELDS or rec["started"] != t.get("t0") \
+                or b["t0"] != t.get("t0") or b["run"] != t.get("run", 0) or b["seal"] != found["seal"] \
+                or b["path"] != found["path"] or b["prev"] != found["prev"] or b["spec"] != want:
             self._pause(f"the worker record of {rec['key']} is not bound to its journaled try")
         if t.get("state") == "started":
             return got                         # the runner settles it once the try is charged
@@ -196,16 +317,15 @@ class WorkerAnalysis:
     def run(self, i, path, seal, prev, attempt, authenticate=None, started=None, run=0):
         from experiments.stg04_3d.driver import processing as pr
         left = self.remaining_s()
-        if left <= 0:
-            self._pause("no time left on the run's budget for the analysis worker")
-        bind = {"t0": started, "run": run, "path": path, "seal": seal, "prev": prev}
+        if not self.can_start(left):
+            self._pause("too little time left on the run's budget for the analysis worker")
+        body = self.body(attempt, i, path, seal, prev, started, run)
+        bind = {"t0": started, "run": run, "path": path, "seal": seal, "prev": prev, "spec": spec_digest(body)}
         rec = self.owner.begin(attempt, i, left, started=started, bind=bind)
-        work_end = rec["deadline"] - reserve_s(rec["deadline"] - rec["started"])
+        work_end = rec["deadline"] - self.reserve_s(rec["deadline"] - rec["started"])
         os.makedirs(self.specs, exist_ok=True)
         spec = os.path.join(self.specs, attempt + ".json")
-        _atomic_json(spec, {"key": attempt, "save": i, "nonce": rec["nonce"], "bind": bind, "path": path,
-                            "seal": seal, "prev": prev, "factory": self.factory,
-                            "factory_args": self.factory_args})
+        _atomic_json(spec, dict(body, nonce=rec["nonce"], bind=bind))
         if self.clock() >= work_end:
             self._write_verdict(attempt, rec, exit=None, timed_out=True, late=False, stray=False, outcome="timeout")
             self.owner.reconcile()
@@ -243,32 +363,34 @@ class WorkerAnalysis:
                    else OUTCOMES.get(code, "unknown"))
         self._write_verdict(attempt, rec, exit=code, timed_out=timed_out, late=late, stray=stray, outcome=outcome)
         self.hook("verdict")
-        self._settled_owners()
+        self._settled_owners(rec)
         return self._act(i, path, seal, prev, attempt, authenticate, self.verdict(attempt))
 
-    def _settled_owners(self):
+    def _settled_owners(self, rec):
         """Reconcile the record, giving members that are still exiting the owner's grace period
-        (bounded, inside the reserve); then StopRun if anything may still run."""
+        in real elapsed time, and never past the absolute deadline; then StopRun (the record kept)
+        if anything may still run."""
         from experiments.stg04_3d.driver import chain
-        waited = 0.0
+        t0 = self.monotonic()
         while True:
             try:
                 return self.owner.reconcile()
             except chain.StopRun:
-                if waited >= self.owner.grace_s:
+                if self.monotonic() - t0 >= self.owner.grace_s or not self.clock() < rec["deadline"]:
                     raise
                 self.sleep(0.1)
-                waited += 0.1
 
     def _act(self, i, path, seal, prev, attempt, authenticate, v):
         """What a verdict means, checked by the parent itself."""
         from experiments.stg04_3d.driver import processing as pr
         if v is None:
-            raise pr.PairFailed(f"the analysis worker of {attempt} left no whole verdict")
+            raise pr.PairFailed(f"the analysis worker of {attempt} left no authenticated verdict")
         o = v["outcome"]
         if o == "ok":
-            return self.processor.publish(i, path, seal, prev, attempt, authenticate=authenticate,
-                                          fence=self.fence(v["deadline"]))
+            rec = self.record_of(attempt)
+            entry = self.processor.publish(i, path, seal, prev, attempt, authenticate=authenticate,
+                                           fence=self.fence(v["deadline"]))
+            return self._accept(attempt, rec, entry)
         if o == "source":
             bad = authenticate() if authenticate is not None else ["no check of the dump"]
             if bad:
@@ -285,16 +407,23 @@ class WorkerAnalysis:
         raise pr.PairFailed(f"the analysis worker of {attempt} {what}")
 
     def recover(self, i, path, seal, prev, key, authenticate):
-        """A try a death left started: its result is eligible only with an "ok" verdict, and is
-        then adopted under the same fence; a typed verdict is re-checked; with no verdict, or any
-        other, nothing is adopted. Returns the entry or None (interrupted); raises as `_act` does,
-        with PairFailed for a verdict that names the try's own failure."""
+        """A try a death left started. Stored records already there are its result only with its
+        on-time acceptance receipt naming them; otherwise, with an "ok" verdict, the pair is
+        published again under the same fence and accepted; a typed verdict is re-checked; with no
+        authenticated verdict nothing is adopted. Returns the entry or None (interrupted); raises
+        as `_act` does, PairFailed for the try's own failure or for stores with no receipt."""
+        from experiments.stg04_3d.driver import processing as pr
+        stored = {k: self.processor._stored(k, i) for k in pr.PASSES}
+        if any(v is not None for v in stored.values()):
+            if any(v is None for v in stored.values()):
+                raise pr.PairFailed(f"try {key} left an incomplete pair and no acceptance")
+            entry = self.processor.adopt(i, path, seal, prev, key, authenticate=authenticate)
+            if entry is None or self.receipt(key, entry) is None:
+                raise pr.PairFailed(f"try {key}'s stored pair has no on-time acceptance receipt")
+            return entry
         v = self.verdict(key)
         if v is None:
             return None
-        if v["outcome"] == "ok":
-            return self.processor.adopt(i, path, seal, prev, key, authenticate=authenticate,
-                                        fence=self.fence(v["deadline"]))
         return self._act(i, path, seal, prev, key, authenticate, v)
 
     def release(self, key):

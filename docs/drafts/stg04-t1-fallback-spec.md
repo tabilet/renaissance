@@ -1357,7 +1357,22 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   are claims the parent re-checks: confirmed, terminal or replayed; unconfirmed, a miss. (5) The
   leader is waited for last, by its own Popen, after its group's dead members (anchored); live
   descendants after its exit are reaped and make the verdict ineligible; the controller's
-  subreaper setting is undone when the record closes.
+  subreaper setting is undone when the record closes. Second revise (Dots 04:35 UTC): a verdict
+  counts only when it matches its own record (open or archived) in nonce, finite deadline and
+  spec digest, and its outcome agrees with its exit and flags; it is written once (an identical
+  replay accepted). The spec's body (every input, the factory and its arguments, the try's start
+  and run) is hashed into the record's binding, and the parent requires that binding, the
+  record's start, path and predecessors to equal its own for the journaled try. Every commit,
+  and the check after read-back, is fenced; the parent then writes an on-time acceptance
+  receipt naming both digests, and on restart stored records are the try's only with that
+  receipt (otherwise a miss, set aside). A worker try's debits are journaled before the ledger
+  is charged; a recovery after the try's own debit is charged under its next recovery key, so no
+  interval is lost or doubled. The budget is checked again just before the try is journaled, and
+  the reserve is at least three grace periods. On reload, the worker's ownership and binding are
+  settled before any shared record is touched or anything debited; step, drain and complete
+  settle it before the launch's own recovery, and no launch is made over a record not yet
+  closed. Cleanup waits are bounded in real elapsed time and by the absolute deadline; an early
+  exit before the bind is collected; the undoing of the subreaper is checked.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

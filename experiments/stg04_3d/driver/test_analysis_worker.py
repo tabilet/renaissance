@@ -108,11 +108,11 @@ class Worker(Processing):
         return self.r
 
     def restarted(self, plans, kind="ok", analysis=True):
-        again = self.proc_runner(FakeEnzo(plans), self.processor()).load(self.read())
+        again = self.proc_runner(FakeEnzo(plans), self.processor())
         self.led = self.wire(again)
         if analysis:
             self.analysis(again, kind)
-        return again
+        return again.load(self.read())        # the worker's ownership is settled inside load
 
     def archived(self, key):
         p = os.path.join(self.root, "workers", key + ".json")
@@ -188,7 +188,9 @@ class Runner(Worker):
         self.assertGreater(seen["t_publish"], rec["reconciled"])
         self.assertGreater(self.led.used_s - before, rec["charge_s"])   # parent time included
         self.assertEqual(self.r.analysis.verdict(KEY)["outcome"], "ok")
+        self.assertIsNotNone(self.r.analysis.receipt(KEY, self.r.processed[0]))
         self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+        self.assertFalse(w.is_subreaper())     # set for the worker, undone at its close, and checked
 
     def test_nothing_launches_over_a_live_worker(self):
         self.runner_with([["sample"], ["sample"]])
@@ -233,8 +235,12 @@ class Runner(Worker):
         owner = self.r.analysis.owner
         owner.begin(KEY, 0, 10 ** 6)
         p = owner.spawn(SLEEPER)
-        again = self.restarted([["sample"]], analysis=False)
         n, used = self.launches(), self.ledger().used_s
+        with self.assertRaises(chain.StopRun):  # refused at the reload itself
+            self.restarted([["sample"]], analysis=False)
+        again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+        self.wire(again)
+        again.done, again.resume, again.checks = self.r.done, self.r.resume, self.r.checks   # had it loaded
         for call in (again.step, again.complete):
             with self.assertRaises(chain.StopRun):
                 call()
@@ -251,9 +257,8 @@ class Runner(Worker):
         self.r.processor.publish = publish
         with self.assertRaises(s2.SimulatedCrash):
             self.r.step()
-        again = self.restarted([["sample"]], analysis=False)
-        with self.assertRaises(chain.StopRun):
-            again.step()                       # the open record, or the worker's started try
+        with self.assertRaises(chain.StopRun):  # the worker's started try, at the reload
+            self.restarted([["sample"]], analysis=False)
         self.assertFalse(self.stored())
 
     def cut(self, where):
@@ -283,39 +288,192 @@ class Runner(Worker):
         again.step()
         return again, died_used
 
-    def test_every_cut_charges_the_try_once_for_the_whole_try_and_adopts_only_its_own_result(self):
+    def test_every_cut_charges_each_interval_of_the_try_once_and_loses_none(self):
         for where in ("ended", "verdict", "publish", "process-charged", "archived", "removed"):
             with self.subTest(where):
                 self.tearDown()
                 self.setUp()
                 again, died_used = self.cut(where)
-                led = self.ledger()
-                self.assertEqual(led.keys.count(KEY), 1)
-                self.assertEqual(again.checks["0"]["tries"][0]["state"], "passed")
+                t = again.checks["0"]["tries"][0]
+                self.assertEqual(t["state"], "passed")
+                ds = t["debits"]
+                keys = self.ledger().keys
+                for d in ds:
+                    self.assertEqual(keys.count(d["key"]), 1)              # each interval once
+                self.assertAlmostEqual(sum(d["s"] for d in ds), ds[-1]["until"] - t["t0"])   # contiguous
+                self.assertEqual(ds[0]["key"], KEY)
+                if where in ("process-charged", "archived", "removed"):    # after the try's own debit
+                    self.assertEqual([d["key"] for d in ds], [KEY, KEY + "/recovery-1"])
+                    self.assertGreater(ds[1]["s"], 0)                      # the recovery is charged too
+                else:
+                    self.assertEqual([d["key"] for d in ds], [KEY])
+                    self.assertGreater(ds[0]["s"], self.archived(KEY)["charge_s"])   # the whole try
                 self.assertEqual(self.archived(KEY)["state"], "settled")
                 self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
-                if where in ("ended", "verdict", "publish"):
-                    # charged on recovery: the whole try, its downtime included, not the worker alone
-                    self.assertGreater(led.used_s - died_used, self.archived(KEY)["charge_s"])
 
-    def test_a_late_or_failed_verdict_with_a_complete_manifest_is_a_miss_and_never_adopted(self):
-        for outcome in ("late", "failed"):
-            with self.subTest(outcome):
+    def died_at_verdict(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+
+        def die(point):
+            if point == "verdict":
+                raise s2.SimulatedCrash("died after the verdict, before the try was journaled")
+        self.r.analysis.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        self.assertTrue(os.path.exists(os.path.join(self.root, "records", "attempts", KEY, "manifest.json")))
+        return os.path.join(self.root, "worker-verdicts", KEY + ".json")
+
+    def test_an_unauthenticated_verdict_is_no_authority(self):
+        for why, edit in (("nonce", lambda v: dict(v, nonce="0" * 32)),
+                          ("deadline", lambda v: dict(v, deadline=v["deadline"] + 3600)),
+                          ("no deadline", lambda v: dict(v, deadline=float("nan"))),
+                          ("ok but late", lambda v: dict(v, late=True)),
+                          ("ok but exit 1", lambda v: dict(v, exit=1)),
+                          ("spec", lambda v: dict(v, spec="0" * 64))):
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                vp = self.died_at_verdict()
+                v = json.load(open(vp))
+                self.assertEqual(v["outcome"], "ok")
+                os.remove(vp)
+                with open(vp, "w") as f:
+                    f.write(json.dumps(edit(v)))
+                again = self.restarted([["sample"]])
+                again.step()
+                tries = again.checks["0"]["tries"]
+                self.assertEqual(tries[0]["state"], "interrupted")         # the complete manifest is not adopted
+                self.assertEqual(tries[1]["state"], "passed")
+                self.assertIsNone(again.analysis.receipt(KEY))
+
+    def test_a_verdict_is_written_once(self):
+        vp = self.died_at_verdict()
+        v = json.load(open(vp))
+        a = self.r.analysis
+        with self.assertRaises(RuntimeError):
+            a._write_verdict(KEY, a.record_of(KEY), **{k: v[k] for k in ("exit", "timed_out", "late", "stray")},
+                             outcome="failed")
+        self.assertEqual(json.load(open(vp)), v)
+
+    def commit_crossing(self, which, crash=False):
+        """The absolute deadline passes during the reducer's or the reference's commit, or after
+        both read back and checked; with crash, the parent then dies before the try's outcome."""
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        proc = self.r.processor
+        crossed = []
+
+        def jump():
+            if not crossed:
+                crossed.append(1)
+                self.t[0] += 2 * w.DAY_S
+        if which in pr.PASSES:
+            st = proc.stores[which]
+            real = st.commit
+
+            def commit(*a, **k):
+                out = real(*a, **k)
+                jump()
+                return out
+            st.commit = commit
+        else:
+            real = proc.check
+
+            def check(*a, **k):
+                jump()
+                return real(*a, **k)
+            proc.check = check
+        if crash:
+            def die(point):
+                if point == "process-charged" and crossed:
+                    raise s2.SimulatedCrash("died after the late commit, before the outcome")
+            self.r.hook = die
+            with self.assertRaises(s2.SimulatedCrash):
+                self.r.step()
+            return self.restarted([["sample"]])
+        self.r.step()
+        return self.r
+
+    def test_a_deadline_crossed_in_any_commit_or_after_readback_accepts_nothing(self):
+        for which in ("reducer", "reference", "readback"):
+            for crash in (False, True):
+                with self.subTest(which=which, crash=crash):
+                    self.tearDown()
+                    self.setUp()
+                    r = self.commit_crossing(which, crash)
+                    if crash:
+                        r.step()
+                    tries = r.checks["0"]["tries"]
+                    self.assertEqual(tries[0]["state"], "failed")          # never accepted
+                    self.assertIsNone(r.analysis.receipt(KEY))
+                    self.assertEqual(tries[1]["state"], "passed")          # the retry's own pair
+                    self.assertIsNotNone(r.analysis.receipt(tries[1]["key"], r.processed[0]))
+                    ev = os.path.join(self.root, "records", "reducer", "evidence")
+                    self.assertTrue(any(KEY in f for f in os.listdir(ev)))  # the late records set aside
+
+    def test_a_stale_factory_path_or_start_is_not_the_try_s_record(self):
+        for why in ("factory", "start"):
+            with self.subTest(why):
                 self.tearDown()
                 self.setUp()
                 self.runner_with([["sample"], ["sample"], ["sample"]])
                 self.r.step()
 
                 def die(point):
-                    if point == "verdict":
-                        raise s2.SimulatedCrash("died after the verdict, before the try was journaled")
-                self.r.analysis.hook = die
+                    if point == "ended":
+                        raise s2.SimulatedCrash("died with the record open")
+                self.r.analysis.owner.hook = die
                 with self.assertRaises(s2.SimulatedCrash):
                     self.r.step()
-                self.assertTrue(os.path.exists(os.path.join(self.root, "records", "attempts", KEY, "manifest.json")))
-                vp = os.path.join(self.root, "worker-verdicts", KEY + ".json")
+                state = self.read()
+                if why == "start":
+                    state["checks"]["0"]["tries"][0]["t0"] += 1
+                    self.write(state)
+                used = self.ledger().used_s
+                again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+                self.wire(again)
+                self.analysis(again, kind="fail" if why == "factory" else "ok")
+                with self.assertRaises(chain.StopRun):
+                    again.load(self.read())
+                self.assertEqual(self.ledger().used_s, used)
+                self.assertTrue(os.path.exists(os.path.join(self.root, w.RECORD)))
+
+    def test_a_reload_with_an_unresolved_worker_touches_no_shared_record(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        self.r.step()                                      # save 0's pair, by a worker
+        st = self.r.processor.stores["reducer"]
+        path = os.path.join(st.root, "save0000.json")
+        with open(path, "a") as f:
+            f.write(" ")                                   # a damaged prefix record
+        before = open(path).read()
+        owner = self.r.analysis.owner
+        owner.begin("process-0-9-retry", 0, 10 ** 6)
+        p = owner.spawn(SLEEPER)
+        used = self.ledger().used_s
+        again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+        self.wire(again)
+        self.analysis(again)
+        with self.assertRaises(chain.StopRun):
+            again.load(self.read())
+        bare = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+        with self.assertRaises(chain.StopRun):
+            bare.load(self.read())                         # no analysis worker: refused just the same
+        self.assertEqual(open(path).read(), before)        # not set aside
+        self.assertEqual(self.ledger().used_s, used)
+        os.kill(p.pid, 9)
+        p.wait()
+
+    def test_a_late_or_failed_verdict_with_a_complete_manifest_is_a_miss_and_never_adopted(self):
+        for outcome in ("late", "failed"):
+            with self.subTest(outcome):
+                self.tearDown()
+                self.setUp()
+                vp = self.died_at_verdict()
                 v = json.load(open(vp))
                 v.update(outcome=outcome, exit=0 if outcome == "late" else 1, late=outcome == "late")
+                os.remove(vp)
                 aw._atomic_json(vp, v)
                 again = self.restarted([["sample"]])
                 again.step()
