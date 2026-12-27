@@ -390,3 +390,72 @@ coordinator, dual failure and crash recovery are part 3. No cap changes.
 2. Should refused preflight time become its own keyed interval in the union, as above, rather
    than a separate unkeyed sum?
 3. Is a 1 s tolerance for clock regression, followed by a pause, acceptable?
+
+### Part 2 build plan, revised (Dots 09:39 UTC)
+
+**B. Ledger v3, built in isolation** (`driver/ledger.py`, `driver/test_ledger.py`; not wired yet)
+
+- **Coordinate.** Within a boot, time is the anchor's wall time plus the `CLOCK_BOOTTIME`
+  elapsed since the anchor, so a suspension consumes budget. The anchor (boot id, wall time,
+  boot time) is persisted on the first use in each boot, and wall-clock adjustments within a
+  boot move nothing. A new boot anchors at its wall time, which must not be behind the last
+  accepted time; otherwise the ledger refuses (a pause). There is no tolerance window. A forward
+  leap across a reboot is consumed. Every read persists the high-water mark (`last_seen`), and
+  no interval endpoint is ever rewritten.
+- **`begin(key, owner, cap_s, deadline, start=, after=)`.**
+  - The interval is persisted before the work starts.
+  - A replay must name the same owner and, when the caller recorded it, the same start, or it
+    is a conflict. It returns the stored interval: never a larger cap, never a new start.
+  - The cap is computed after the interval itself is counted: the least of `cap_s` (at most
+    the frozen 24 h), the budget left on the live union (open siblings clipped to now), and the
+    absolute deadline. An expired budget or deadline gives a cap of 0.
+  - `after=` starts the interval at a settled predecessor's end (preflight to attempt at one
+    boundary), and a replay checks that boundary.
+- **`settle(key, owner, end=None)`.** It fixes the end once. A replay with the same end returns
+  `(interval, False)`. Any other end, another owner, or an end outside `[start, now]` is a
+  conflict. `interval(key)` gives the stored end, so recovery reuses it rather than choosing a
+  new `now`. `left_for(key)` checks the live union and the interval's own deadline at every
+  launch, poll and settlement.
+- **The total.** `used_s` is the union of all intervals (open ones clipped to now), recomputed
+  whole on every load, read and write, and refused if the stored figure differs.
+- **Migration: refused.** A version-1 or version-2 ledger is not loaded. No authenticated
+  pre-overlap baseline exists to import (nothing of T2 or the main run has run), so a run
+  directory without a manifest starts fresh. An explicit historical import would be a
+  separate, reviewed tool.
+
+**A. Manifest (next, with your answer 1)**
+
+- **Plan.** The plan also binds:
+  - the schedule generator's implementation digest (its module's SHA-256) next to its config
+    and every input it reads;
+  - the full launch: binary, launcher (`mpirun` real path and digest), shim digest, the
+    environment keys the launch passes, the physical and analysis configuration, the ranks, the
+    limits and the policies.
+- **Segment 2's binding.** Before any Segment 2 effect, the generated schedule's digest and the
+  exact authenticated transition seal are persisted together in one record chained to the
+  nonce. Regeneration is checked against that record.
+- **Reuse.** The manifest is checked against the caller's independently derived plan, field by
+  field, and not only against its own digest.
+- **A losing publisher** (its `link` fails) leaves the other publisher's temporary file alone.
+  It removes only its own temporary file, then reads and validates the winner's manifest
+  (fsynced) before it goes on.
+- **Artifacts.** The check for existing artifacts covers both segments, `segment1/`, both
+  journals, `inflight.json`, every `attempt-*`, `worker.json`, `try-debits.json`, window
+  records, the ledger and the segment-2 log.
+
+**C. Exactly-once settlement (with the ledger, once the manifest is in)**
+
+- **The settlement identity.** It is the original durably registered one: the run's nonce, the
+  attempt key, the owner, and the interval's start as the ledger recorded it at `begin`. The
+  in-flight record stores these at launch, and reconcile accepts a record only when all four
+  match the ledger's open interval and `attempt` is `realpath(root)/attempt-NNN` with its own
+  `attempt.json` naming the same nonce and start.
+- **Order of settlement.**
+  1. Persist the chosen end on the in-flight record (the intent). A recovery that finds an
+     intent reuses it.
+  2. Call `settle(key, owner, end)` once. A replay is `False`, with the same interval.
+  3. Persist the receipt (the settled interval) and the interrupted state, and read them back.
+  4. Release the hold.
+
+  A cut at any boundary resumes at the first step not shown done, with the same end. Each
+  boundary has a failure test.
