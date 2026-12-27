@@ -7533,3 +7533,51 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 3.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 06:10 UTC: STG-04 3D M22, overlap step 2b-1 fifth revise (your 05:46 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `ee49978`. Full suite: 1,467 OK, 1 skipped. `test_analysis_worker` (56) and `test_worker` (36) passed three runs in a row. Please answer in a PR #6 comment.
+
+1. **One proof-aware pair check, and each pair linked to the try that made it.**
+   - **The link.** Every pass now records `checks[i].pair_of = {try, kind}` (`worker` or `in-process`) in the same save as its entry; `_drop_from` and the load's set-aside remove it.
+   - **The check.** `_pair_problems(m, entry, prev)` is used in `_reauthenticated` (load), the predecessor check before a new try, `_prefix_problems`, and through it the release and drain paths. It requires:
+     - `processor.check`;
+     - a link of exact form naming a passed try of this save, of its kind;
+     - for a worker pass, the whole proof (`_worker_proof_problems`) and the try's close marker.
+
+     A save with no link is an older in-process pair only when it had no worker try and exactly one passed try. A worker pair under a runner with no analysis worker pauses.
+   - **Outcome.** A broken link or proof is a broken pair: remade from its dump when it is retained, and terminal, with nothing set aside, when the dump was released.
+   - **Orphans.** Orphaned worker tries are still finished at the top of each `_process_through` iteration, before any new try or replay.
+   - **Tests:**
+     - **load:** a retained save 0 with only its seal, receipt or verdict removed and its stores intact: not kept on load, set aside, then remade by a try of its own whose pair passes the check;
+     - **step:** in a running process, save 0's seal removed: the step remakes save 0 before save 1's try, and save 1's journaled predecessor is the remade entry;
+     - **the link:** `pair_of` removed, naming another try, its try's state changed to failed, or its kind changed: not kept on load;
+     - **release:** save 1 released under the gate, then its seal removed: the reload raises "lost after its dump was deleted" with the record store untouched, and `drain` in the running process is terminal.
+2. **An explicit close marker.**
+   - **The marker.** `settled_at` is gone. The debit log has `closed` (try → the key of its closing interval). After the final journal save returns, the clock is read and the closing interval and its marker are written in one write of the log, then charged.
+   - **Rules.** Nothing is inferred from timestamps. A final worker try without a marker is closed once, on load or refused reload, to the reload's clock. A marker whose interval the ledger has not taken is charged on replay. No interval can be added after a marker. A marker that does not name the last interval pauses. The worker pair check requires the marker.
+   - **Tests:**
+     - the runner's clock held constant through both debits and the final save's start, then +50 s inside the final save: the closing interval is exactly 50 s and ends at the value the test saw;
+     - deaths after the final save and before the close, and after the close intent and before its charge: closed once on reload, ending at or after the end the test saw, with the ledger exact;
+     - a marker naming the wrong interval: pause.
+3. **The ledger is checked whole.**
+   - **What is checked.** `Ledger` (version 2) checks on load, on every `charge` and on every `remaining_s`:
+     - its fields and version;
+     - its budget and identity (the role, passed in `run.py`);
+     - unique keys, each with one finite, non-negative amount;
+     - unkeyed time and an older ledger's keys as an explicit baseline (`unkeyed_s`, `legacy_keys`);
+     - the total equal to the baseline plus the amounts;
+     - the file equal to the process's state.
+   - **Older ledgers** are carried over once, durably, in the checked form.
+   - **Charges** must be finite, non-negative, non-bool numbers. Each charge fsyncs the file, renames it and fsyncs the directory.
+   - **The per-try check stays separate.** The runner's per-try check (item 3 of the last round) still compares the try's intervals to the ledger's amounts. It is not taken as a verified budget.
+   - **Tests:**
+     - a lower or infinite total, a duplicate key, a missing or negative amount, a lowered baseline, another identity, a missing version: refused on load;
+     - a self-consistent ledger altered under a running process: refused at `remaining_s` and at `charge`;
+     - NaN, infinite, negative and bool charges: refused;
+     - an older ledger carried over, its keys charged once;
+     - a death before the rename: the last durable ledger reloads and the next charge is exact.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
