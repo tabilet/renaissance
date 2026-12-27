@@ -430,9 +430,17 @@ class WorkerOwner:
         if not self.subreaper():
             raise RuntimeError("the controller cannot become its workers' reaper; nothing is spawned")
         self._reaping = True                   # undone when the record closes (2b-1: no Enzo beside it)
-        e = dict(os.environ if env is None else env)
+        from experiments.stg04_3d.driver import launch_env as le
         parent = os.getpid()
-        e.update({WORKER_ENV: self.marker(rec), PARENT_ENV: str(parent), RECORD_ENV: self.path})
+        marks = {WORKER_ENV: self.marker(rec), PARENT_ENV: str(parent), RECORD_ENV: self.path}
+        if env is None:                        # the bound launch environment, never this process's own
+            if not le._BOUND and "STG04_SHIM_HOLD" in os.environ:   # a unit test's hold point only
+                marks["STG04_SHIM_HOLD"] = os.environ["STG04_SHIM_HOLD"]
+            e = le.for_launch(marks)
+        else:                                  # a caller's own: refused when it is not the bound one
+            if le._BOUND and le.problems(env, le._BOUND):
+                raise RuntimeError("the worker's environment is not the run's bound environment")
+            e = dict(env, **marks)
         # no preexec_fn: the child starts through the exec shim, which sets the parent-death
         # signal, checks the controller's pid and start time, its own session and marker, and
         # waits for this record's bind before it execs the worker (Dots, Dec 27 06:39 UTC, item 1);

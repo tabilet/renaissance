@@ -785,11 +785,15 @@ def t3_memory(**kw):
 
 
 class T3(unittest.TestCase):
+    def tearDown(self):
+        from experiments.stg04_3d.driver import launch_env
+        launch_env.unbind()                              # no bound environment outlives its test
+
     SIZES = gates.Sizes(transient=1.0, retained=1.0)
 
     def _run(self, measure, chunks, write_check="fletcher32", memory=None, **kw):
         with tempfile.TemporaryDirectory() as out:
-            ics = os.path.join(out, "ics")
+            ics = out + "-ics"                       # beside the run directory, not inside it
             os.makedirs(ics)
             with open(os.path.join(ics, "GridDensity"), "w") as f:
                 f.write("x")
@@ -819,7 +823,7 @@ class T3(unittest.TestCase):
             runner, ctx = R.build_runner("T3", out, "/enzo", 8, ph, self.SIZES, 3, ex, text,
                                          measure=measure, clock=clock, ic_dir=ics, h5py=FAKE_H5PY,
                                          write_check=write_check, free_bytes=lambda p: 10 ** 12,
-                                         binary_sha256="e" * 64,
+                                         binary_sha256="e" * 64, fixture=True,
                                          memory_plan=memory or t3_memory(), **kw)
             try:
                 final = runner.write()
@@ -889,7 +893,7 @@ class T3(unittest.TestCase):
         # process (a fresh runner from the journal) may not (Dots' 13:02 UTC review)
         from experiments.stg04_3d.driver.segment1 import Segment1Runner
         with tempfile.TemporaryDirectory() as out:
-            ics = os.path.join(out, "ics")
+            ics = out + "-ics"                       # beside the run directory, not inside it
             os.makedirs(ics)
             open(os.path.join(ics, "GridDensity"), "w").close()
             calls = []
@@ -910,11 +914,12 @@ class T3(unittest.TestCase):
                                       measure=lambda p: 1000.0, clock=clock, ic_dir=ics,
                                       h5py=FAKE_H5PY, write_check="fletcher32",
                                       free_bytes=lambda p: 10 ** 12, binary_sha256="e" * 64,
-                                      memory_plan=t3_memory())
+                                      memory_plan=t3_memory(), fixture=True)
             runner, ctx = build()
             with self.assertRaises(chain.Failure):
                 runner.write()
             self.assertEqual(len(calls), 1)
+            R.close_run(ctx)                               # the first controller ends
             runner, ctx = build()                          # a new process, same disk
             self.assertIsNone(runner.resume)
             with self.assertRaises(chain.StopRun) as e:
@@ -1008,6 +1013,9 @@ class Segment2Wiring(unittest.TestCase):
         self.advance = 0.0               # seconds a launch takes on the injected clock
 
     def tearDown(self):
+        self.end_runs()
+        from experiments.stg04_3d.driver import launch_env
+        launch_env.unbind()                              # no bound environment outlives its test
         for dp, dn, fn in os.walk(self.out):
             for x in dn + fn:
                 os.chmod(os.path.join(dp, x), 0o755)
@@ -1059,9 +1067,16 @@ class Segment2Wiring(unittest.TestCase):
                     binary_sha256=self.B, measure=lambda p: 1000.0, h5py=FAKE_H5PY, fixture=True,
                     free_bytes=lambda p: 10 ** 12, phases=self.PH, clock=lambda: self.now[0])
         args.update(kw)
-        return R.build_segment2("T2", self.out, self.binary, args.pop("ranks", 8), self.sched,
-                                {"path": self.src, "digest": self.d0, "cycle": 95, "time": "10.0"},
-                                self.ex, **args)
+        self.end_runs()                                   # a new controller: the earlier one has ended
+        built = R.build_segment2("T2", self.out, self.binary, args.pop("ranks", 8), self.sched,
+                                 {"path": self.src, "digest": self.d0, "cycle": 95, "time": "10.0"},
+                                 self.ex, **args)
+        self.__dict__.setdefault("_ctxs", []).append(built[1])
+        return built
+
+    def end_runs(self):
+        for c in self.__dict__.pop("_ctxs", []):
+            R.close_run(c)
 
     def test_two_saves_unpinned_with_the_real_verifier_then_complete(self):
         runner, ctx = self.build()
@@ -1310,6 +1325,13 @@ class T2bWiring(Segment2Wiring):
             self.history.append({"i": k, "path": os.path.relpath(q, self.t2root),
                                  "digest": ds.seal(self.t2root, q, self.B, ec.hashes(q)), "cycle": c, "time": repr(t)})
         self.write_t2()
+        # T2's own manifest, as T2's run published it (a fixture: it stands beside T2's records)
+        from experiments.stg04_3d.driver import run_id
+        lk = run_id.RunLock(self.t2out, adopt=True)
+        run_id.bind(lk, R.common_plan("T2", self.t2out, self.B, 8, 86400.0, {"ics": {}, "fixture": True},
+                                      {}, {}, {"fixture": True, "fixture_adopted": run_id.artifacts(self.t2out)}),
+                    adopt=True)
+        lk.close()
 
     def write_t2(self, done=None, **ident):
         write, _ = self.s2.journal_file(os.path.join(self.t2out, "segment2.json"))
@@ -1328,9 +1350,12 @@ class T2bWiring(Segment2Wiring):
                     free_bytes=lambda p: 10 ** 12, phases=self.PH, clock=lambda: self.now[0],
                     fixture=True)                         # fixture passes: no Analysis here
         args.update(kw)
-        return R.build_t2b(self.t2out, out or os.path.join(self.out, "t2b"), self.binary,
-                           args.pop("ranks", 8), args.pop("t2_cfg", self.t2cfg), args.pop("e1", 156.0),
-                           self.ex, **args)
+        self.end_runs()
+        built = R.build_t2b(self.t2out, out or os.path.join(self.out, "t2b"), self.binary,
+                            args.pop("ranks", 8), args.pop("t2_cfg", self.t2cfg), args.pop("e1", 156.0),
+                            self.ex, **args)
+        self.__dict__.setdefault("_ctxs", []).append(built[1])
+        return built
 
     def test_t2b_runs_from_t2s_kept_save_to_its_end(self):
         before = {n: os.stat(os.path.join(os.path.dirname(self.t2dump), n)) for n in os.listdir(os.path.dirname(self.t2dump))}

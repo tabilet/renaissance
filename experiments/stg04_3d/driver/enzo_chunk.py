@@ -463,6 +463,7 @@ class Segment1Enzo:
             from experiments.stg04_3d.driver import reaper as rp          # fake probes get none
             session_members = rp.session_members if marked is _marked else (lambda sid: [])
         self.session_members = session_members
+        self.run_nonce = None                  # the run's manifest nonce, set by its builder
         self.deadline = deadline      # () -> the attempt's absolute deadline, or None
         # (invocation index) -> a pinned StopCPUTime in seconds, or None for the budget's own;
         # T1's HS-23 split legs only (source notes §34)
@@ -711,6 +712,8 @@ class Segment1Enzo:
         except Exception as e:
             raise chain.StopRun(f"the open attempt's record cannot be read ({e}), so whether its "
                                 "processes still run is unknown") from e
+        if self.run_nonce and rec.get("run") != self.run_nonce:
+            raise chain.StopRun("the open attempt's record is not this run's (its run nonce)")
         owners = self.owners(rec)
         if owners is None:
             raise chain.StopRun(f"the processes cannot all be listed, so whether Enzo from "
@@ -767,7 +770,8 @@ class Segment1Enzo:
         if self.deadline is not None and self.deadline() is not None:
             end = min(end, self.deadline())
         self._inflight(attempt=d, state="starting", started=started,
-                       deadline=end, pid=None, resume=resume, interval_s=interval)
+                       deadline=end, pid=None, resume=resume, interval_s=interval,
+                       **({"run": self.run_nonce} if self.run_nonce else {}))
         links = []
         before = None
         if resume is None:
@@ -1089,7 +1093,13 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
     if not (argv and os.path.isabs(argv[0]) and os.access(argv[0], os.X_OK)):
         raise ValueError(f"the launch runs only an absolute, executable program, not {argv[:1]}")
     mark = marker or os.path.realpath(cwd)
-    env = dict(os.environ, **{ATTEMPT_ENV: mark})
+    from experiments.stg04_3d.driver import launch_env as le
+    # the bound launch environment and the attempt's marker, never the controller's own
+    # (overlap step 2b-2 part 2 W1; Dots, Dec 27 10:57 UTC, item 2)
+    marks = {ATTEMPT_ENV: mark}
+    if not le._BOUND and "STG04_SHIM_HOLD" in os.environ:      # a unit test's hold point only
+        marks["STG04_SHIM_HOLD"] = os.environ["STG04_SHIM_HOLD"]
+    env = le.for_launch(marks)
     # through the exec shim (overlap step 2b-2, part 1): the parent-death signal, the
     # controller's pid and start time, its own session and the marker, then the handshake
     cmd = wk.shim_argv("enzo", mark, [SH, "-c", LAUNCH, "stg04-launch-gate"], env)

@@ -38,6 +38,9 @@ from experiments.stg04_3d.params import generator as g
 
 ROOT = "/srv/kinet-data/renaissance/stg04-3d"
 BUDGET_H = {"T3": 2.0, "T2": 36.0, "T2b": 8.0, "main": 7 * 24.0}
+# The production entry point stays closed until the overlap integration (W2 shared ledger, W3
+# settlement, part 3 coordinator, step 3 resources) is accepted (Dots, Dec 27 10:57 UTC).
+PRODUCTION_OPEN = False
 LEDGER = "ledger.json"
 
 
@@ -192,6 +195,127 @@ class Ledger:
         return [k for k in self.keys + self.legacy_keys if k == prefix or k.startswith(prefix + "/")]
 
 
+# -- the run's lock, manifest and launch environment (overlap step 2b-2 part 2 W1) ----------
+HERE = os.path.dirname(os.path.realpath(__file__))
+PKG = os.path.dirname(HERE)                         # experiments/stg04_3d
+GENERATOR_FILES = ("params/generator.py", "driver/sample_schedule.py")
+ENTRYPOINTS = ("driver/contain.py", "driver/analysis_worker.py", "driver/processing.py", "driver/worker.py")
+
+
+def _files_sha256(rels):
+    return {r: enzo_chunk.sha256(os.path.join(PKG, r)) for r in rels}
+
+
+def _digest(x):
+    import hashlib
+    return hashlib.sha256(json.dumps(x, sort_keys=True, default=repr).encode()).hexdigest()
+
+
+class Run:
+    """An admitted controller of one run directory: its lock, its bound manifest, and its bound
+    launch environment, held until close() (after all cleanup). check() before every protected
+    effect: the lock, and the manifest read back through the same regular file it bound."""
+
+    def __init__(self, out, plan, *, create, fixture, adopt=False):
+        from experiments.stg04_3d.driver import launch_env, run_id
+        self.out = os.path.realpath(out)
+        under = self.out == os.path.realpath(ROOT) or self.out.startswith(os.path.realpath(ROOT) + os.sep)
+        if fixture and under:
+            raise ValueError("a fixture cannot open a production run directory")
+        if not fixture and not under:
+            raise ValueError(f"a production run lives under {ROOT}")
+        if adopt and not (fixture and plan["policies"].get("fixture_adopted")):
+            raise ValueError("only a fixture, marked in its plan, adopts records made before its manifest")
+        os.makedirs(self.out, exist_ok=True)
+        self.lock = run_id.RunLock(self.out, adopt=adopt)
+        try:
+            self.manifest = run_id.bind(self.lock, plan, create=create, adopt=adopt)
+            p = os.path.join(self.out, run_id.MANIFEST)
+            st = os.lstat(p)
+            self.manifest_id = (st.st_dev, st.st_ino)
+            for d in (plan["environment"]["HOME"], plan["environment"]["TMPDIR"]):
+                os.makedirs(d, exist_ok=True)
+            launch_env.bind(plan["environment"])
+        except BaseException:
+            self.lock.close()
+            raise
+        self.nonce = self.manifest["nonce"]
+
+    def check(self):
+        from experiments.stg04_3d.driver import run_id
+        self.lock.check()
+        p = os.path.join(self.out, run_id.MANIFEST)
+        try:
+            fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            try:
+                st = os.fstat(fd)
+                with os.fdopen(os.dup(fd)) as f:
+                    m = json.load(f)
+            finally:
+                os.close(fd)
+        except (OSError, ValueError) as e:
+            raise chain.StopRun(f"the run's manifest cannot be read back: {e}") from e
+        if (st.st_dev, st.st_ino) != self.manifest_id or m != self.manifest:
+            raise chain.StopRun("the run's manifest is not the one this controller bound")
+
+    def guard(self, fn):
+        """fn, with the run checked before each call."""
+        def guarded(*a, **k):
+            self.check()
+            return fn(*a, **k)
+        guarded.__wrapped__ = fn
+        return guarded
+
+    def bind_segment(self, name, record):
+        from experiments.stg04_3d.driver import run_id
+        self.check()
+        return run_id.bind_successor(self.lock, self.manifest, name, record)
+
+    def close(self):
+        from experiments.stg04_3d.driver import launch_env
+        launch_env.unbind()
+        self.lock.close()
+
+
+def close_run(ctx):
+    """The controller's end: release the run (its lock stays on disk)."""
+    r = ctx.get("run") if isinstance(ctx, dict) else None
+    if r is not None:
+        r.close()
+
+
+def common_plan(role, out, binary_sha256, ranks, wall_cap_s, initial_source, memory_static, config,
+                policies):
+    """The run's plan, derived from frozen inputs by the builder itself (never read back from
+    the manifest): the role's exact budget, the build, ranks, the verified launcher, interpreter,
+    shim and entrypoints, the bound launch environment, the initial source, the static memory
+    plan, the configuration and the generator's own code."""
+    from experiments.stg04_3d.driver import launch_env
+    from experiments.stg04_3d.driver import worker as wk
+    out = os.path.realpath(out)
+    launcher = enzo_chunk._mpirun_path()
+    interp = os.path.realpath(sys.executable)
+    if not os.path.isabs(launcher) or not os.path.isfile(launcher):
+        raise ValueError("mpirun cannot be found by its real path")
+    env = launch_env.effective(os.path.join(out, "home"), os.path.join(out, "tmp"), launcher, interp,
+                               library_path=config.get("library_path", ()), mca=config.get("mca"))
+    return {"role": role, "budget_s": BUDGET_H[role] * 3600.0, "wall_cap_s": float(wall_cap_s),
+            "binary_sha256": binary_sha256, "ranks": int(ranks),
+            "launcher": {"path": launcher, "sha256": enzo_chunk.sha256(launcher)},
+            "interpreter": {"path": interp, "sha256": enzo_chunk.sha256(interp)},
+            "shim_sha256": wk.SHIM_SHA256, "entrypoints": _files_sha256(ENTRYPOINTS),
+            "environment": env, "initial_source": initial_source,
+            "memory_plan_sha256": _digest(memory_static), "config_sha256": _digest(config),
+            "generator_sha256": _digest(_files_sha256(GENERATOR_FILES)), "policies": policies}
+
+
+def ic_digests(ic_dir):
+    if not ic_dir or not os.path.isdir(ic_dir):
+        return {}
+    return {f: enzo_chunk.sha256(os.path.join(ic_dir, f)) for f in sorted(os.listdir(ic_dir))
+            if os.path.isfile(os.path.join(ic_dir, f))}
+
+
 def free_gb(path):
     return shutil.disk_usage(path).free / 1e9
 
@@ -214,7 +338,7 @@ def segment1_gate(sizes, stops, measure=free_gb, path=ROOT):
 def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text,
                  measure=free_gb, clock=time.time, ic_dir=None, h5py=None, *, write_check,
                  readback_approval=None, schema_kw=None, free_bytes=None, alive=None,
-                 binary_sha256=None, memory_plan=None):
+                 binary_sha256=None, memory_plan=None, fixture=False):
     if role != "T3":
         raise ValueError(f"{role} needs the driver's full write gate and segment 2 (not written)")
     if memory_plan is None:
@@ -227,6 +351,34 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
         bad.append("the plan names another build")
     if bad:
         raise ValueError("the memory plan does not describe this launch: " + "; ".join(bad))
+    # the run is admitted before anything is made in its directory: its lock, then its manifest
+    # bound to the plan this builder derives itself (overlap step 2b-2 part 2 W1)
+    bsha = binary_sha256 or enzo_chunk.sha256(binary)
+    ics = ic_digests(ic_dir)
+    if not ics and not fixture:
+        raise ValueError("T3 needs its initial-condition files")
+    static = {k: v for k, v in plan0.items() if k not in ("ram_bytes", "others_bytes")}
+    plan = common_plan(
+        role, out, bsha, ranks, eo.wall_cap_s(enzo_text),
+        {"ics": ics, **({"fixture": True} if fixture else {})}, static,
+        {"enzo_text_sha256": _digest(enzo_text), "write_check": write_check, "schema": schema_kw,
+         "sizes": {"transient": sizes.transient, "retained": sizes.retained}, "cpu_dumps": cpu_dumps,
+         "phases": phases, "readback_approval": readback_approval},
+        {"segments": ["segment1"], "one_chunk": True, "deletes": False, "fixture": bool(fixture)})
+    run = Run(out, plan, create=True, fixture=fixture)
+    try:
+        return _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text,
+                         measure, clock, ic_dir, h5py, write_check, readback_approval, schema_kw,
+                         free_bytes, alive, binary_sha256, memory_plan)
+    except BaseException:
+        run.close()
+        raise
+
+
+def _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text, measure,
+              clock, ic_dir, h5py, write_check, readback_approval, schema_kw, free_bytes, alive,
+              binary_sha256, memory_plan):
+    execute = run.guard(execute)                  # every launch and reload, the run checked first
     h5 = h5py or _h5py()
     verdicts = []
     seg = os.path.join(out, "segment1")
@@ -296,20 +448,22 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
             verified_hashes[name] = dict(verdicts[-1]["hashes"])
         return ok
 
-    runner = Segment1Runner(invoke=adapter.invoke, verify=verify_and_keep, delete=delete, gate=gate,
-                            pause=pause, clock=clock, charge=ledger.charge,
+    adapter.run_nonce = run.nonce
+    g_ = run.guard
+    runner = Segment1Runner(invoke=g_(adapter.invoke), verify=verify_and_keep, delete=g_(delete), gate=gate,
+                            pause=pause, clock=clock, charge=g_(ledger.charge),
                             remaining_s=ledger.remaining_s, scan=adapter.scan,
-                            journal=enzo_chunk.journal_writer(seg), limit_s=limit,
-                            one_chunk=True, reconcile=adapter.reconcile,
-                            close_attempt=adapter.close_attempt,
+                            journal=g_(enzo_chunk.journal_writer(seg)), limit_s=limit,
+                            one_chunk=True, reconcile=g_(adapter.reconcile),
+                            close_attempt=g_(adapter.close_attempt),
                             current_attempt=adapter.current_attempt, defer_charge=adapter.defer_charge,
                             keyed_charge=True,
                             select_endpoint=adapter.select_endpoint,
-                            seal=lambda n: adapter.seal(n, verified_hashes.get(n)),
+                            seal=g_(lambda n: adapter.seal(n, verified_hashes.get(n))),
                             check_seal=adapter.check_seal)
     holder.append(runner)
     enzo_chunk.load_state(seg, runner)
-    return runner, {"adapter": adapter, "ledger": ledger, "stops": stops, "gate_need_gb": need,
+    return runner, {"run": run, "adapter": adapter, "ledger": ledger, "stops": stops, "gate_need_gb": need,
                     "pauses": pauses, "verdicts": verdicts, "write_check": write_check,
                     "readback_approval": readback_approval}
 
@@ -797,7 +951,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                    measure=free_gb, clock=time.time, h5py=None, readback_approval=None,
                    schema_kw=None, free_bytes=None, stop_s_for=None, alive=None,
                    wall_cap_s=eo.DAY_S, limits=None, source=None, analysis=None,
-                   launch_sha256=None):
+                   launch_sha256=None, ic_digests=None, run=None, t2_nonce=None):
     """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump.
 
     - One run root shared with segment 1 (out/segment1): every seal and attempt in one place.
@@ -866,142 +1020,196 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     if bad:
         raise ValueError("the memory plan does not describe this launch: " + "; ".join(bad))
     digest = lambda x: hashlib.sha256(json.dumps(x, sort_keys=True, default=repr).encode()).hexdigest()
-    h5 = h5py or _h5py()
-    root = os.path.join(out, "segment1")
-    scratch = os.path.join(out, "evidence")
-    os.makedirs(root, exist_ok=True)
-    os.makedirs(scratch, exist_ok=True)
-    ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role], identity=role)
-    log_path = os.path.join(out, "segment2-log.jsonl")
-    holder = []
-    deadline = lambda: holder[0].deadline_now if holder else None
-    ident = {}
-
-    def log(kind, rec):
-        fresh = not os.path.exists(log_path)
-        with open(log_path, "a") as f:
-            f.write(json.dumps({"kind": kind, "identity_sha256": ident.get("digest"), **rec},
-                               sort_keys=True) + "\n")
-            f.flush()
-            os.fsync(f.fileno())
-        if fresh:
-            fd = os.open(out, os.O_RDONLY)
-            try:
-                os.fsync(fd)
-            finally:
-                os.close(fd)
-
-    def rehash(timeout):
-        """The executable's bytes, then what is left of the attempt's deadline after hashing them:
-        the timeout given was computed before the hash (Dots' 15:47 UTC review, item 3)."""
-        if enzo_chunk.sha256(binary) != binary_sha256:
-            raise chain.Failure("the executable changed: it is not the build named (its SHA-256)")
-        d = deadline()
-        if d is None:
-            return timeout
-        left = d - clock()
-        if left <= 0:
-            raise chain.Failure("the attempt's deadline passed while the executable was checked")
-        return left if timeout is None else min(timeout, left)
-    import inspect
-    if "marker" in inspect.signature(execute).parameters:
-        def checked(argv, cwd, timeout=None, on_start=None, marker=None):
-            return execute(argv, cwd, timeout=rehash(timeout), on_start=on_start, marker=marker)
+    # the run is admitted before anything of segment 2 is made: its lock, then its manifest bound
+    # to the plan this builder derives itself (overlap step 2b-2 part 2 W1; Dots, Dec 27 10:57 UTC)
+    from experiments.stg04_3d.driver import run_id
+    if not fixture and cap != eo.DAY_S:
+        raise ValueError("a production segment 2 uses the approved one-day wall cap")
+    if role == "T2b":
+        if not callable(transition):
+            raise ValueError("T2b is built by build_t2b, which stages T2's save only once its run is admitted")
+        init = {"t2": {"schedule_digest": source[0]["digest"], "seal_digest": source[2], "nonce": t2_nonce,
+                       **({"fixture": True} if fixture else {})}}
     else:
-        def checked(argv, cwd, timeout=None, on_start=None):
-            return execute(argv, cwd, timeout=rehash(timeout), on_start=on_start)
-    extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False, "marked": lambda m: []}
-
-    def adapter_for(i):
-        a = s2.chunk_adapter(root, binary, ranks, None, sched, i, binary_sha256, execute=checked,
-                             stop_s_for=stop_s_for, clock=clock, deadline=deadline, phases=phases,
-                             wall_cap_s=cap)
-        for k, v in extra.items():
-            setattr(a, k, v)
-        inv = a.invoke
-
-        def invoke(resume, interval):
-            try:
-                return inv(resume, interval)
-            finally:
-                if a.budgets:
-                    att = a.current_attempt() if hasattr(a, "current_attempt") else None
-                    log("stop_budget", {"chunk": i, "attempt": att and os.path.basename(str(att)),
-                                        **a.budgets[-1]})
-        a.invoke = invoke
-        return a
-    reload_exec = adapter_for(1).reload_execute(checked)
-    verify0 = enzo_verify.make_verifier(h5, lambda p: os.path.dirname(os.path.dirname(p)), binary, ranks,
-                                        scratch, reload_exec, mode=write_check,
-                                        readback_approval=readback_approval, schema_kw=schema_kw,
-                                        free_bytes=free_bytes, clock=clock, deadline=deadline,
-                                        limits=limits)
-
-    def verify(p):
-        v = verify0(p)
-        rel = os.path.relpath(p, root)
-        log("verdict", {"path": rel, "attempt": rel.split(os.sep)[0], "ok": v.ok, "problems": v.problems,
-                        "hashes": v.hashes, "restart": getattr(v, "restart", None)})
-        return dict(v.hashes) if v.ok and v.hashes else None
-
-    def compare(a, b):
-        d = enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
-                                      scratch=os.path.join(scratch, "compare"), deadline=deadline(),
-                                      clock=clock, free_bytes=free_bytes, limits=limits)
-        log("compare", {"a": os.path.relpath(a, root), "b": os.path.relpath(b, root), "differences": d})
-        return d
-
-    def pause(why):
-        raise chain.StopRun(why)
-    need = 2 * sizes.retained + 2 * sizes.transient + gates.MARGIN_GB
-
-    def gate():
-        for where in (out, scratch):
-            have = measure(where)
-            if have < need:
-                raise chain.StopRun(f"segment-2 write gate on {where}: {have:.1f} GB free, {need:.1f} GB needed")
-        r = holder[0].resume
-        with open(os.path.join(root, r["path"])) as f:
-            text = f.read()
-        plan = memory_plan()
-        bad = []
-        if json.loads(json.dumps(live(plan), sort_keys=True)) != static:
-            bad.append("the live plan is not the sealed one")
-        if plan.get("ranks") != int(ranks):
-            bad.append(f"the live plan is for {plan.get('ranks')!r} ranks, the launch uses {ranks}")
-        bad += memory_budget.parameter_problems(plan, text) + memory_budget.launch_problems(
-            plan, first_launch=False, binary_sha256=binary_sha256)
-        if bad:
-            raise chain.StopRun("memory budget: " + "; ".join(bad))
-    write, read = s2.journal_file(os.path.join(out, "segment2.json"))
-    identity = {"schedule_digest": sched["digest"], "binary_sha256": binary_sha256, "run": role,
-                "ranks": int(ranks), "memory_plan_sha256": digest(static),
-                "sizes": {"transient": sizes.transient, "retained": sizes.retained},
-                "schema_sha256": digest(schema_kw or {}), "write_check": write_check,
-                "transition": {k: transition.get(k) for k in ("path", "digest")},
-                "fixture_schedule": bool(fixture), "wall_cap_s": cap, "stop_pinned": stop_s_for is not None,
-                "source": None if source is None else {**sched["source"], "t2_seal_digest": source[2],
-                                                       "t2_sparse_journal": bool(source[3:] and source[3])},
-                "phases": None if phases is None else {k: getattr(phases, k) for k in
-                                                       ("startup_s", "compute_s", "post_sample_s",
-                                                        "write_s", "verify_s", "basis")},
-                "analysis": None if analysis is None else analysis.digests()}
-    ident["digest"] = digest(identity)
-    runner = s2.Segment2Runner(sched, root, adapter_for, verify, lambda p, files: s2.delete_sealed(p, files),
-                               pause, clock, write, identity, cfg=cfg, gate=gate, charge=ledger.charge,
-                               remaining_s=ledger.remaining_s, charged=ledger.charged,
-                               charged_under=ledger.charged_under, compare=compare, interval_s=cap,
-                               source=None if source is None else tuple(source[:2]))
-    if analysis is not None:
-        runner.processor = _processor(analysis, out, h5, ident["digest"])
-        runner.retention = _retention(role, analysis)
-        runner.free_bytes = lambda: shutil.disk_usage(root).free
-    holder.append(runner)
-    if os.path.exists(os.path.join(out, "segment2.json")):
-        runner.load(read())
+        if not fixture and not ic_digests:
+            raise ValueError(f"{role} needs the IC digests its segment-1 run was bound to")
+        init = {"ics": dict(ic_digests or {}), **({"fixture": True} if fixture else {})}
+    adopted = []
+    if fixture and run is None and role != "T2b":   # a fixture's stand-in for its segment-1 run, recorded once
+        old = run_id._read_manifest(os.path.join(os.path.realpath(out), run_id.MANIFEST)) \
+            if os.path.isdir(out) else None
+        adopted = old["plan"]["policies"].get("fixture_adopted", []) if old else run_id.artifacts(out)
+    plan = common_plan(
+        role, out, binary_sha256, ranks, cap if fixture else eo.DAY_S, init, static,
+        {"cfg": None if cfg is None else repr(cfg), "schema": schema_kw, "write_check": write_check,
+         "sizes": {"transient": sizes.transient, "retained": sizes.retained},
+         "analysis": None if analysis is None else analysis.digests(), "readback_approval": readback_approval,
+         "limits": limits},
+        {"segments": ["segment2"] if role == "T2b" else ["segment1", "segment2"], "retention": role,
+         "fixture": bool(fixture), **({"fixture_adopted": adopted} if adopted else {})})
+    own = run is None
+    if own:
+        # T2 and main: their segment-1 run publishes the manifest; production never creates it here
+        run = Run(out, plan, create=bool(fixture) or role == "T2b", fixture=fixture, adopt=bool(adopted))
     else:
-        runner.start(transition)
-    return runner, {"ledger": ledger, "need_gb": need, "journal": read, "log": log_path}
+        run_id.bind(run.lock, plan, create=False)
+    try:
+        if callable(transition):                  # T2b: T2's save staged only now, under the admitted run
+            transition = run.guard(transition)()
+        # segment 2's own binding, chained to the manifest, before any of its effects: the
+        # generated schedule and the exact transition seal, the stop basis and the cap
+        run.bind_segment("segment2-binding.json", {
+            "schedule_digest": sched["digest"], "transition": {k: transition.get(k) for k in ("path", "digest")},
+            "wall_cap_s": cap, "stop_pinned": stop_s_for is not None,
+            "phases": None if phases is None else {k: getattr(phases, k) for k in
+                                                   ("startup_s", "compute_s", "post_sample_s", "write_s",
+                                                    "verify_s", "basis")},
+            "source": None if source is None else {"t2_schedule_digest": source[0]["digest"],
+                                                   "t2_seal_digest": source[2]}})
+        execute = run.guard(execute)              # every launch and reload, the run checked first
+        h5 = h5py or _h5py()
+        root = os.path.join(out, "segment1")
+        scratch = os.path.join(out, "evidence")
+        os.makedirs(root, exist_ok=True)
+        os.makedirs(scratch, exist_ok=True)
+        ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role], identity=role)
+        log_path = os.path.join(out, "segment2-log.jsonl")
+        holder = []
+        deadline = lambda: holder[0].deadline_now if holder else None
+        ident = {}
+
+        def log(kind, rec):
+            fresh = not os.path.exists(log_path)
+            with open(log_path, "a") as f:
+                f.write(json.dumps({"kind": kind, "identity_sha256": ident.get("digest"), **rec},
+                                   sort_keys=True) + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+            if fresh:
+                fd = os.open(out, os.O_RDONLY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+
+        def rehash(timeout):
+            """The executable's bytes, then what is left of the attempt's deadline after hashing them:
+            the timeout given was computed before the hash (Dots' 15:47 UTC review, item 3)."""
+            if enzo_chunk.sha256(binary) != binary_sha256:
+                raise chain.Failure("the executable changed: it is not the build named (its SHA-256)")
+            d = deadline()
+            if d is None:
+                return timeout
+            left = d - clock()
+            if left <= 0:
+                raise chain.Failure("the attempt's deadline passed while the executable was checked")
+            return left if timeout is None else min(timeout, left)
+        import inspect
+        if "marker" in inspect.signature(execute).parameters:
+            def checked(argv, cwd, timeout=None, on_start=None, marker=None):
+                return execute(argv, cwd, timeout=rehash(timeout), on_start=on_start, marker=marker)
+        else:
+            def checked(argv, cwd, timeout=None, on_start=None):
+                return execute(argv, cwd, timeout=rehash(timeout), on_start=on_start)
+        extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False, "marked": lambda m: []}
+
+        def adapter_for(i):
+            a = s2.chunk_adapter(root, binary, ranks, None, sched, i, binary_sha256, execute=checked,
+                                 stop_s_for=stop_s_for, clock=clock, deadline=deadline, phases=phases,
+                                 wall_cap_s=cap)
+            a.run_nonce = run.nonce
+            for k, v in extra.items():
+                setattr(a, k, v)
+            inv = a.invoke
+
+            def invoke(resume, interval):
+                try:
+                    return inv(resume, interval)
+                finally:
+                    if a.budgets:
+                        att = a.current_attempt() if hasattr(a, "current_attempt") else None
+                        log("stop_budget", {"chunk": i, "attempt": att and os.path.basename(str(att)),
+                                            **a.budgets[-1]})
+            a.invoke = invoke
+            return a
+        reload_exec = adapter_for(1).reload_execute(checked)
+        verify0 = enzo_verify.make_verifier(h5, lambda p: os.path.dirname(os.path.dirname(p)), binary, ranks,
+                                            scratch, reload_exec, mode=write_check,
+                                            readback_approval=readback_approval, schema_kw=schema_kw,
+                                            free_bytes=free_bytes, clock=clock, deadline=deadline,
+                                            limits=limits)
+
+        def verify(p):
+            v = verify0(p)
+            rel = os.path.relpath(p, root)
+            log("verdict", {"path": rel, "attempt": rel.split(os.sep)[0], "ok": v.ok, "problems": v.problems,
+                            "hashes": v.hashes, "restart": getattr(v, "restart", None)})
+            return dict(v.hashes) if v.ok and v.hashes else None
+
+        def compare(a, b):
+            d = enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
+                                          scratch=os.path.join(scratch, "compare"), deadline=deadline(),
+                                          clock=clock, free_bytes=free_bytes, limits=limits)
+            log("compare", {"a": os.path.relpath(a, root), "b": os.path.relpath(b, root), "differences": d})
+            return d
+
+        def pause(why):
+            raise chain.StopRun(why)
+        need = 2 * sizes.retained + 2 * sizes.transient + gates.MARGIN_GB
+
+        def gate():
+            for where in (out, scratch):
+                have = measure(where)
+                if have < need:
+                    raise chain.StopRun(f"segment-2 write gate on {where}: {have:.1f} GB free, {need:.1f} GB needed")
+            r = holder[0].resume
+            with open(os.path.join(root, r["path"])) as f:
+                text = f.read()
+            plan = memory_plan()
+            bad = []
+            if json.loads(json.dumps(live(plan), sort_keys=True)) != static:
+                bad.append("the live plan is not the sealed one")
+            if plan.get("ranks") != int(ranks):
+                bad.append(f"the live plan is for {plan.get('ranks')!r} ranks, the launch uses {ranks}")
+            bad += memory_budget.parameter_problems(plan, text) + memory_budget.launch_problems(
+                plan, first_launch=False, binary_sha256=binary_sha256)
+            if bad:
+                raise chain.StopRun("memory budget: " + "; ".join(bad))
+        write, read = s2.journal_file(os.path.join(out, "segment2.json"))
+        write = run.guard(write)                  # every journal write: a promotion, a release, a debit intent
+        identity = {"schedule_digest": sched["digest"], "binary_sha256": binary_sha256, "run": role,
+                    "run_nonce": run.nonce,
+                    "ranks": int(ranks), "memory_plan_sha256": digest(static),
+                    "sizes": {"transient": sizes.transient, "retained": sizes.retained},
+                    "schema_sha256": digest(schema_kw or {}), "write_check": write_check,
+                    "transition": {k: transition.get(k) for k in ("path", "digest")},
+                    "fixture_schedule": bool(fixture), "wall_cap_s": cap, "stop_pinned": stop_s_for is not None,
+                    "source": None if source is None else {**sched["source"], "t2_seal_digest": source[2],
+                                                           "t2_sparse_journal": bool(source[3:] and source[3])},
+                    "phases": None if phases is None else {k: getattr(phases, k) for k in
+                                                           ("startup_s", "compute_s", "post_sample_s",
+                                                            "write_s", "verify_s", "basis")},
+                    "analysis": None if analysis is None else analysis.digests()}
+        ident["digest"] = digest(identity)
+        runner = s2.Segment2Runner(sched, root, adapter_for, verify, run.guard(lambda p, files: s2.delete_sealed(p, files)),
+                                   pause, clock, write, identity, cfg=cfg, gate=gate, charge=run.guard(ledger.charge),
+                                   remaining_s=ledger.remaining_s, charged=ledger.charged,
+                                   charged_under=ledger.charged_under, compare=compare, interval_s=cap,
+                                   source=None if source is None else tuple(source[:2]))
+        if analysis is not None:
+            runner.processor = _processor(analysis, out, h5, ident["digest"])
+            runner.retention = _retention(role, analysis)
+            runner.free_bytes = lambda: shutil.disk_usage(root).free
+        holder.append(runner)
+        if os.path.exists(os.path.join(out, "segment2.json")):
+            runner.load(read())
+        else:
+            runner.start(transition)
+        return runner, {"run": run, "ledger": ledger, "need_gb": need, "journal": read, "log": log_path}
+    except BaseException:
+        if own:
+            run.close()
+        raise
 
 
 def t2_source_problems(st, t2_sched, j, binary_sha256, t2_root):
@@ -1154,18 +1362,30 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
         entry = st["done"][j]
     root = os.path.join(out, "segment1")
     from experiments.stg04_3d.driver import dump_seal as ds
+    from experiments.stg04_3d.driver import run_id
     try:
         ds.plain_new_path(root)                    # no linked ancestor of out, before makedirs
     except ds.SealError as e:
         raise ValueError(str(e)) from e
-    for x in (out, root):                          # plain directories before anything is made
+    for x in (out, root):                          # plain directories (only read here)
         if os.path.lexists(x) and (os.path.islink(x) or not os.path.isdir(x)):
             raise ValueError(f"{x} is not a plain directory")
-        if not os.path.lexists(x):
-            os.makedirs(x)
-    transition = s2.stage_start(t2_root, entry, kw["binary_sha256"], root)
-    return build_segment2("T2b", out, binary, ranks, sched, transition, execute, cfg=g.VARIANTS["T2b"],
-                          source=(t2_sched, t2_cfg, entry["digest"], bool(fixture_t2)), **kw)
+    # T2's own manifest, read only: its nonce is bound in T2b's initial source
+    try:
+        t2m = run_id._read_manifest(os.path.join(out_t2, run_id.MANIFEST))
+    except run_id.RunIdError as e:
+        raise ValueError(f"T2's manifest: {e}") from e
+    if t2m is None and not fixture_t2:
+        raise ValueError("T2 has no run manifest")
+    if t2m is not None and t2m["plan"]["role"] != "T2":
+        raise ValueError("T2's manifest is another role's")
+
+    def stage():                                   # under T2b's admitted run, before its binding
+        os.makedirs(root, exist_ok=True)
+        return s2.stage_start(t2_root, entry, kw["binary_sha256"], root)
+    return build_segment2("T2b", out, binary, ranks, sched, stage, execute, cfg=g.VARIANTS["T2b"],
+                          source=(t2_sched, t2_cfg, entry["digest"], bool(fixture_t2)),
+                          t2_nonce=None if t2m is None else t2m["nonce"], **kw)
 
 
 def run_segment2(runner):
@@ -1246,6 +1466,9 @@ def main(argv=None):
         print(json.dumps({"role": a.role, "out": out, "cpu_dumps_per_stop": n,
                           "budget_h": BUDGET_H[a.role], "wall_cap_s": eo.wall_cap_s(text)}, indent=1))
         return 0
+    if not PRODUCTION_OPEN:
+        sys.exit("the driver's production entry point is closed until the overlap integration is "
+                 "accepted (the shared ledger, settlement, the coordinator and resource checks)")
     if t1run.sha256(a.memory_plan) != a.memory_plan_sha256:
         sys.exit("the memory plan is not the sealed one (its SHA-256)")
     with open(a.memory_plan) as f:
@@ -1276,6 +1499,7 @@ def main(argv=None):
     with open(path, "w") as f:
         json.dump(rec, f, indent=1)
     print(path, t1run.sha256(path))
+    close_run(ctx)                                 # the controller's end, after everything it wrote
     return 0 if rec["status"].startswith("T3") else 1
 
 

@@ -16,7 +16,9 @@ CHECKOUT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.pa
 def plan(**kw):
     p = {"role": "T2", "budget_s": 36 * 3600.0, "wall_cap_s": 86400.0, "binary_sha256": "b" * 64,
          "ranks": 8, "launcher": {"path": "/usr/bin/mpirun", "sha256": "c" * 64}, "shim_sha256": "d" * 64,
-         "env_keys": ["OMP_NUM_THREADS"], "initial_source": {"ics": {"a.h5": "e" * 64}},
+         "interpreter": {"path": "/usr/bin/python3", "sha256": "5" * 64},
+         "entrypoints": {"driver/contain.py": "d" * 64, "driver/analysis_worker.py": "6" * 64},
+         "environment": {"OMP_NUM_THREADS": "1", "PATH": "/usr/bin:/bin"}, "initial_source": {"ics": {"a.h5": "e" * 64}},
          "memory_plan_sha256": "f" * 64, "config_sha256": "1" * 64, "generator_sha256": "2" * 64,
          "policies": {"retention": "two", "stop": "cpu"}}
     p.update(kw)
@@ -145,8 +147,11 @@ class Manifest(Base):
                 plan(ranks=0), plan(ranks=-8), plan(ranks=8.0), plan(ranks=True),
                 plan(binary_sha256="B" * 64), plan(shim_sha256="d" * 63), plan(config_sha256=None),
                 plan(launcher={"path": "mpirun", "sha256": "c" * 64}), plan(launcher={"path": "/usr/bin/mpirun"}),
-                plan(launcher="/usr/bin/mpirun"), plan(env_keys=["A", "A"]), plan(env_keys=[""]),
-                plan(env_keys="OMP"), plan(initial_source={}), plan(policies=None)]
+                plan(launcher="/usr/bin/mpirun"), plan(environment={}), plan(environment={"A": 1}),
+                plan(environment={"A=B": "c"}), plan(environment=["OMP"]), plan(interpreter={"path": "python3", "sha256": "5" * 64}),
+                plan(entrypoints={}), plan(entrypoints={"x": "nothex"}), plan(initial_source={}), plan(policies=None),
+                plan(role=["T2"]), plan(role={"T2": 1}), plan(budget_s=10 ** 400),
+                plan(wall_cap_s=10 ** 400)]
         for bad in bads:
             with self.subTest(str(bad)[:60]):
                 with self.assertRaises(R.RunIdError):

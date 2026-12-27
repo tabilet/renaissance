@@ -618,3 +618,57 @@ The wiring is in three steps, each reviewed on its own:
 1. Is this per-role plan, with the ICs as T2's and main's initial source and the transition in a
    chained segment-2 binding, the right split?
 2. Is the allow-listed sanitized environment acceptable as the bound launch environment?
+
+### W1 as built (after Dots' 10:57 UTC design acceptance)
+
+- **`run.Run`.**
+  - **Admission order.** A fixture may never open a directory under `ROOT`, and a production run
+    must live under it. The order is: `RunLock`, then `bind` (create only where the role's
+    builder may), then the run's own `home/` and `tmp/`, then the bound launch environment.
+  - **The run check.** `check()` runs the lock check, then reads the manifest back through
+    `O_NOFOLLOW` and requires the device and inode it bound and the same content; a failure is
+    a `StopRun`.
+  - **`guard(fn)`** wraps every protected effect: each launch and reload (the executor), each
+    journal write (promotion, release, debit intent), each ledger charge, each deletion, the
+    seal, the attempt close and reconcile (segment 1), and T2b's staging.
+  - **`bind_segment`** writes the chained successor record. `close_run(ctx)` releases the lock at
+    the controller's end; the production `main` closes it after its record is written.
+- **T3 (`build_runner`).**
+  - The plan is derived first: the exact budget, the wall cap from the Enzo text, the IC digests
+    (required unless `fixture=True`), the static memory plan, and a config of the Enzo text
+    digest, write check, schema, sizes, CPU dumps, phases and read-back approval. The policies
+    are `one_chunk` with no deletes.
+  - The run is admitted before `segment1/` or the ledger exist, and the adapter writes the run
+    nonce into the in-flight record. `reconcile` refuses a record without the run's nonce.
+- **T2 and main (`build_segment2`).**
+  - Production requires `ic_digests` and the one-day cap, and binds an existing manifest only
+    (`create=False`), so it stays refused until their segment-1 builder exists.
+  - A fixture may publish beside the records it made before (its stand-in for segment 1). The
+    plan marks it (`fixture`, `fixture_adopted` with the names, recorded once), and only T2 and
+    main fixtures may do so.
+  - Before any segment-2 effect, `segment2-binding.json` is bound, holding the schedule digest,
+    the exact transition, the cap, whether the stop is pinned, the phases and T2b's source. The
+    journal identity carries `run_nonce`.
+- **T2b (`build_t2b`).**
+  - T2's manifest is only read (its role must be T2; a fixture T2 may lack one), and its nonce
+    goes into T2b's initial source.
+  - T2b's run is admitted (created: its first segment) before `segment1/` is made, and T2's save
+    is staged only under it, through the guarded stage step. T2b never adopts records.
+- **Every artifact counts.** Every entry of the run directory other than the lock, the manifest
+  and a manifest publisher's temporary file is a run record for the refusals.
+- **The launch environment (`driver/launch_env.py`).**
+  - **Fixed values:** `LANG` and `LC_ALL` are `C.UTF-8`, `OMP_NUM_THREADS` is 1, and
+    `PYTHONNOUSERSITE` and `PYTHONDONTWRITEBYTECODE` are set.
+  - **Paths:** `PATH` holds the verified launcher's and interpreter's directories, then
+    `/usr/bin:/bin`. `PYTHONPATH` is this checkout. `HOME` and `TMPDIR` are the run's own
+    directories. `LD_LIBRARY_PATH` is set only to approved absolute directories, and MPI
+    settings only as approved exact `OMPI_MCA_` names and values.
+  - **No ambient variable passes.** `execute_enzo` and the worker spawn use the bound
+    environment plus the controller's markers, under an exact list of marker names. A test's
+    shim hold point passes only when no run is bound. A caller-supplied worker environment
+    other than the bound one is refused.
+- **The plan's schema** now has `interpreter` (path and digest), `entrypoints` (the shim,
+  worker, analysis worker and processing modules' digests) and `environment` (names and
+  values) in place of `env_keys`.
+- **Production stays closed.** `PRODUCTION_OPEN = False`: `main` refuses to execute until W2, W3,
+  part 3 and step 3 are accepted.

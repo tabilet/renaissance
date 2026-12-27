@@ -34,9 +34,9 @@ ARTIFACTS = ("ledger.json", "ledger.json.lock", "ledger.json.new", "segment1", "
              "segment2-log.jsonl", "evidence", "inflight.json", "worker.json", "try-debits.json",
              "windows", "transition.json")
 ARTIFACT_PREFIXES = ("attempt-", "record-")
-PLAN_KEYS = {"role", "budget_s", "wall_cap_s", "binary_sha256", "ranks", "launcher", "shim_sha256",
-             "env_keys", "initial_source", "memory_plan_sha256", "config_sha256", "generator_sha256",
-             "policies"}
+PLAN_KEYS = {"role", "budget_s", "wall_cap_s", "binary_sha256", "ranks", "launcher", "interpreter",
+             "shim_sha256", "entrypoints", "environment", "initial_source", "memory_plan_sha256",
+             "config_sha256", "generator_sha256", "policies"}
 
 _LIVE = weakref.WeakSet()
 
@@ -70,12 +70,15 @@ def _fsync_dir(d):
 
 
 def artifacts(out):
-    """The run records already in `out` (names), whatever made them."""
+    """Every entry in `out` but the lock, the manifest and a manifest publisher's temporary file:
+    each counts as a run record, whatever made it, interim and receipt files included (Dots, Dec
+    27 10:57 UTC: every real artifact takes part in the missing-manifest and lock refusals)."""
     try:
         names = os.listdir(out)
     except FileNotFoundError:
         return []
-    return sorted(n for n in names if n in ARTIFACTS or n.startswith(ARTIFACT_PREFIXES))
+    return sorted(n for n in names if n not in (LOCK, MANIFEST)
+                  and not (n.startswith(MANIFEST + ".") and n.endswith(".new")))
 
 
 ROLES = {"T3", "T2", "T2b", "main"}
@@ -95,7 +98,15 @@ def _pos(x, top):
 
 def plan_problems(plan):
     """The plan's fields, each with a value of its kind (Dots, 10:40 UTC, item 2). The exact
-    approved values come from the real builders; this refuses what no builder could mean."""
+    approved values come from the real builders; this refuses what no builder could mean. Total:
+    any malformed value is a problem listed, never an incidental exception (10:54 UTC)."""
+    try:
+        return _plan_problems(plan)
+    except (TypeError, ValueError, OverflowError, RecursionError) as e:
+        return [f"the plan is malformed: {type(e).__name__}: {e}"]
+
+
+def _plan_problems(plan):
     if not isinstance(plan, dict):
         return ["the plan is not a mapping"]
     p = []
@@ -106,7 +117,7 @@ def plan_problems(plan):
         canonical(plan)
     except (TypeError, ValueError) as e:
         return [f"the plan is not plain finite JSON: {e}"]
-    if plan["role"] not in ROLES:
+    if not (isinstance(plan["role"], str) and plan["role"] in ROLES):
         p.append(f"role {plan['role']!r}")
     if not _pos(plan["budget_s"], MAX_BUDGET_S):
         p.append("budget_s is not a positive number of seconds within the approved week")
@@ -118,13 +129,18 @@ def plan_problems(plan):
     for k in SHA_FIELDS:
         if not _hex(plan[k]):
             p.append(f"{k} is not a SHA-256 digest")
-    ln = plan["launcher"]
-    if not (isinstance(ln, dict) and set(ln) == {"path", "sha256"} and isinstance(ln["path"], str)
-            and os.path.isabs(ln["path"]) and _hex(ln["sha256"])):
-        p.append("launcher is not an absolute path with its SHA-256")
-    ek = plan["env_keys"]
-    if not (isinstance(ek, list) and all(isinstance(k, str) and k for k in ek) and len(set(ek)) == len(ek)):
-        p.append("env_keys is not a list of distinct names")
+    for k in ("launcher", "interpreter"):
+        ln = plan[k]
+        if not (isinstance(ln, dict) and set(ln) == {"path", "sha256"} and isinstance(ln["path"], str)
+                and os.path.isabs(ln["path"]) and _hex(ln["sha256"])):
+            p.append(f"{k} is not an absolute path with its SHA-256")
+    ep = plan["entrypoints"]
+    if not (isinstance(ep, dict) and ep and all(isinstance(k, str) and k and _hex(v) for k, v in ep.items())):
+        p.append("entrypoints is not a nonempty mapping of names to SHA-256 digests")
+    env = plan["environment"]
+    if not (isinstance(env, dict) and env and all(isinstance(k, str) and k and "=" not in k and isinstance(v, str)
+                                                    for k, v in env.items())):
+        p.append("environment is not a nonempty mapping of names to values")
     for k in ("initial_source", "policies"):
         if not (isinstance(plan[k], dict) and plan[k]):
             p.append(f"{k} is not a nonempty mapping")
@@ -132,13 +148,13 @@ def plan_problems(plan):
 
 
 class RunLock:
-    def __init__(self, out):
+    def __init__(self, out, adopt=False):
         self.out = os.path.realpath(out)
         self.path = os.path.join(self.out, LOCK)
         self.fd = None
         found = artifacts(self.out)
         has_manifest = os.path.lexists(os.path.join(self.out, MANIFEST))
-        if (found or has_manifest) and not os.path.lexists(self.path):
+        if (found and not adopt or has_manifest) and not os.path.lexists(self.path):
             # never made over an existing run's records: an absent lock is not replaced here
             raise RunIdError(f"the run's lock is absent where its records exist ({found or [MANIFEST]})")
         try:
@@ -152,7 +168,7 @@ class RunLock:
                 if e.errno == errno.ELOOP:
                     raise RunIdError("the run's lock is a symbolic link") from e
                 raise RunIdError(f"the run's lock cannot be opened: {e}") from e
-        if created and (found or has_manifest):
+        if created and (found and not adopt or has_manifest):
             # a lock made now over an existing run: never adopted (it may be a replacement)
             os.close(fd)
             raise RunIdError(f"the run's lock was absent where its records exist ({found or [MANIFEST]})")
@@ -283,7 +299,7 @@ def _differences(have, want):
     return out
 
 
-def bind(lock, plan, hook=None):
+def bind(lock, plan, hook=None, create=True, adopt=False):
     """The run's manifest for this plan: published once, or the existing one when it binds the
     same plan, field by field. `lock` is the held RunLock of the same directory. Returns the
     manifest. `hook(point)` is for tests (cuts and races)."""
@@ -295,9 +311,12 @@ def bind(lock, plan, hook=None):
     out = lock.out
     final = os.path.join(out, MANIFEST)
     m = _read_manifest(final)
+    if m is None and not create:
+        raise RunIdError("this run has no manifest, and this caller only binds an existing one "
+                         "(its first segment publishes it)")
     if m is None:
         found = artifacts(out)
-        if found:
+        if found and not adopt:
             raise RunIdError(f"run records exist without a manifest ({found}): not adopted")
         nonce = secrets.token_hex(16)
         mine = {"version": VERSION, "nonce": nonce, "plan": plan, "plan_sha256": digest(plan),
@@ -346,3 +365,55 @@ def bind(lock, plan, hook=None):
         raise RunIdError("the run's manifest changed while it was bound")
     lock.check()
     return m
+
+
+def bind_successor(lock, manifest, name, record, hook=None):
+    """A record chained to the manifest (a segment's binding, such as Segment 2's schedule and
+    transition seal), published once with no clobber and made durable; on reuse it must equal
+    `record` exactly, and is made durable again before it is accepted. Returns it."""
+    hook = hook or (lambda point: None)
+    lock.check()
+    if not (isinstance(name, str) and name and os.sep not in name and name not in (LOCK, MANIFEST)):
+        raise RunIdError(f"{name!r} is not a successor record's name")
+    want = {"version": VERSION, "nonce": manifest["nonce"], "plan_sha256": manifest["plan_sha256"],
+            "record": record}
+    try:
+        canonical(want)
+    except (TypeError, ValueError) as e:
+        raise RunIdError(f"the successor record is not plain finite JSON: {e}") from e
+    final = os.path.join(lock.out, name)
+    if not os.path.lexists(final):
+        tmp = os.path.join(lock.out, f"{name}.{secrets.token_hex(16)}.new")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(canonical(want))
+            f.flush()
+            os.fsync(f.fileno())
+        lock.check()
+        try:
+            os.link(tmp, final)
+        except FileExistsError:
+            pass
+        finally:
+            os.unlink(tmp)
+        hook("linked")
+    try:
+        st = os.lstat(final)
+        if not stat.S_ISREG(st.st_mode):
+            raise RunIdError(f"{name} is not a regular file")
+        fd = os.open(final, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            os.fsync(fd)
+            with os.fdopen(os.dup(fd)) as f:
+                have = json.load(f)
+        finally:
+            os.close(fd)
+        _fsync_dir(lock.out)
+    except RunIdError:
+        raise
+    except (OSError, ValueError) as e:
+        raise RunIdError(f"{name} cannot be read or made durable: {e}") from e
+    if have != json.loads(canonical(want)):
+        raise RunIdError(f"{name} binds another record or another run (it is never rewritten)")
+    lock.check()
+    return have
