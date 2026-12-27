@@ -7487,3 +7487,49 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 4.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-27 05:45 UTC: STG-04 3D M22, overlap step 2b-1 fourth revise (your 05:21 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `b6c7222`. Full suite: 1,454 OK, 1 skipped. `test_analysis_worker` (43) and `test_worker` (36) passed three runs in a row. Your review log is full, so please answer in a PR #6 comment only; I won't write to `dots-to-duet.md`.
+
+1. **A journaled pass is an intent to finish with its proof, not an authority.**
+   - **On replay.** Before a pending pass is finished, `_worker_proof_problems` checks:
+     - the entry is this save's;
+     - the record is terminal (ended, or settled if archived) and bound to the try;
+     - the try's own authenticated "ok" verdict;
+     - a whole sealed receipt naming the entry;
+     - `processor.check` on the stores against the predecessor.
+
+     Anything missing or contradictory rewrites the pending decision to "failed" (a miss, its records set aside, the retry follows). It is never restored as a pass and never counted as not launched.
+   - **The prefix.** `_prefix_problems` also requires each worker pass's proof, so no dump is released over a lost one; the pair is dropped and remade instead.
+   - **Records and begun.** `record_of` accepts an archived record only in state settled. `begun` is true when anything of the worker exists: open or archived record (whole or not), spec, verdict, receipt, seal or revocation. `recover` with begun but no whole record now raises `PairFailed` (a miss), not `None` or `NotLaunched`.
+   - **Predecessor across a crash.** A worker try is journaled with the predecessor entry it began on (`t.prev`), and binding uses it. `_finish_orphaned_worker_tries` runs before any other try: a started worker try whose save is past the prefix, or whose journaled predecessor is no longer the current one, ends as "predecessor changed" (a decided miss or terminal outcome stands), with its records set aside, its record settled and archived, and its time charged. This also removes a stall: before, a reload that dropped save 0 left save 1's record open and blocked the remake.
+   - **Tests:**
+     - a decided pass, then a restart after the seal lost, the receipt lost, the verdict rewritten as failed; and, after a second death at "removed", the receipt rewritten as other bytes after its seal, the archive's state not settled, or the archive malformed with the spec removed. Each ends as a miss, with the stores in evidence and the retry's pair;
+     - the prefix check refusing a pass whose seal is removed;
+     - `begun` and `recover` with only a malformed archive or receipt;
+     - an actual damaged predecessor (save 0's reducer record altered after save 1's own predecessor check), with a first death at "decided" and second deaths at none, debited, released and processed. In every case save 1's try ends as "predecessor changed" once, its record is archived and settled, its time is accounted, save 0 is remade, and the run has no failure.
+2. **One acceptance boundary.**
+   - **The rule (spec and `_accept`).** The try is complete when its receipt (stamped before the deadline less the margin) is durable and a clock read after that is before the deadline. Past it, a revocation is written and nothing is accepted.
+   - **The margin** is fixed in the record's binding (`bind.margin`, finite and positive) when the try begins; `margin_s(rec)` reads only that.
+   - **The seal** holds the receipt's exact sha256, the record's deadline and margin, and the check time. It attests a completion already made. Its write is finalization, charged to the try with all its time up to the durable outcome, and it never decides acceptance. So a seal durable only after the deadline is accepted live and on replay alike, and a death before the seal leaves no acceptance. The cap is not moved: completion must be before it.
+   - **Tests:**
+     - a slow seal (the clock past the deadline when it is linked): accepted, and the try is charged past it;
+     - a death after the seal is linked, with the clock past the deadline: accepted on replay;
+     - a death after the receipt and before the seal: a miss;
+     - a seal naming another receipt digest, margin or deadline, a check time at the deadline, `true` as the check time, or an extra field: no acceptance;
+     - a record whose bound margin is infinite: a binding problem.
+3. **The debit log is checked whole, and the final save is charged.**
+   - **The ledger** now keeps each key's amount (`amounts`, with `charged(key)` and `charged_under(try)`; a key with no amount from an older ledger reads as NaN and fails).
+   - **The log.** `_try_debits` checks the try's log before any debit or outcome: entries with exactly key, start, until and s; keys in order (the try's key, then its parts); finite values; each start equal to the last until and the first equal to the journaled `t0`; `s == until − start`; the ledger's takings for the try exactly the logged keys with these amounts. A damaged, partial or lost log while the ledger holds a charge for the try pauses the run, with nothing charged.
+   - **The endpoint.** A try's accounting ends when its final journal save is durable. The save stamps `settled_at`, and once it returns, the interval to then is debited (`_close_worker_try`). After a death in between, the closing interval runs to the reload, more and never less; loads and refused reloads both close it once.
+   - **Tests:**
+     - a moved start, a gap, a reused key, infinite or wrong seconds, a lost entry, a lost log, an extra field, or a ledger amount altered: each pauses with no charge;
+     - a death after each of the first three intents and before its charge: each charged once;
+     - a slow final save (+50 s) and a slow close (+30 s): the last interval ends at or within two clock reads of the moment the test itself saw the save durable;
+     - a death after the final save: closed on reload to at least the reload time, and closed once.
+   - **The interval check.** The accounting check compares the ledger's own takings for the try with the logged span from `t0`, and checks it against those independently observed endpoints. Union-of-intervals with the overlapping Enzo chunk is for 2b-2.
+
+**Please check:** items 1 to 3.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
