@@ -510,14 +510,41 @@ class Segment1Enzo:
         return os.path.join(self.root, INFLIGHT)
 
     def _inflight(self, **kw):
+        """The in-flight record; with keywords, updated and written. Without them it is only
+        read, so a read never writes (Dots, Dec 27 08:57 UTC)."""
         p = self._inflight_path()
         rec = {}
         if os.path.exists(p):
             with open(p) as f:
                 rec = json.load(f)
-        rec.update(kw)
-        _atomic_json(p, rec)
+        if kw:
+            rec.update(kw)
+            _atomic_json(p, rec)
         return rec
+
+    @property
+    def held_unsettled(self):
+        """A containment pause this controller holds for the root, in memory, shared by every
+        adapter over the same root (segment 2 makes one per chunk and one for its reloads)."""
+        return _HELD.get(os.path.realpath(self.root))
+
+    @held_unsettled.setter
+    def held_unsettled(self, why):
+        if why is None:
+            _HELD.pop(os.path.realpath(self.root), None)
+        else:
+            _HELD[os.path.realpath(self.root)] = why
+
+    def _unsettle(self, why, cause=None):
+        """The containment pause. The running controller holds it first, in memory, so it stands
+        whether or not the record write that follows succeeds; a failed write is named in the
+        pause, and the original error stays its cause (Dots, Dec 27 08:57 UTC)."""
+        self.held_unsettled = why
+        try:
+            self._inflight(state="unsettled", unsettled=why)
+        except Exception as w:
+            why = f"{why} (its record could not be written: {w})"
+        raise CleanupIncomplete(why) from cause
 
     def defer_charge(self, t0):
         """A runner's containment pause: its attempt is not charged or closed now; its own start
@@ -545,39 +572,45 @@ class Segment1Enzo:
                                state="reloading")
                 if on_start is not None:
                     on_start(pid)
-            rec = self._inflight()
+            if self.held_unsettled:              # held in memory, whatever the record says
+                raise CleanupIncomplete(f"no reload while {self.held_unsettled}")
+            try:
+                rec = self._inflight()
+            except Exception as e:
+                self._unsettle("the attempt's record cannot be read before the reload", e)
             if rec.get("unsettled"):             # an earlier launch or reload is not proved gone
                 raise CleanupIncomplete(f"no reload while {rec['unsettled']}")
-            self._prove_clear(rec, "before the reload")   # nothing of the attempt runs before it
+            self._prove_clear("before the reload")   # nothing of the attempt runs before it
             kw = {"marker": os.path.realpath(attempt)} if takes_marker else {}
             err = None
             try:
                 rc = execute(argv, cwd, timeout=timeout, on_start=started, **kw)
             except CleanupIncomplete as e:
-                self._inflight(state="unsettled", unsettled=f"a reload's cleanup is unproved: {e}")
-                raise
+                self._unsettle(f"a reload's cleanup is unproved: {e}", e)
             except Exception as e:               # an ordinary error: owners proved gone first
                 err = e                          # (Dots, Dec 27 08:36 UTC, item 1)
             if err is None:
-                self._inflight(state="reloaded")
-            self._prove_clear(self._inflight(), "after the reload", err)
+                try:
+                    self._inflight(state="reloaded")
+                except Exception as e:           # no record of the end: not proved, a pause
+                    self._unsettle("the reload's end could not be recorded", e)
+            self._prove_clear("after the reload", err)
             if err is not None:
                 raise err
             return rc
         return run
 
-    def _prove_clear(self, rec, when, cause=None):
-        """No process of the attempt may run: unknown or nonempty owners mark the record
-        unsettled and raise the containment pause, chained from `cause` where there is one."""
+    def _prove_clear(self, when, cause=None):
+        """No process of the attempt may run: a record that cannot be read, or unknown or
+        nonempty owners, is the containment pause, chained from `cause` where there is one."""
         try:
-            left = self.owners(rec)
+            left = self.owners(self._inflight())
         except Exception:
             left = None
         if left is None or left:             # the same pause as any unproved cleanup
             why = (f"the attempt's processes may still run {when} ({left})" if left
                    else f"the attempt's processes cannot all be listed {when}")
-            self._inflight(state="unsettled", unsettled=why)
-            raise CleanupIncomplete(why) from cause
+            self._unsettle(why, cause)
 
     def current_attempt(self):
         """The open attempt's id (its directory), the key its charge is made under; None when
@@ -615,8 +648,11 @@ class Segment1Enzo:
             return True
         with open(p) as f:
             rec = json.load(f)
-        if rec.get("state") == "unsettled":      # an unproved cleanup: only reconcile, with its
-            self._inflight(close_refused=self.clock(), close_owners="unsettled")   # proof, moves it on
+        if rec.get("state") == "unsettled" or self.held_unsettled:   # an unproved cleanup: only
+            try:                                                     # reconcile, with its proof,
+                self._inflight(close_refused=self.clock(), close_owners="unsettled")   # moves it on
+            except Exception:
+                pass
             return False
         left = self.owners(rec)
         if left is None or left:
@@ -645,6 +681,7 @@ class Segment1Enzo:
                                 f"{rec['attempt']} still runs is unknown")
         if owners:
             raise chain.StopRun(f"Enzo from {rec['attempt']} (processes {owners}) is still running")
+        self.held_unsettled = None                 # proved gone: the held pause is settled here
         if rec.get("state") != "interrupted":
             now = self.clock()
             started = float(rec["started"])
@@ -684,6 +721,9 @@ class Segment1Enzo:
             # (Dots, Dec 26 14:46 and 15:07 UTC); refused before anything is allocated
             from experiments.stg04_3d.driver.segment1 import OpenAttempt
             raise OpenAttempt("an earlier attempt is still open; it must be reconciled and closed first")
+        if self.held_unsettled:              # held in memory: whatever the record says
+            from experiments.stg04_3d.driver.segment1 import OpenAttempt
+            raise OpenAttempt(f"an earlier launch is not proved gone ({self.held_unsettled})")
         d = self._fresh_attempt()
         text, b = self._stop_values(interval)
         started = self.clock()
@@ -794,8 +834,7 @@ class Segment1Enzo:
         except CleanupIncomplete as e:
             # the launch is not proved gone: its record says so, and its staged inputs stay in
             # place for it; nothing is unlinked, adopted or launched until reconcile proves it
-            self._inflight(state="unsettled", unsettled=f"the launch's cleanup is unproved: {e}")
-            raise
+            self._unsettle(f"the launch's cleanup is unproved: {e}", e)
         except BaseException as e:                     # an ordinary failure: proved below or not
             err = e
         # the owners are proved gone before anything staged is touched (Dots, Dec 27 08:12 UTC)
@@ -806,8 +845,7 @@ class Segment1Enzo:
         if owners is None or owners:
             why = (f"Enzo's processes from {d} may still run ({owners})" if owners
                    else f"Enzo's processes from {d} cannot all be listed")
-            self._inflight(state="unsettled", unsettled=why)
-            raise CleanupIncomplete(f"{why}; its output is not adopted") from err
+            self._unsettle(f"{why}; its output is not adopted", err)
         for p in links:
             if os.path.exists(p):
                 os.remove(p)
@@ -981,6 +1019,7 @@ def _kill_group(p, grace=None):
     return True
 
 
+_HELD = {}          # root -> a containment pause the running controller holds
 _UNSETTLED = []   # launches whose cleanup could not be proved: held for the controller's life, so
                   # neither this code nor subprocess's own clean-up of dropped Popens takes the
                   # leader's status (which would free its numbers); the next start reconciles

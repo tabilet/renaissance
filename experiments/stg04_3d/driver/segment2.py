@@ -983,13 +983,16 @@ class Segment2Runner:
             except OpenAttempt:
                 crashed = True                        # refused before launch: no charge, no close
                 raise
-            except chain.CleanupIncomplete:           # containment: a pause, the attempt left open,
+            except chain.CleanupIncomplete as e:      # containment: a pause, the attempt left open,
                 crashed = True                        # nothing charged, closed or promoted here
-                if hasattr(a, "defer_charge"):
-                    a.defer_charge(t0)
-                known = self._known()
-                self.evidence += sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
-                self._save()
+                try:
+                    if hasattr(a, "defer_charge"):
+                        a.defer_charge(t0)
+                    known = self._known()
+                    self.evidence += sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
+                    self._save()
+                except Exception as w:                # the pause stands if its notes fail (08:57 UTC)
+                    raise chain.CleanupIncomplete(f"{e} (its notes could not be recorded: {w})") from e
                 raise
             except Exception as e:
                 key = a.current_attempt()
@@ -1059,16 +1062,19 @@ class Segment2Runner:
         except SimulatedCrash:
             crashed = True
             raise
-        except chain.CleanupIncomplete:
+        except chain.CleanupIncomplete as e:
             # containment from anywhere in the attempt (its launch, or a reload under the
             # verifier): nothing charged or closed now; the record keeps the attempt's start, and
             # reconcile, once it proves the launch gone, charges the whole interval once
             # (Dots, Dec 27 08:12 UTC, item 2)
             # no charge or close from here on, whatever the writes below do (Dots, 08:36 UTC, item 2)
             first, crashed = not crashed, True
-            if first and hasattr(a, "defer_charge"):
-                a.defer_charge(t0)
-            self._save()
+            try:
+                if first and hasattr(a, "defer_charge"):
+                    a.defer_charge(t0)
+                self._save()
+            except Exception as w:                    # the pause stands if its notes fail (08:57 UTC)
+                raise chain.CleanupIncomplete(f"{e} (its deferral could not be recorded: {w})") from e
             raise
         except chain.Failure as e:
             self._hold_verified()

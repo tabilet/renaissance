@@ -124,14 +124,24 @@ class Segment1Runner:
             except BaseException as e:                    # a failure, a stop or a crash: settled below
                 err = e
             # this attempt's own record, if it got as far as making one (none was open before it)
-            owned = self.current_attempt() if self.current_attempt is not None else None
-            if isinstance(err, chain.CleanupIncomplete) and owned is not None:
+            pause = isinstance(err, chain.CleanupIncomplete)
+            try:
+                owned = self.current_attempt() if self.current_attempt is not None else None
+            except Exception as w:
+                if pause:                                 # the pause stands: nothing charged or closed
+                    raise chain.CleanupIncomplete(f"{err} (its attempt could not be read: {w})") from err
+                raise
+            if pause and owned is not None:
                 # containment: nothing is charged or closed now; the record keeps this attempt's
                 # start, and reconcile, once it proves the launch gone, charges the whole interval
-                # once under the attempt's key (Dots, Dec 27 08:12 UTC, item 2)
-                if self.defer_charge is not None:
-                    self.defer_charge(t0)
-                self._save()
+                # once under the attempt's key (Dots, Dec 27 08:12 UTC, item 2). A failed write
+                # here leaves the pause standing, uncharged (Dots, 08:57 UTC)
+                try:
+                    if self.defer_charge is not None:
+                        self.defer_charge(t0)
+                    self._save()
+                except Exception as w:
+                    raise chain.CleanupIncomplete(f"{err} (its deferral could not be recorded: {w})") from err
                 raise err
             self._charge(t0, owned)                       # once, in every path; preflight alone unkeyed
             closed = self._close() if (owned is not None or self.current_attempt is None) else True
@@ -201,9 +211,12 @@ class Segment1Runner:
         except OpenAttempt:
             self.invocations -= 1                         # refused before launch: none was made
             raise
-        except chain.CleanupIncomplete:                   # containment (an unproved cleanup): a
-            self._keep_partials(known)                    # pause, never a chunk failure; the
-            raise                                         # attempt stays open for reconcile
+        except chain.CleanupIncomplete as e:              # containment (an unproved cleanup): a
+            try:                                          # pause, never a chunk failure; the
+                self._keep_partials(known)                # attempt stays open for reconcile
+            except Exception as w:                        # the pause stands if its notes fail
+                raise chain.CleanupIncomplete(f"{e} (its partial dumps could not be recorded: {w})") from e
+            raise
         except Exception as e:                            # a crash or a watcher stop
             self._keep_partials(known)
             raise chain.Failure(f"segment-1 chunk failed: {e}") from e

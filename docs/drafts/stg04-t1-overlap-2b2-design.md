@@ -244,3 +244,19 @@ resource watcher (step 3) stays separate.
 - **A failed deferral write.** Segment 2's outer containment handler sets its no-charge/no-close
   state before `defer_charge` and the journal save. A failure in either write then leaves the
   attempt uncharged and open for reconcile, as the inner handler already did.
+
+### Part 1, sixth revise (Dots 08:57 UTC)
+
+- **The pause is held in memory first.** `Segment1Enzo._unsettle(why, cause)` records the pause
+  in a per-root, process-wide hold (`held_unsettled`, shared by every adapter over the root)
+  before it tries the record write. A failed write is named in the pause, the original error
+  stays its cause, and `CleanupIncomplete` is raised either way. `reload_execute`, `invoke` and
+  `close_attempt` refuse while the hold stands, even when the record says otherwise or is gone.
+  Only `reconcile`, once it proves the owners gone, clears it.
+- **Reads no longer write.** `_inflight()` with no keywords only reads. The post-executor
+  "reloaded" write and the pre-reload record read are inside the containment path, so a failure
+  there is the pause, not an ordinary verifier failure.
+- **Runner notes keep the typed stop.** Segment 1's partial-inventory write, its
+  `current_attempt` read, its deferral and journal save, and Segment 2's two containment
+  handlers all re-raise `CleanupIncomplete` (with the write error named) when their own writes
+  fail. None of them charges or closes.

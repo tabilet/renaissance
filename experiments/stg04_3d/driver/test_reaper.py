@@ -944,10 +944,148 @@ class FailedDeferral(unittest.TestCase):
             r = c.started(ts.FakeEnzo([["sample"]]), verify=verify,
                           charge=lambda s, key: charges.append((key, s)) or True)
             ec.Segment1Enzo.defer_charge, ec.Segment1Enzo.close_attempt = broken, close
-            with self.assertRaises(OSError):
+            with self.assertRaises(chain.CleanupIncomplete) as e:   # the typed pause, kept (08:57 UTC)
                 r.step()
+            self.assertIn("could not be recorded", str(e.exception))
             self.assertEqual((charges, closes), ([], []))  # no charge, no close
             self.assertIsNotNone(r.adapter_for(len(r.done)).current_attempt())   # still open
         finally:
             ec.Segment1Enzo.defer_charge, ec.Segment1Enzo.close_attempt = real_defer, real_close
             c.tearDown()
+
+
+class FailedRecordWrite(unittest.TestCase):
+    """The containment pause stands, in the running controller, when writing its own record
+    fails (Dots, Dec 27 08:57 UTC)."""
+
+    def adapter(self, d, marked):
+        from experiments.stg04_3d.driver import enzo_chunk as ec
+        from experiments.stg04_3d.driver.test_enzo_chunk import PH, seg1_text
+        a = ec.Segment1Enzo(d, "/opt/enzo", 2, seg1_text(), PH, final_z=30.0, clock=time.time,
+                            alive=lambda pid, b: False, group_alive=lambda pid: False,
+                            session_members=lambda sid: [], marked=marked)
+        att = os.path.join(d, "attempt-001")
+        os.makedirs(att)
+        a._inflight(attempt=att, state="exited", started=time.time(), deadline=time.time() + 60, pid=None)
+        real = a._inflight
+
+        def failing(**kw):
+            if "unsettled" in kw:
+                raise OSError("the volume refused the write")
+            return real(**kw)
+        a._inflight = failing
+        self.addCleanup(lambda: setattr(a, "held_unsettled", None))
+        return a
+
+    def test_a_restart_check_keeps_the_pause_when_its_record_cannot_be_written(self):
+        from experiments.stg04_3d.driver import chain, enzo_verify as ev
+        from experiments.stg04_3d.driver.test_run_and_verify import FAKE_H5PY, enzo_like_dump
+
+        def ordinary(argv, cwd, timeout=None, on_start=None, marker=None):
+            seen["now"] = after
+            raise RuntimeError("the reload failed")
+
+        def typed(argv, cwd, timeout=None, on_start=None, marker=None):
+            raise chain.CleanupIncomplete("the reload could not be proved gone")
+        for name, ex, after in (("ordinary, survivor", ordinary, [4243]), ("ordinary, no list", ordinary, None),
+                                ("typed", typed, [])):
+            with self.subTest(name):
+                d = tempfile.mkdtemp()
+                seen = {"now": []}
+                a = self.adapter(d, lambda m: seen["now"])
+                calls = []
+
+                def counted(*args, **kw):
+                    calls.append(1)
+                    return ex(*args, **kw)
+                p = enzo_like_dump(d, 3, 40, 61.0)
+                scratch = os.path.join(d, "s")
+                run = a.reload_execute(counted)
+                with self.assertRaises(chain.CleanupIncomplete) as e:
+                    ev.restart_check("/enzo", 8, p, scratch, run, FAKE_H5PY, free_bytes=lambda q: 1 << 40,
+                                     deadline=lambda: 5.0, clock=lambda: 0.0, schema_kw={})
+                self.assertIn("could not be written", str(e.exception))
+                self.assertIsNotNone(e.exception.__cause__)          # the original error, kept
+                staged = [os.path.join(r, f) for r, _, fs in os.walk(scratch) for f in fs]
+                self.assertTrue(any(os.stat(f).st_nlink > 1 for f in staged))   # links kept
+                self.assertNotEqual(a._inflight()["state"], "unsettled")   # the write did fail
+                seen["now"] = []                                     # even with nothing left now:
+                with self.assertRaises(chain.CleanupIncomplete):
+                    run(["/bin/true"], d, timeout=5)                 # no second reload
+                self.assertEqual(len(calls), 1)
+                self.assertFalse(a.close_attempt())                  # no close
+                from experiments.stg04_3d.driver.segment1 import OpenAttempt
+                os.remove(a._inflight_path())                        # even with no record at all,
+                with self.assertRaises(OpenAttempt):                 # no new launch on this root
+                    a.invoke(None, 3600.0)
+
+    def test_segment1_keeps_the_pause_when_its_partials_cannot_be_recorded(self):
+        from experiments.stg04_3d.driver import chain
+        from experiments.stg04_3d.driver.segment1 import Segment1Runner
+        charges, closes = [], []
+        att = [None]
+
+        def invoke(resume, interval):
+            att[0] = "/x/attempt-001"                          # the launch made its record
+            raise chain.CleanupIncomplete("the chunk could not be proved gone")
+
+        def scan():
+            raise OSError("the volume cannot be listed")
+        journal_calls = []
+
+        def journal(rec):
+            journal_calls.append(1)
+            if len(journal_calls) > 1:
+                raise OSError("the journal could not be written")
+
+        def pause(why):
+            raise chain.StopRun(why)
+        for broken in ("partials", "deferral"):
+            with self.subTest(broken):
+                journal_calls.clear()
+                att[0] = None
+                run = Segment1Runner(invoke=invoke, verify=lambda n: True, delete=lambda n: True,
+                                     gate=lambda: None, pause=pause, clock=lambda: 100.0,
+                                     charge=lambda s, key=None: charges.append((key, s)),
+                                     remaining_s=lambda: 36 * 3600.0,
+                                     scan=scan if broken == "partials" else (lambda: []),
+                                     close_attempt=lambda: closes.append(1) or True,
+                                     reconcile=lambda: None, select_endpoint=lambda *a: None,
+                                     current_attempt=lambda: att[0],
+                                     defer_charge=(None if broken == "partials" else
+                                                   (lambda t0: (_ for _ in ()).throw(OSError("no write")))),
+                                     keyed_charge=True, journal=journal)
+                with self.assertRaises(chain.CleanupIncomplete) as e:
+                    run.write()
+                self.assertIn("could not be recorded", str(e.exception))
+                self.assertEqual((charges, closes), ([], []))
+
+    def test_a_chunk_keeps_the_pause_and_its_links_when_its_record_cannot_be_written(self):
+        from experiments.stg04_3d.driver import chain
+
+        def typed(marks):
+            raise chain.CleanupIncomplete("the restart could not be proved gone")
+
+        def owners_left(marks):
+            marks.append(4243)
+            return 0
+        for second in (typed, owners_left):
+            with self.subTest(second.__name__):
+                root = tempfile.mkdtemp()
+                a, resume, calls = Containment.staged(self, root, second)
+                self.addCleanup(lambda: setattr(a, "held_unsettled", None))
+                real = a._inflight
+
+                def failing(**kw):
+                    if "unsettled" in kw:
+                        raise OSError("the volume refused the write")
+                    return real(**kw)
+                a._inflight = failing
+                with self.assertRaises(chain.CleanupIncomplete) as e:
+                    a.invoke(resume, 3600.0)
+                self.assertIn("could not be written", str(e.exception))
+                d2 = calls[1]
+                staged = [os.path.join(r, f) for r, _, fs in os.walk(os.path.join(d2, "DD0003")) for f in fs]
+                self.assertEqual(len([f for f in staged if os.stat(f).st_nlink > 1]), 4)   # links kept
+                self.assertFalse(a.close_attempt())
+                self.assertEqual(len(calls), 2)
