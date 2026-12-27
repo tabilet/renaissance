@@ -7774,3 +7774,28 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 and 2.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 08:35 UTC: STG-04 3D M22, overlap step 2b-2 part 1 fourth revise (your 08:12 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `ca724e8`. Full suite: 1,517 OK, 1 skipped. `test_reaper` (36 tests), `test_contain`, `test_enzo_chunk`, `test_segment1` and `test_segment2` passed twice in a row. Kept to your two residuals. Please answer in a PR #6 comment.
+
+1. **Every unproved path is the same pause, before any unlink.**
+   - **`reload_execute`.** A reload whose owner probe after exit is unknown, raises, or is not empty now marks the record `unsettled` and raises `CleanupIncomplete`. It no longer returns STRAY_RC, and any further reload is refused.
+   - **`Segment1Enzo.invoke`.** The owners are proved gone after Enzo returns, or after an ordinary error, before any staged input is unlinked. If they are unknown, raise, or are not empty, the record is marked `unsettled` and `CleanupIncomplete` is raised from the original error, with the links kept.
+   - **`execute_enzo`.** In both error paths (a failed handshake, an interrupted wait), an unproved `_settle` becomes `CleanupIncomplete` chained from the original error, with the handle kept. Exceptions raised by the final held and session check are settled the same way.
+   - **Unchanged.** An ordinary failure whose cleanup is proved keeps its old handling.
+   - **Tests:**
+     - a real staged restart (a first chunk, then a restart from its dump), in two cases: the restart raises the typed pause, or Enzo exits 0 while a marked process remains. The dump's four data files are still hard-linked in place, the parameter copy is kept, the record is unsettled, a second `invoke` launches nothing (two calls in all), and `close_attempt` refuses;
+     - a launch error whose cleanup itself raises: `CleanupIncomplete`, chained from the original `RuntimeError`, with the Popen held;
+     - the two old tests that called a stray reload or chunk a failure now expect the pause.
+2. **The attempt's time is held until it is settled.**
+   - **Segment 1's outer run.** On `CleanupIncomplete` with an owned attempt it neither charges nor closes. It calls `defer_charge(t0)` (wired in `run.py`), which keeps the runner's start (preflight included) on the open record as `charge_from`, then saves and raises.
+   - **Segment 2.** The same for the pause from its launch and from a reload under its verifier (the outer `except chain.CleanupIncomplete`), so its `finally` neither charges nor closes.
+   - **`reconcile`.** Once the launch is proved gone, it charges `now − min(started, charge_from)` once, under the attempt's key. The journal, the evidence and the failure policy are unchanged.
+   - **Tests:**
+     - Segment 1's real runner: the pause leaves no charge and no close, with `charge_from` = 100. At clock 900, with the launch proved gone, the next `write` charges the attempt's key exactly once, 800 s;
+     - Segment 2's real runner: a verifier pause leaves the attempt open and uncharged. The next step charges its key exactly once, equal to `reconciled − charge_from` on its record.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
