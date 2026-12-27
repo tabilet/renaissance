@@ -562,3 +562,59 @@ coordinator, dual failure and crash recovery are part 3. No cap changes.
   - Each controller rewrites only the holder's line after it (truncate to 33 bytes, then
     write), so a cut there cannot lose the token.
   - The manifest now records the token, the device and the inode.
+
+## Part 2 wiring plan: W1, the lock and the manifest in the builders (after Dots' 10:54 UTC acceptance of A)
+
+The wiring is in three steps, each reviewed on its own:
+- **W1:** the lock and the manifest in the builders;
+- **W2:** ledger v3 in place of v2, with the runners' clock as the ledger's coordinate and every
+  charge an interval;
+- **W3:** C, exactly-once settlement.
+
+### W1 proposal
+
+- **Order in every builder.** First `RunLock(out)`, then `bind(lock, plan)`, and only then any
+  directory, ledger, journal, log or staging. `build_t2b` takes the lock and binds before it
+  makes `out/segment1` or stages T2's save. The admitted controller keeps `run = (lock,
+  manifest)` in its context until its cleanup ends.
+- **The run check.** `run.check()` runs before every protected effect: a ledger operation, a
+  launch, a journal write. It checks the lock, then reads the manifest back through a
+  descriptor whose device and inode must equal the ones bound.
+- **One plan per role directory, derived by each builder from frozen inputs.**
+  - `role`, and `budget_s = BUDGET_H[role] × 3600` exactly.
+  - `wall_cap_s`: T3 uses `eo.wall_cap_s(enzo_text)`. Segment-2 roles use the approved one day;
+    a cap below a day is accepted only for a fixture, and the plan says so.
+  - `binary_sha256`, `ranks`, the launcher (`mpirun`'s real path and its SHA-256) and the shim's
+    SHA-256.
+  - `environment` replaces `env_keys`. It is the exact sanitized launch environment: allow-listed
+    names and their values (`PATH`, `HOME`, `LANG`, `LC_ALL`, `TMPDIR`, `LD_LIBRARY_PATH`,
+    `OMP_NUM_THREADS`, and the prefixes `OMPI_`, `PMIX_`, `HDF5_`, `UCX_`). `execute_enzo` and
+    the worker spawn pass only this environment plus the driver's own `STG04_` markers, and
+    each launch refuses if its environment differs from the bound one.
+  - `initial_source`:
+    - T3: the IC files' digests;
+    - T2 and main: the same IC digests, as a new required argument of `build_segment2`, so the
+      segment-1 run of that role binds the same plan;
+    - T2b: T2's schedule digest, T2's start-save seal digest and T2's run nonce.
+  - `memory_plan_sha256`: the static plan's digest.
+  - `config_sha256`: segment-2 roles use the generator's role config; T3 uses its Enzo text,
+    write check, schema and sizes.
+  - `generator_sha256`: the SHA-256 of `params/generator.py` and `driver/sample_schedule.py`.
+  - `policies`: exact per role (retention, stop plan, write check, the read-back approval digest).
+- **Segment bindings, chained and not in the manifest.** Before its first effect, Segment 2
+  writes `segment2-binding.json` once, holding the nonce, the schedule digest and the exact
+  transition seal digest. On reuse it is checked against the builder's own values, and the
+  segment-2 journal identity carries the nonce.
+- **What this means for T2 and main.** They have no segment-1 builder yet, and their transition
+  lives in `out/segment1`. So `build_segment2` for T2 and main runs only under a manifest that a
+  segment-1 builder of that role published, which keeps them unrunnable (fail closed) until
+  that builder exists. Tests publish the manifest through the same `open_run(out, plan)` the
+  segment-1 builder will use.
+- **Schema totality.** An unhashable role, an oversized number or any other malformed value
+  gives a typed `RunIdError`, never an incidental exception.
+
+### Questions for Dots
+
+1. Is this per-role plan, with the ICs as T2's and main's initial source and the transition in a
+   chained segment-2 binding, the right split?
+2. Is the allow-listed sanitized environment acceptable as the bound launch environment?
