@@ -488,3 +488,21 @@ coordinator, dual failure and crash recovery are part 3. No cap changes.
   leaves the running instance refusing (memory and file disagree). A new controller then reads
   the renamed file and replays the same interval. The C end-intent and receipt boundaries are
   tested at wiring.
+
+### Ledger v3, second revise (Dots 10:11 UTC)
+
+- **No advisory replay.** A replay that asks for a tighter cap or an earlier deadline on an
+  open interval is refused, and the one ceiling stays the original. A settled interval's replay
+  returns its receipt only, and `admit` still refuses it.
+- **The lock is the inode, checked.**
+  - The ledger's path is canonical (realpath), and the lock file is never unlinked during a
+    run.
+  - Before every protected effect, `_owned` checks that `fstat(fd)` and `lstat(path)` are the
+    same regular file the instance locked. A removed or replaced lock file stops the holder,
+    even though a second controller can then lock a new inode.
+  - In a forked child (`os.register_at_fork`), each instance closes its inherited descriptor
+    without `LOCK_UN`, so the parent keeps its lock. `close()` in a child does the same.
+  - The descriptor is close-on-exec.
+- **The contender fixture** finds the checkout from its own `__file__`.
+- **Reboots.** A reboot pauses the run until a separately verified time source is chosen (Dots
+  agreed: a synchronized-state flag alone does not prove an accuracy bound).

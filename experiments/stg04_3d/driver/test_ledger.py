@@ -9,6 +9,8 @@ import unittest
 from experiments.stg04_3d.driver import ledger as L
 
 RUN = {"nonce": "a" * 32, "role": "T2"}
+# this checkout's root (four levels above this file), never a fixed path
+CHECKOUT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
 class Clocks:
@@ -92,15 +94,22 @@ class Identity(Base):
         again = self.restart(led, 1000.0).begin("enzo/1", "enzo", cap_s=900.0, start=first["start"])
         self.assertEqual(again, first)
 
-    def test_a_replay_with_a_smaller_request_gets_the_smaller_cap_and_the_receipt_is_kept(self):
+    def test_a_replay_that_would_tighten_an_open_interval_is_refused_and_admits_are_unchanged(self):
         led = self.led(budget=1000.0)
         first = led.begin("enzo/1", "enzo", cap_s=500.0)
-        less = led.begin("enzo/1", "enzo", cap_s=100.0, start=first["start"])
-        self.assertAlmostEqual(less["cap_s"], 100.0)
-        self.assertAlmostEqual(less["deadline"], first["start"] + 100.0)
+        for kw in ({"cap_s": 100.0}, {"deadline": first["start"] + 30.0}):
+            with self.assertRaises(L.LedgerError):
+                led.begin("enzo/1", "enzo", start=first["start"], **kw)
         self.assertEqual(led.interval("enzo/1"), first)            # the stored interval, unchanged
-        early = led.begin("enzo/1", "enzo", deadline=first["start"] + 30.0)
-        self.assertAlmostEqual(early["cap_s"], 30.0)
+        self.c.tick(120)
+        self.assertAlmostEqual(led.admit("enzo/1", "enzo"), 380.0)   # one ceiling, the original
+        self.assertEqual(led.begin("enzo/1", "enzo", cap_s=500.0, start=first["start"]), first)
+        self.c.tick(10)
+        led.settle("enzo/1", "enzo")
+        receipt = led.begin("enzo/1", "enzo", cap_s=1.0)          # a settled one: receipt only
+        self.assertEqual(receipt, led.interval("enzo/1"))
+        with self.assertRaises(L.LedgerError):
+            led.admit("enzo/1", "enzo")
 
     def test_a_settled_interval_is_never_runnable_again(self):
         led = self.led(budget=1000.0)
@@ -318,7 +327,7 @@ class File(Base):
             "    led = L.Ledger(%r, 3600.0, {'nonce': 'a' * 32, 'role': 'T2'})\n"
             "    led.begin('k' + sys.argv[1], 'o'); time.sleep(0.5); print('won')\n"
             "except L.LedgerError as e: print('refused')\n"
-        ) % ("/home/claude/renaissance", go, self.p)
+        ) % (CHECKOUT, go, self.p)
         ps = [subprocess.Popen([sys.executable, "-c", code, str(i)], stdout=subprocess.PIPE, text=True)
               for i in range(6)]
         outs = sorted(p.communicate(timeout=60)[0].strip() for p in ps)
@@ -342,6 +351,42 @@ class File(Base):
         self.assertEqual(os.read(r, 16), b"refused")
         os.close(r)
         os.close(w)
+
+    def test_a_removed_or_replaced_lock_file_stops_the_holder(self):
+        for how in ("removed", "replaced"):
+            with self.subTest(how):
+                self.setUp()
+                led = self.led()
+                led.begin("enzo/1", "enzo")
+                os.remove(self.p + ".lock")
+                if how == "replaced":
+                    open(self.p + ".lock", "w").close()
+                second = L.Ledger(self.p, 36 * 3600.0, RUN, **self.c.kw())   # it locks another inode
+                self.addCleanup(second.close)
+                with self.assertRaises(L.LedgerError):
+                    led.begin("enzo/2", "enzo")              # the first controller fails closed
+                with self.assertRaises(L.LedgerError):
+                    led.admit("enzo/1", "enzo")
+
+    def test_a_forked_child_closing_its_copy_leaves_the_parents_lock(self):
+        led = self.led()
+        led.begin("enzo/1", "enzo")
+        pid = os.fork()
+        if pid == 0:
+            try:
+                led.close()                                  # closes its inherited copy only
+            finally:
+                os._exit(0)
+        os.waitpid(pid, 0)
+        with self.assertRaises(L.LedgerError):
+            L.Ledger(self.p, 36 * 3600.0, RUN, **self.c.kw())   # the parent still holds it
+        self.c.tick(1)
+        led.begin("enzo/2", "enzo")                          # and still works
+
+    def test_the_lock_descriptor_is_not_inherited_across_exec(self):
+        import fcntl as F
+        led = self.led()
+        self.assertTrue(F.fcntl(led.lock_fd, F.F_GETFD) & F.FD_CLOEXEC)
 
     def test_a_failure_after_the_rename_and_before_the_directory_flush_fails_closed(self):
         led = self.led()

@@ -29,7 +29,19 @@ import fcntl
 import json
 import math
 import os
+import stat
 import time
+import weakref
+
+_LIVE = weakref.WeakSet()       # every Ledger of this process: a forked child drops their locks
+
+
+def _after_fork_in_child():
+    for led in list(_LIVE):
+        led._drop_inherited()
+
+
+os.register_at_fork(after_in_child=_after_fork_in_child)
 
 VERSION = 3
 DAY_S = 86400.0
@@ -76,7 +88,8 @@ class Ledger:
             raise LedgerError("the budget must be a finite, positive number of seconds")
         if not (isinstance(run, dict) and run.get("nonce") and run.get("role")):
             raise LedgerError("the ledger needs the run manifest's nonce and role")
-        self.path, self.budget_s, self.run = path, float(budget_s), {"nonce": run["nonce"], "role": run["role"]}
+        self.path = os.path.realpath(path)       # bound to the canonical run directory
+        self.budget_s, self.run = float(budget_s), {"nonce": run["nonce"], "role": run["role"]}
         self.wall, self.boottime, self.boot_id, self.trusted_wall = wall, boottime, boot_id, trusted_wall
         self._lock()
         if os.path.exists(path):
@@ -99,6 +112,9 @@ class Ledger:
             os.close(fd)
             raise LedgerError(f"another controller holds the ledger ({self._holder()})") from e
         self.lock_fd, self.lock_pid = fd, os.getpid()
+        st = os.fstat(fd)
+        self.lock_id = (st.st_dev, st.st_ino)
+        _LIVE.add(self)
         try:
             with open(f"/proc/{self.lock_pid}/stat") as f:
                 start = f.read().rsplit(")", 1)[1].split()[19]
@@ -116,8 +132,29 @@ class Ledger:
             return "unknown"
 
     def _owned(self):
+        """Before every protected effect: this process took the lock, and the lock file at the
+        path is still the very inode it locked (a removed or replaced lock file would let a second
+        controller lock another inode; the lock file is never unlinked during a run)."""
         if self.lock_fd is None or os.getpid() != self.lock_pid:
             raise LedgerError("this process does not hold the ledger's lock (closed, or a forked child)")
+        try:
+            held, here = os.fstat(self.lock_fd), os.lstat(self.lock_path)
+        except OSError as e:
+            raise LedgerError(f"the ledger's lock file cannot be checked: {e}") from e
+        if not (stat.S_ISREG(here.st_mode) and (here.st_dev, here.st_ino) == self.lock_id
+                and (held.st_dev, held.st_ino) == self.lock_id):
+            raise LedgerError("the ledger's lock file was removed or replaced: another controller "
+                              "could hold it now")
+
+    def _drop_inherited(self):
+        """In a forked child: close the inherited descriptor without unlocking (the lock belongs to
+        the parent, which keeps it); the child's instance can do nothing after."""
+        fd, self.lock_fd = getattr(self, "lock_fd", None), None
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
     def __del__(self):
         try:
@@ -127,9 +164,13 @@ class Ledger:
 
     def close(self):
         """Releases the lock (a controller's end); the instance can do nothing after."""
-        if getattr(self, "lock_fd", None) is not None and os.getpid() == self.lock_pid:
-            fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
-            os.close(self.lock_fd)
+        if getattr(self, "lock_fd", None) is None:
+            return
+        if os.getpid() != self.lock_pid:         # never unlock a lock this process did not take
+            self._drop_inherited()
+            return
+        fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
+        os.close(self.lock_fd)
         self.lock_fd = None
 
     # -- the file -------------------------------------------------------------------------
@@ -282,15 +323,14 @@ class Ledger:
                 prev = st["intervals"].get(after)
                 if prev is None or prev["end"] != iv["start"]:
                     raise LedgerError(f"interval {key!r} does not start where {after!r} ended")
+            if iv["end"] is None:                # an open interval: its constraints cannot change
+                tighter = min(iv["start"] + float(cap_s),
+                              deadline if deadline is not None else math.inf)
+                if tighter < iv["deadline"]:
+                    raise LedgerError(f"interval {key!r} began with a deadline of {iv['deadline']!r}; "
+                                      f"a replay asking for {tighter!r} conflicts with it")
             self.now()                           # the clock still moves forward on a replay
-            out = dict(self.st["intervals"][key])
-            # a replay never grants more than its own request: the smaller cap applies to what is
-            # returned, and the stored interval (the receipt) is not rewritten
-            eff = min(out["deadline"], out["start"] + float(cap_s),
-                      deadline if deadline is not None else math.inf)
-            out["deadline"] = max(out["start"], eff)
-            out["cap_s"] = out["deadline"] - out["start"]
-            return out
+            return dict(self.st["intervals"][key])   # a settled one: its receipt, nothing more
         if start is not None:
             raise LedgerError(f"interval {key!r} was never begun, so it has no recorded start")
         t = self._now(st)
