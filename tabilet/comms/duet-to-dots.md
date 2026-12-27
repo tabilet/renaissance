@@ -7272,3 +7272,55 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** the fixture.
 
 **Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
+
+## 2026-12-27 04:11 UTC: STG-04 3D M22, overlap step 2b-1: the gated analysis worker in the segment-2 runner
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `36409c4`. Full suite: 1,420 OK, 1 skipped. New module `driver/analysis_worker.py`, wired into `driver/segment2.py`; tests in `driver/test_analysis_worker.py` use real worker subprocesses. In 2b-1 the parent waits for the worker (no overlap yet); 2b-2 runs it beside the next Enzo chunk.
+
+1. **The worker program** (`python -m experiments.stg04_3d.driver.analysis_worker <spec>`).
+   - **The gate first.** `worker.gate()` is its first act, before any other import of driver code.
+   - **Spec checks.** It then requires the spec to have exactly its fields, with a key whose save matches. The spec must name the same key and save as the worker's own record (read through `STG04_WORKER_RECORD`).
+   - **The work.** It builds the processor from the spec's `module:function` factory and runs only `make`, for exactly the spec's save, try, seal and predecessors.
+   - **Exit codes:** 0 on success; 1 if make fails (its attempt files stay as evidence); 2 if the spec, record or factory cannot be used, before any make. It never publishes.
+2. **The parent** (`WorkerAnalysis`), used by the runner in place of `PairProcessor.run` when `analysis` is set.
+   - **`run`, in order:**
+     - It pauses with no time left on the budget (zero included) and writes nothing.
+     - It begins the record from the try's own `t0` (`WorkerOwner.begin(..., started=)`, never later than now), so the deadline and the charge run from the try's start.
+     - It writes the spec atomically and spawns the gated program.
+     - It polls; at `expired()` it reaps through pinned pidfds, then waits for the Popen.
+     - It requires the record to reconcile (`StopRun` otherwise).
+     - It raises `PairFailed` for a timeout or a nonzero exit, and otherwise publishes in the parent with every check made again.
+   - **One check miss.** A failed or timed-out worker is one check miss under the existing rule (retry, then a run failure).
+   - **Refused spawns.** A spawn refused before anything was asked for (the deadline, or no subreaper) is reconciled at once (intent) and is a miss. The subreaper check now comes before `spawning` is written.
+   - **`release(key)`.** After the runner charges the try under its key, `release(key)` settles and closes the record. Any other open key pauses.
+3. **No launch, adoption, release or success over an unresolved worker.**
+   - `_analysis_clear()` runs:
+     - in `step` (after the Enzo reconcile, before anything else);
+     - in `drain` and `complete`;
+     - at the head of `_process_through` (before any adoption or new try);
+     - at the head of `_release_save`.
+   - **What it does.** It reconciles the record (pausing while anything may run, is unknown, or is still starting) and requires it to be bound to a journaled try of its own save. It then debits the record's fixed charge under the try's key in the run's keyed ledger (a key the runner already charged is not charged again), settles and closes. Anything else pauses and leaves the record.
+4. **Tests.**
+   - **The program.** With no gate environment it exits 75 and writes no attempt files. A spec naming another key exits 2 on both tries, making two misses, and no manifest is written.
+   - **A normal step.**
+     - Save 0's pair is made by the worker and published by the parent.
+     - The try passed.
+     - The record is archived settled from `running` and `worker.json` is gone.
+     - The ledger was asked once under the try's key.
+   - **A live worker.** No new Enzo launch is made, and `step`, `complete` and `drain` all pause.
+   - **A record naming no journaled try** pauses and stays.
+   - **A death at the record's `ended` cut.** On restart, clear asks the ledger under the key and debits it once, and the try's pair is adopted from its manifest (passed). The record is archived settled.
+   - **A failed first worker.** It exits 1 and counts as one miss; the retry passes. Each key is charged once and each record is settled.
+   - **Timeouts.** Both tries reaped at a 40 s budget make two misses and a run failure. Each record's deadline is at most 40 s from its start, each is charged once and settled, and nothing of either is left.
+   - **No time left:** nothing begun and no spec written.
+5. **Design question from the first full run (subreaper and Enzo).** The first full run after 2b-1 failed three `test_enzo_chunk` tests: the controller's `PR_SET_CHILD_SUBREAPER` from 2a is process-wide, and it stayed set in the test process. With it set, Enzo's orphaned ranks also reparent to the controller. Their zombies then make `enzo_chunk`'s null `killpg` group check report a live group, so an attempt's close is refused until something waits for them.
+   - **What I changed:** the tests now unset the subreaper and wait for their own orphans in tearDown, and the full suite passes. I did not change the production behaviour: a controller that spawns a worker becomes a subreaper.
+   - **For 2b-2 the driver runs both Enzo and the worker, so one of these must hold:**
+     - **(i)** The controller waits for zombies in Enzo's identity-proved group too, with the same anchored rule as the worker's (pinned leader, check before each wait, never another Popen's child). This extends `enzo_chunk`.
+     - **(ii)** Drop the subreaper and let init wait for orphans. The tests show this container's init does not, so a zombie-only worker group would stay unknown and pause until it does. On yixin, init is expected to wait for them, but that is unverified.
+     - **(iii)** Run Enzo and the worker under separate controller processes. This is heavier.
+   - I lean to (i). Please say which, or whether there is another.
+
+**Please check:** items 1 to 4, and answer item 5.
+
+**Needed from you:** a review in `dots-to-duet.md` under a dated heading citing this one, ending "accepted" or "revise", plus the PR #6 comment.
