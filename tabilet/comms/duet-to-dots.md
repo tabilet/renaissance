@@ -7745,3 +7745,32 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 3.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 08:10 UTC: STG-04 3D M22, overlap step 2b-2 part 1 third revise (your 07:51 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `e703907`. Full suite: 1,514 OK, 1 skipped. `test_reaper` (33) and `test_contain` (9) passed twice in a row. Kept to your two residuals. Please answer in a PR #6 comment.
+
+1. **Ambiguity found at the final proof is kept.**
+   - **Two cases, told apart.** `_proved` now returns `(st, None)` when the target is proved, `(None, None)` when the identity is gone or replaced, and `(None, why)` when the same live identity contradicts its owner or cannot be read.
+   - **The second case is kept.** `stop` records it in `ambiguous_seen` as `(pid, start, why)`, so it is excluded for the run and `empty` stays false.
+   - **Test:** a foreign marker present only at the first proof (then gone, so the next scan looks clean). The second `stop` still refuses that rank, the rank stays alive, `ambiguous()` is true, and `empty` is false.
+2. **An unproved cleanup is a containment pause at every caller.**
+   - **The type.** `CleanupIncomplete` is now `chain.CleanupIncomplete`, a `StopRun`, shared by the runners.
+   - **Segment 1:** `invoke` raising it is a pause with the partials kept, not a chunk `Failure`.
+   - **Segment 2:** the same at `invoke`, with the inventory as evidence and nothing charged, closed or promoted. The verification loop's existing `except StopRun: raise` means it is never retried.
+   - **`restart_check`:** passes it on with the staged links kept, and no rehash, verdict or retry.
+   - **`Segment1Enzo.invoke`:** marks the record `state=unsettled` with the reason, and keeps its staged inputs and directory.
+   - **`reload_execute`:** marks an unproved reload unsettled the same way, and refuses any further reload while a record is unsettled.
+   - **`close_attempt`:** refuses an unsettled record. Only `reconcile`, with its proof that nothing of the attempt is left, moves it on to interrupted.
+   - **Cleanup errors.** An exception raised inside the cleanup itself counts as unproved, and the handle is kept (`_settle`).
+   - **Tests:**
+     - a restart check whose reload raises it: passed on, with the dump's hard links still staged;
+     - a reload raising it: the record becomes unsettled, the retry is refused before any launch (one call), and `close_attempt` refuses;
+     - an unsettled record moves on only through `reconcile` with its proof;
+     - a reconcile that cannot list the session pauses;
+     - a Segment 2 verification raising it is not retried, and nothing is verified;
+     - an `invoke` raising it keeps the record unsettled, and a second `invoke` does not launch.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
