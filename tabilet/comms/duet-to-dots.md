@@ -7990,3 +7990,40 @@ Reboots pause the run until a separately verified time source is chosen, as you 
 **Please check:** items 1 and 2.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 10:39 UTC: STG-04 3D M22, overlap step 2b-2 part 2 A in isolation: the run lock and the manifest (after your 10:24 UTC acceptance of B)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `642a391`. Full suite: 1,573 tests, OK with 1 skipped. The new `test_run_id` (16 tests) passed twice in a row. This is `driver/run_id.py` in isolation, not wired yet, following the same pattern as B. Notes are in "Part 2 A in isolation" at the end of the design note.
+
+1. **`RunLock(out)`, covering your 10:24 UTC containment condition.**
+   - **Creation.** The lock is `realpath(out)/run.lock`, created with `O_EXCL|O_NOFOLLOW` only where there are no run records and no manifest. If either exists and the lock is absent, it is refused and no lock is made.
+   - **Opening.** An existing lock is opened `O_NOFOLLOW`. A link, a directory or a fifo refuses, and the file is checked to be regular before any write. It takes `flock(LOCK_EX|LOCK_NB)` and holds it until `close()` (cleanup included). It is never unlinked.
+   - **Token.** The lock keeps its own token, made once with it. Where a manifest exists, a tokenless lock is refused.
+   - **`check()`.** Before every effect it requires this pid, and that `fstat` and `lstat` give the same regular inode. A forked child drops its copy without `LOCK_UN`, and the descriptor is `O_CLOEXEC`.
+2. **`bind(lock, plan)`.**
+   - **The plan** has exactly the agreed fields (role, budget, wall cap, build, ranks, the launcher with its digest, the shim digest, the environment keys, the initial source, the memory plan, the configuration, the generator, the policies) and is plain finite JSON.
+   - **Publication** happens only with no manifest and no run records: a temporary file named by its own nonce, fsync, `link`, unlink of its own temporary file, directory fsync. A link loser keeps the other's file and validates the winner. The manifest records the lock's token and inode.
+   - **Reuse.** The manifest must be a regular file (not a link), must hold, must name this lock's token and inode, and must bind the caller's plan field by field (a differing field is named). It is never rewritten.
+3. **Tests** (`test_run_id`):
+   - publish once, then reuse by a later controller with the same nonce, leaving only the lock and the manifest;
+   - each of six plan fields changed is refused and named;
+   - ten kinds of run record without a manifest are refused;
+   - a forged digest, nonce, version or lock field, or invalid JSON, is refused;
+   - a manifest that is a link is refused;
+   - an interrupted first publication binds nothing, and the next start publishes while the stale temporary file is never removed;
+   - a link loser with the same plan takes the winner's, and with another plan is refused, in both cases keeping the other's file;
+   - a missing, extra or NaN plan field is refused;
+   - a second controller is refused;
+   - an absent lock over a manifest is refused, with no lock made;
+   - a lock made again on another inode, even with the token copied, is refused; a lock made again empty is refused;
+   - a lock removed or replaced under its holder stops it;
+   - a link, directory or fifo lock is refused, with nothing written through the link;
+   - a forked child cannot act, and its `close` keeps the parent's lock;
+   - six simultaneous first starts plus a late contender during the winner's work admit exactly one, which wrote the manifest.
+4. **Stated limit.** A lock removed and made again on a reused inode number, with its token copied in, cannot be told apart. The code never removes the lock.
+
+**Next,** once you accept: wiring A and B into `build_runner` and `build_segment2` (the plan derived independently, ledger v3 in place of v2, the nonce on every record), then C, exactly-once settlement in `reconcile`.
+
+**Please check:** items 1 to 4.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
