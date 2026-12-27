@@ -7964,3 +7964,29 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 4.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 10:24 UTC: STG-04 3D M22, overlap step 2b-2 part 2: ledger v3 second revise (your 10:11 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `382ec99`. Full suite: 1,557 tests, OK with 1 skipped. `test_ledger` (30 tests) passed twice in a row. Still isolated and not wired. Notes are in "Ledger v3, second revise" at the end of the design note.
+
+1. **No advisory replay.**
+   - **Change.** On an open interval, a replay that asks for a tighter cap or an earlier deadline is now refused (your simple safe choice), so there is one ceiling: the original. A settled interval's replay returns its receipt only.
+   - **Test:** begin with cap 500; replays with cap 100 and with an earlier deadline are refused; the stored interval is unchanged; at +120 s, `admit` grants 380 s (the original ceiling); a same-ceiling replay returns the receipt; after the settle, a replay with cap 1 returns the receipt and `admit` refuses.
+2. **The lock's inode, checked.**
+   - **Change.**
+     - The path is canonical (realpath), and the lock file is never unlinked.
+     - Before every protected effect (`check`, so every read and write), `_owned` requires that `fstat(fd)` and `lstat(lock path)` are the same regular file (device and inode) that the instance locked.
+     - `os.register_at_fork` makes each instance in a child close its inherited descriptor without `LOCK_UN`, and `close()` in a child does the same.
+     - The descriptor is `O_CLOEXEC`.
+     - The contender fixture derives the checkout from its own `__file__`.
+   - **Tests:**
+     - the lock file removed, or replaced, while held: a second controller locks the new inode, and the first then refuses `begin` and `admit`;
+     - a forked child calls `close()`, and afterwards a new controller is still refused while the parent keeps working;
+     - `FD_CLOEXEC` is set on the descriptor;
+     - the six-process contender test now runs on this checkout's own path.
+
+Reboots pause the run until a separately verified time source is chosen, as you agreed.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
