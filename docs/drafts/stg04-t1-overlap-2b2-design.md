@@ -1,0 +1,121 @@
+# STG-04 3D M22, overlap step 2b-2: design proposal (for Dots' review before code)
+
+Status: proposal, local only. Nothing here runs on yixin; any host run needs Peter's own yes.
+Builds on the accepted 2a (worker ownership, Dec 26 22:53 UTC) and 2b-1 (sequential gated
+worker, Dec 27 06:32 UTC). Scope of 2b-2, from Dots' 06:32 UTC acceptance: disjoint Enzo/MPI
+and worker ownership with their descendants; a safe single waiter, subreaper and spawn path;
+simultaneous failure and recovery; one immutable run-wide ledger across segments, with the
+overlap counted as a union of intervals (no double charge, no deadline restarted). The
+resource watcher (step 3) stays separate.
+
+## 1. Topology
+
+- **One controller, single-threaded.** The controller runs Enzo's chunk and the worker from one
+  thread. Each spawn checks `threading.active_count() == 1` and refuses otherwise.
+- **No `preexec_fn`.** Both children start through a small exec shim
+  (`driver/contain.py`, run as `python -I -m ...`). The shim:
+  1. sets `PR_SET_PDEATHSIG` (SIGKILL);
+  2. checks `getppid()` against the controller pid passed in its environment, and exits 125 if
+     they differ;
+  3. checks its marker;
+  4. then `execv`s the real program.
+
+  So no Python runs in the controller's forked image, and the 2a/2b-1 containment holds after
+  exec. Enzo's launch keeps its pipe handshake (it execs only after the attempt's pid is
+  recorded), with the shim in front of `sh -c LAUNCH`.
+- **Two disjoint groups.** Each child is a session and group leader:
+  - the Enzo group (pgid = launcher pid; marker `STG04_ATTEMPT=<realpath>`);
+  - the worker group (pgid = worker pid; marker `STG04_WORKER=<realpath>#<nonce>`).
+
+  Disjointness is checked, not assumed. A member must carry its own group's marker and pgid.
+  Any of these is a breach: a process with both markers, one marker with the other group's
+  pgid, or a marked process outside both groups (an MPI rank that called setsid, say). A breach
+  stops both groups and counts as one run failure (rule ii).
+
+## 2. One waiter, one subreaper
+
+- **One shared `Reaper`.** The controller is a child subreaper for the whole overlap window:
+  set once by a shared `Reaper` before the first of the two spawns, and undone (and verified
+  with `PR_GET_CHILD_SUBREAPER`) only after both groups are reaped and both records closed. The
+  owners no longer set or undo it themselves.
+- **Only the Reaper waits for non-leaders, pid by pid.** It uses the 2a anchored rule: a
+  zombie is waited for only when its pgid is a known group's, and that group's leader is
+  pinned by its pidfd and proved alive by identity. Nothing is ever waited for with `-1` or
+  `P_ALL`. Each leader is waited for only by its own Popen, so the two exit statuses never
+  cross.
+- **Enzo's orphans.** With the controller as subreaper, an orphaned rank becomes our zombie
+  and would make Enzo's group look non-empty. `group_gone` is therefore preceded by the
+  Reaper's anchored reap of the Enzo group, so Enzo's stray check (STRAY_RC) keeps its
+  meaning.
+- **An unknown zombie.** A zombie or child with no known marker is kept, never reaped blindly,
+  and the run pauses.
+
+## 3. Running side by side
+
+- **The order.** The worker for save i-1 is spawned, then Enzo's chunk i is launched.
+  `execute_enzo` waits in a poll loop (at most 1 s per turn) instead of one blocking
+  `p.wait`, and calls `tick()` each turn. `tick()` runs the worker's checks: its exit, its work
+  deadline, its strays. So a worker past its deadline is reaped while Enzo runs.
+- **After Enzo returns.** The worker try is finished as in 2b-1: verdict, publish in the
+  parent, receipt and seal, release, debits, journal, close.
+- **Failure rule (Dots, Dec 26 16:12 and 16:25 UTC):**
+  - (a) Enzo and worker failing in the same overlap window is one run failure, recorded once
+    under the window's key;
+  - (b) an isolated worker failure or timeout is one check miss;
+  - (c) the drain stays sequential;
+  - (d) the worker writes only candidates, comparison and manifest, and the parent publishes.
+
+## 4. Accounting: one ledger, a union of intervals
+
+- **Interval charges.** Ledger version 3 adds `charge_interval(key, start, until)`. It records
+  the interval and charges only the seconds not already covered by the union of earlier keyed
+  intervals. So the total is the length of the union, plus unkeyed time. Every Enzo attempt
+  and every worker interval is charged this way, so the overlap is counted once.
+- **Replay.** A key already charged adds nothing. Per-key amounts depend on order, but the
+  total does not. The 2b-1 per-try check compares intervals, not amounts: each logged
+  interval is in the ledger exactly.
+- **Deadlines** are fixed at the try's begin (`started = min(t0, now)`, the 24 h window, and the
+  run's remaining budget at begin). Neither overlap nor a restart moves them.
+- **One immutable run identity.** `run-id.json` is written once, with no clobber, by the run's
+  first segment: a random nonce, the role, and the sealed schedule's digest. Every segment's
+  `Ledger(identity=...)` and every debit log require it. A second run in the same directory is
+  refused.
+
+## 5. Crash with both running
+
+- **On restart, before anything else:**
+  1. the Reaper is set;
+  2. Enzo's open attempt (its marker scan) and the open `worker.json` are both reconciled: each
+     group is stopped and reaped, and nothing may run;
+  3. only then is each outcome decided: the Enzo attempt through its existing recovery, the
+     worker try through 2b-1's recovery.
+- **The failure record.** A window where both failed records one run failure, under the
+  window's key, once across any number of restarts.
+
+## 6. Tests (real processes, on my machine)
+
+- A fake Enzo launcher that forks two ranks in its group, with variants:
+  - the leader dies, leaving orphaned ranks;
+  - a rank exits early;
+  - a rank calls setsid (a breach).
+- The real worker beside it:
+  - the worker exceeds its deadline mid-chunk;
+  - the worker fails;
+  - both fail together;
+  - each fails alone.
+- A controller run as a subprocess and SIGKILLed with both running, then restarted.
+- Ledger union figures: overlap charged once, replayed once, and a refused reload's charges.
+- The spawn path's refusal with a second thread, and the shim's refusal when its parent is
+  already gone.
+
+## Questions for Dots
+
+1. Is the exec shim, which replaces `preexec_fn`, an acceptable spawn path?
+2. Is one Reaper with anchored, pid-specific waits for both groups the single-waiter contract
+   you want (your option (i))?
+3. Should an MPI rank that leaves Enzo's group be a breach that stops both groups (one run
+   failure)?
+4. Is the polled Enzo wait with a worker `tick()` acceptable, rather than a second thread?
+5. Is a union-of-intervals ledger with order-dependent per-key amounts and an order-free total
+   the accounting you want?
+6. Is a no-clobber `run-id.json` the run identity, shared by all segments, that you want?
