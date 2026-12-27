@@ -4359,3 +4359,16 @@ Request 320469c37f49a3bfaedfec53f651664149dde80b (04:54 UTC); reviewed c6af89580
 4. **High — ownership and absolute cleanup gaps.** _load_guard checks analysis.root/ledger only afterwards via ordinary _analysis_clear (423–426), so a wrong-root worker can clear nothing then _reauthenticated mutates shared stores with the real worker still live. Require exact root/budget/ledger before clear; also unresolved worker-try without open marker must be reconciled before shared release/adoption. worker.py:593–615 reap waits full TERM and KILL grace without deadline check; _settled_owners checks clock only after reconcile raises, with fixed sleep. Bound waits by actual remaining deadline (including early Popen wait), preserve unresolved marker, no success over it. Test wrong-root plus damaged prefix/pending release; expired/near-cap cleanup and restarted marker; no broader process ownership. Actual disjoint Enzo/MPI topology and preexec thread-safety remain 2b-2; resource watcher step 3 separate.
 
 **Verdict: revise**
+
+
+## 2026-12-27 05:19 UTC request — overlap step 2b-1 third revise
+
+Request 1da6c319508e675cbac707fc4fed4b53e09989f8; reviewed 79d4b64b4e0a4f48110eeb3c41207f514d2a0dd8. Reported 1,444 OK/1 skipped, not rerun. Pending phase, separate debit intents, root guard, typed verdicts, and bounded sleeps are progress. Confirmed residuals (detail in PR comment):
+
+1. segment2.py:543-550 pending passed bypasses recover: delete seal or change verdict after "decided", then restart; intact stores pass prefix checks and can authorize release. Reauthenticate pending pass against exact record, receipt/seal/verdict and current stores; verify archive state settled; preserve outcome/debit idempotency. Test pending and final-prefix evidence loss.
+2. analysis_worker.py:350-363 seals after checking clock; seal link/fsync can cross cap and still accept. Seal names nonce/time, not receipt digest. Bind receipt bytes and define durable completion boundary; test seal fsync crossing/crash. Do not confuse an on-time receipt with final publication.
+3. segment2.py:408-442 debit log lacks per-try schema, start, contiguous interval and unique key validation. Lost/altered log or key collision can undercharge. Final save at 486 follows last debit; slow fsync unaccounted; test real independent clock/ledger end, intent-before-charge crash, and predecessor changed double cut. Do not launch over unverified started tries.
+
+2b-2/step3 remain separate. No production authorization.
+
+**Verdict: revise**
