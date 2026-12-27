@@ -1341,7 +1341,23 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   loop and every release), an open record must reconcile and be bound to a journaled try of its
   own save; its fixed charge is debited under that try's key (a key already charged is not
   charged again), then it is settled and closed; anything else pauses. In 2b-1 the parent waits
-  for the worker; 2b-2 runs it beside the next Enzo chunk.
+  for the worker; 2b-2 runs it beside the next Enzo chunk. Revised after Dots' Dec 27 04:13 UTC
+  review: (1) the worker is reaped at a work deadline that keeps a reserve (a quarter of the
+  allowance, at most an hour) inside the try's absolute deadline; its exit is observed without
+  being consumed, and an exit first seen at or past the work deadline is late; the parent writes a
+  durable verdict (exit, timed out, late, stray, outcome) before reconciling, publishing or
+  counting, and publication is fenced at the absolute deadline; a restart adopts only under an
+  "ok" verdict and the same fence. (2) The try's one charge is the runner's, under its key, for
+  the whole try (worker, parent checks, publication or recovery); the record is settled only
+  after it; with no budget left no try is journaled; a worker run needs its budget and ledger.
+  (3) The record carries its binding (the try's start, run, path, seal, predecessors), the spec
+  carries the record's nonce and that binding, the worker refuses any other, and the parent
+  requires the binding to match the journaled try; a runner without its worker never passes an
+  open record or a worker's started try. (4) Typed exits (dump changed 3, predecessor changed 4)
+  are claims the parent re-checks: confirmed, terminal or replayed; unconfirmed, a miss. (5) The
+  leader is waited for last, by its own Popen, after its group's dead members (anchored); live
+  descendants after its exit are reaped and make the verdict ineligible; the controller's
+  subreaper setting is undone when the record closes.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

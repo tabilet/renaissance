@@ -240,7 +240,7 @@ def record_problems(rec):
     state = rec.get("state")
     if state not in STATES:
         return ["state"]
-    want = {"key", "save", "nonce", "state", "started", "deadline"}
+    want = {"key", "save", "nonce", "state", "started", "deadline", "bind"}
     origin = rec.get("state_found") if state in ("ended", "settled") else state
     if origin in ("spawning", "running"):
         want |= {"spawning_at"}
@@ -257,6 +257,8 @@ def record_problems(rec):
         p.append("key or save")
     if not (isinstance(rec["nonce"], str) and len(rec["nonce"]) == 32 and set(rec["nonce"]) <= _HEX):
         p.append("nonce")
+    if not (isinstance(rec["bind"], dict) and all(isinstance(k, str) for k in rec["bind"])):
+        p.append("binding")
     s, d = rec["started"], rec["deadline"]
     if not (_num(s) and _num(d) and s <= d <= s + DAY_S):
         p.append("start or deadline")
@@ -330,7 +332,7 @@ class WorkerOwner:
         self.identity, self.stat, self.environ, self.pin = identity, stat, environ, pin
         self.listdir = listdir
         self.group_empty = group_empty or _group_empty
-        self.subreaper = _subreaper
+        self.subreaper = lambda on=True: _subreaper(on)
         self.reap_zombies = lambda n, held, skip: _reap_own_zombies(n, held, skip, self.proc)
         self.popen, self.grace_s, self.sleep = popen, grace_s, sleep
         self.hook = hook or (lambda point: None)
@@ -363,7 +365,7 @@ class WorkerOwner:
         """From the original start, the smaller of a day and what was left of the budget then."""
         return float(started) + max(0.0, min(DAY_S, float(budget_left_s)))
 
-    def begin(self, key, save, budget_left_s, started=None):
+    def begin(self, key, save, budget_left_s, started=None, bind=None):
         """Write the intent before anything is spawned. Refused over an open record. `started`:
         the try's own start, when the parent began the try earlier (its charge and deadline then
         run from there); never later than now."""
@@ -372,7 +374,8 @@ class WorkerOwner:
         now = self.clock()
         t0 = now if started is None else min(float(started), now)
         return self._write({"key": key, "save": int(save), "nonce": secrets.token_hex(16), "state": "intent",
-                            "started": t0, "deadline": self.deadline_s(t0, budget_left_s)})
+                            "started": t0, "deadline": self.deadline_s(t0, budget_left_s),
+                            "bind": dict(bind or {})})
 
     def spawn(self, argv, cwd=None, env=None):
         """Mark the record spawning, start the worker as a new session's (and group's) leader with
@@ -385,6 +388,7 @@ class WorkerOwner:
             raise RuntimeError("the worker's deadline has passed; nothing is spawned")
         if not self.subreaper():
             raise RuntimeError("the controller cannot become its workers' reaper; nothing is spawned")
+        self._reaping = True                   # undone when the record closes (2b-1: no Enzo beside it)
         rec = self._write(dict(rec, state="spawning", spawning_at=self.clock()))
         self.hook("spawning-written")
         e = dict(os.environ if env is None else env)
@@ -407,7 +411,10 @@ class WorkerOwner:
                 if h is not None:
                     h.send(signal.SIGKILL)
                     h.close()
-                p.wait()
+                try:
+                    p.wait(timeout=self.grace_s)   # bounded: an unresolved child is left to the scan
+                except subprocess.TimeoutExpired:
+                    pass
             return p                           # left spawning: resolved by the scan and window
         self._write(dict(rec, state="running", pid=p.pid, sid=p.pid, start_identity=st[3]))
         self.hook("bound")
@@ -527,7 +534,8 @@ class WorkerOwner:
             if not still and any(w_ == "group" for _, w_ in found):
                 return fail()                  # the anchor died during the classification
             if not found and still:
-                self._wait_leader(n, lead)     # an exited leader is waited for, not counted
+                self.reap_zombies(n, lead.alive, skip=(n,))   # members that died meanwhile
+                self._wait_leader(n, lead)     # an exited leader is waited for last, not counted
             release()
         if not found and n and anchor != "reused" and not self.group_empty(n):
             return None                        # something in the group was not seen
@@ -675,4 +683,7 @@ class WorkerOwner:
         os.remove(self.path)
         _fsync_dir(self.root)
         self.hook("removed")
+        if getattr(self, "_reaping", False):
+            self.subreaper(False)              # orphans below the controller go to init again
+            self._reaping = False
         return True

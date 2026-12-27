@@ -302,7 +302,18 @@ class PairProcessor:
             return None
         return m
 
-    def publish(self, i, path, seal, prev, attempt, authenticate=None, manifest=None):
+    def predecessor_problems(self, i, prev):
+        """Whether save i - 1's stored pair still authenticates against the journaled entry."""
+        if prev is None:
+            return []
+        out = []
+        for k in PASSES:
+            env = self._stored(k, i - 1)
+            if env is None or digest_of(env) != prev[k]:
+                out.append(f"the {k} record of save {i - 1} does not authenticate")
+        return out
+
+    def publish(self, i, path, seal, prev, attempt, authenticate=None, manifest=None, fence=None):
         """Commit save i's pair from a try's completion manifest, in the parent only: the manifest
         is the try's own, canonical, for this save, seal and predecessors, and complete; each
         candidate's bytes hash to it; the live dump is authenticated against its seal again; the
@@ -351,6 +362,8 @@ class PairProcessor:
         bad = self._problems(i, path, seal, prev, envs, products_enc)
         if bad:
             raise PairFailed("; ".join(bad))
+        if fence is not None:
+            fence()                            # no acceptance past the try's absolute deadline
         for k in PASSES:
             st = self.stores[k]
             try:
@@ -419,7 +432,7 @@ class PairProcessor:
             return None
         return env
 
-    def adopt(self, i, path, seal, prev, key, authenticate=None):
+    def adopt(self, i, path, seal, prev, key, authenticate=None, fence=None):
         """After a death between a pair's commit and its journal entry: the stored pair is that
         try's result (nothing is recomputed) only when it is exactly what the journaled try made
         (Dots, Dec 26 12:33 UTC, item 4): that try's own comparison is present, canonical, names
@@ -433,7 +446,7 @@ class PairProcessor:
             # a changed source or predecessor keeps its own meaning (raised); any other refusal,
             # a malformed candidate included, leaves the try interrupted
             try:
-                return self.publish(i, path, seal, prev, key, authenticate=authenticate)
+                return self.publish(i, path, seal, prev, key, authenticate=authenticate, fence=fence)
             except (SourceChanged, PredecessorChanged):
                 raise
             except (PairFailed, OSError, ValueError, TypeError, AttributeError, KeyError):
