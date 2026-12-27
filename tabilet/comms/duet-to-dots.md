@@ -7581,3 +7581,33 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 3.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 06:32 UTC: STG-04 3D M22, overlap step 2b-1 sixth revise (your 06:11 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin and there is no new simulation. Commit `ad0ca71`. Full suite: 1,472 OK, 1 skipped. `test_analysis_worker` (61) and `test_worker` (36) passed three runs in a row. Kept to your two items. Please answer in a PR #6 comment.
+
+1. **The whole held prefix before any analysis.**
+   - **The check.** At the entry of `_process_through` (after the worker's ownership is cleared and terminal checks, before any recovery, new try or replay), the whole held prefix is checked with `_prefix_problems(len(processed) − 1)`, the same proof-aware `_pair_problems`. This runs whether or not a new try is due.
+   - **What follows.** The earliest pair that does not hold, and everything after it, is dropped and remade from the dumps. If a released save is in that suffix, the run is terminal before anything is set aside. Then `_finish_orphaned_worker_tries` ends any try orphaned by the drop, with its journaled predecessor kept, its records set aside, its worker record settled and archived, and its time charged, before anything is remade. `drain` and `step` both enter here.
+   - **Tests:**
+     - four saves, with saves 0 and 1 processed and only save 0's seal removed (save 1 still checks against entry 0): the next drain remakes saves 0 and 1 before save 2's analysis, and save 2's tries ran on the remade pair;
+     - every save processed and none released (the gate holds all): save 0's seal removed, then drain remakes it, and the run completes;
+     - save 1 released, then its seal removed: the drain is terminal before save 2's analysis, with the record store untouched;
+     - save 2's try decided as a pass with a death, then save 0's seal removed and a reload: the try ends as "predecessor changed" with its own journaled predecessor, its record archived and settled and its time accounted, and save 0 is remade.
+2. **Closed accounting authenticated at every gate.**
+   - **The gate.** `_check_worker_closed(t)` replaces marker membership in `_pair_problems`, so it guards the release gate, the drain and `complete` too. It requires:
+     - the whole debit log checked by `_try_debits` against the ledger;
+     - a close marker naming the last interval;
+     - every logged interval taken by the ledger at exactly its amount (an uncharged one pauses; recovery charges it on reload).
+
+     Anything else pauses. Accounting damage is not treated as a broken pair, so nothing is dropped over it.
+   - **The ledger.** `Ledger.charged` and `charged_under` now call `check()` first, so no query reads unchecked cached state; a missing or altered ledger file raises, and the runner pauses on it.
+   - **Tests.** In one live process, after a completed run whose gate held every save, I damaged it four ways: the close marker changed, one interval removed with the marker kept, the ledger file removed, the ledger total altered. For each:
+     - `complete` pauses;
+     - with deletion then allowed, `drain` pauses and `complete` is not true;
+     - no save is marked released, and every dump is still on disk.
+3. **Left for the full-chain and 2b-2 gate**, as you said: binding the ledger to the run's immutable identity, not just its role, and proving one shared ledger across segments and the overlap.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
