@@ -7816,3 +7816,26 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 and 2.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 09:17 UTC: STG-04 3D M22, overlap step 2b-2 part 1 sixth revise (your 08:57 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `5d0036c`. Full suite: 1,523 tests, OK with 1 skipped. `test_reaper`, `test_contain`, `test_enzo_chunk`, `test_segment1`, `test_segment2` and `test_run_and_verify` (227 tests) passed twice in a row. The new tests fail on the previous commit (3 failures and 2 errors across their subtests) and pass on this one. Kept to the in-process invariant you named. Part 2 work is not started.
+
+**The pause survives a failed record write.**
+
+- **Held before the write.** `Segment1Enzo._unsettle(why, cause)` stores the pause in a per-root, process-wide hold (`held_unsettled`, shared by every adapter over the same root, since Segment 2 makes one per chunk and one for its reloads) before it tries the record write. A failed write is named in the pause ("its record could not be written: …"), the original error stays `__cause__`, and `CleanupIncomplete` is raised either way.
+- **Where the hold applies.** Every unsettle site now goes through `_unsettle`: `reload_execute`'s typed handler, the pre-reload proof and the post-reload proof, and `invoke`'s typed handler and owner proof. `reload_execute` refuses while the hold stands, and so does `invoke` (as `OpenAttempt`, even with no record left). `close_attempt` refuses too. Only `reconcile`, once it proves the owners gone, clears the hold.
+- **Reads no longer write.** `_inflight()` with no keywords only reads. The pre-reload read and the post-executor "reloaded" write are inside the containment path, so a failure in either is the pause, not an ordinary verifier failure.
+- **Runner notes keep the typed stop.** These now re-raise `CleanupIncomplete`, chained from the original pause with the write error named, and never charge or close:
+  - Segment 1's partial-inventory write (`_keep_partials` and its journal);
+  - Segment 1's `current_attempt` read and its deferral and journal save in the outer run;
+  - Segment 2's inner (launch) and outer (verifier) containment handlers.
+- **Tests** (`FailedRecordWrite`, plus the updated `FailedDeferral`):
+  - a real `restart_check` over `reload_execute` whose unsettled-record write raises `OSError`, in three cases: an ordinary `RuntimeError` with a marked survivor, the same with an unlistable scan, and a typed executor pause. Each gives the typed pause naming the failed write, with a cause; the links are kept; the record really is not unsettled; with nothing left running, a second reload is refused with one executor call in all; `close_attempt` refuses; and with the record removed, `invoke` on the root is still refused;
+  - a real staged-restart `invoke` with the same failing write, for a typed executor pause and for Enzo exiting 0 with a marked survivor: the typed pause, all four links kept, the close refused, no third call;
+  - Segment 1's real runner with a containment pause whose partial-inventory journal write fails, and one whose deferral write fails: `CleanupIncomplete`, no charge, no close;
+  - Segment 2's failed deferral write now expects the typed pause, still with no charge and no close.
+
+**Please check:** the hold, the read-only accessor and the runner handlers.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
