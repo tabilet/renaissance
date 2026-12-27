@@ -983,6 +983,12 @@ class Segment2Runner:
             except OpenAttempt:
                 crashed = True                        # refused before launch: no charge, no close
                 raise
+            except chain.CleanupIncomplete:           # containment: a pause, the attempt left open,
+                crashed = True                        # nothing charged, closed or promoted here
+                known = self._known()
+                self.evidence += sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
+                self._save()
+                raise
             except Exception as e:
                 key = a.current_attempt()
                 known = self._known()

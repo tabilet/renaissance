@@ -299,25 +299,32 @@ class Reaper:
         return n
 
     def _proved(self, o, p, start, escape):
-        """Read through the pin just taken: the same process (start time), live, and still
-        proving this owner: a member inside its kernel id with no other owner's marker, an
-        escape with exactly this owner's marker; None when any of that fails or is unknown."""
+        """Read through the pin just taken: (st, None) when it is the same process (start
+        time), live, and still proves this owner (a member inside its kernel id with no other
+        owner's marker, an escape with exactly this owner's marker); (None, None) when that
+        identity is gone or replaced; (None, why) when the same live identity contradicts it or
+        cannot be read, which is an ambiguity, kept for the run (Dots, Dec 27 07:51 UTC)."""
         st = self._same(p, start)
         if st is None or st[0] in ("Z", "X"):
-            return None
+            return None, None
         try:
             env = self.environ(p)
         except OSError:
-            return None
+            env = None
         if env is None:
-            return None
+            return None, "its environment cannot be read at the proof"
         mine = [x for x in env if x.startswith(RUN_MARKERS)]
         inside = [x for x in self.owners.values() if x.holds(st)]
-        if self._marker_problem(st, mine, inside):
-            return None
+        why = self._marker_problem(st, mine, inside)
+        if why:
+            return None, why + " (at the proof)"
         if escape:
-            return st if mine == [o.marker] and not inside else None
-        return st if inside == [o] else None
+            if mine == [o.marker] and not inside:
+                return st, None
+            return None, "an escape no longer carries exactly its owner's marker (at the proof)"
+        if inside == [o]:
+            return st, None
+        return None, "a member no longer inside its owner (at the proof)"
 
     def stop(self, name, sig=signal.SIGKILL):
         """Signal every proved live member of the anchored owner and every proved escape of it.
@@ -342,10 +349,11 @@ class Reaper:
             if h is None:
                 continue
             try:
-                if self._proved(o, p, start, escape) is None:
-                    st = self._same(p, start)
-                    if st is not None and st[0] not in ("Z", "X"):
-                        refused.append(p)      # still running, no longer proved: never signalled
+                st, why = self._proved(o, p, start, escape)
+                if st is None:
+                    if why is not None:        # the same live identity, contradicted: kept
+                        self.ambiguous_seen.add((p, start, why))
+                        refused.append(p)
                     continue
                 if h.send(sig):
                     sent.append(p)

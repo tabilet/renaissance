@@ -622,6 +622,11 @@ def restart_check(binary, ranks, param_path, scratch_root, execute, h5py, free_b
                                            deadline=dl, clock=clock, free_bytes=free_bytes,
                                            record=cmp_rec)
                 rec["compare"] = cmp_rec
+    except ec.CleanupIncomplete:
+        # containment, not a failed check: the reload is not proved gone, so its staged inputs
+        # stay and the pause goes up unchanged (no rehash, no verdict, no retry)
+        links = []
+        raise
     except Exception as e:
         problems.append(f"restart check: {e}")
     finally:

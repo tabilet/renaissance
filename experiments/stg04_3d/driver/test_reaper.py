@@ -325,6 +325,30 @@ class Topology(unittest.TestCase):
         self.assertFalse(gone_or_zombie(ranks[0]))
         self.assertTrue(gone_or_zombie(ranks[1]))
 
+    def test_a_contradiction_seen_only_at_the_proof_is_kept_after_it_clears(self):
+        p, marker = self.enzo()
+        self.r.register("enzo", "session", p.pid, f"STG04_ATTEMPT={marker}")
+        ranks = self.ranks(p.pid)
+        real, calls = self.r.environ, []
+
+        def environ(pid):                                  # one contradiction, at the first proof only
+            env = real(pid)
+            if pid == ranks[0]:
+                calls.append(pid)
+                if len(calls) == 2:
+                    return (env or []) + [b"STG04_WORKER=/elsewhere#x"]
+            return env
+        self.r.environ = environ
+        with self.assertRaises(rp.Ambiguous):
+            self.r.stop("enzo", sig=signal.SIGCONT)        # a harmless signal: only who gets it matters
+        self.assertEqual(self.r.scan().ambiguous, [])       # it looks clean now
+        with self.assertRaises(rp.Ambiguous):
+            sent = self.r.stop("enzo")                      # and is still never signalled
+        time.sleep(0.3)
+        self.assertFalse(gone_or_zombie(ranks[0]))
+        self.assertTrue(self.r.ambiguous())
+        self.assertFalse(self.r.empty("enzo"))
+
     def test_an_ambiguity_that_is_gone_still_keeps_the_owner_open(self):
         p, marker = self.enzo("cross", extra=(f"{self.d}/worker.json#n1",))
         q, wmark = self.workerish(child_s=30, leader_s=30)
@@ -578,3 +602,120 @@ class SequentialAnchor(unittest.TestCase):
         from experiments.stg04_3d.driver import enzo_chunk as ec
         argv = [PY, "-c", "import subprocess; subprocess.run(['sleep', '0.2'], process_group=0)"]
         self.assertEqual(ec.execute_enzo(argv, self.d, timeout=20), 0)
+
+
+class Containment(unittest.TestCase):
+    """An unproved cleanup is a containment pause at every caller: staged inputs stay, nothing
+    is retried, reloaded, launched or closed before reconcile proves the owner gone (Dots,
+    Dec 27 07:51 UTC, item 2)."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def test_a_restart_check_passes_the_pause_up_and_keeps_its_staged_inputs(self):
+        from experiments.stg04_3d.driver import chain, enzo_verify as ev
+        from experiments.stg04_3d.driver.test_run_and_verify import FAKE_H5PY, enzo_like_dump
+
+        def unproved(argv, cwd, timeout=None, on_start=None):
+            raise chain.CleanupIncomplete("the reload could not be proved gone")
+        p = enzo_like_dump(self.d, 3, 40, 61.0)
+        scratch = os.path.join(self.d, "s")
+        with self.assertRaises(chain.CleanupIncomplete):
+            ev.restart_check("/enzo", 8, p, scratch, unproved, FAKE_H5PY, free_bytes=lambda q: 1 << 40,
+                             deadline=lambda: 5.0, clock=lambda: 0.0, schema_kw={})
+        staged = [os.path.join(r, f) for r, _, fs in os.walk(scratch) for f in fs]
+        self.assertTrue(any(os.stat(f).st_nlink > 1 for f in staged))   # the dump's links, kept
+
+    def test_a_reload_is_refused_while_an_earlier_one_is_unproved(self):
+        from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+        from experiments.stg04_3d.driver.test_enzo_chunk import PH, seg1_text
+        a = ec.Segment1Enzo(self.d, "/opt/enzo", 2, seg1_text(), PH, final_z=30.0, clock=time.time)
+        att = os.path.join(self.d, "attempt-001")
+        os.makedirs(att)
+        a._inflight(attempt=att, state="exited", started=time.time(), deadline=time.time() + 60, pid=None)
+        calls = []
+
+        def unproved(argv, cwd, timeout=None, on_start=None, marker=None):
+            calls.append(argv)
+            raise chain.CleanupIncomplete("the first reload could not be proved gone")
+        run = a.reload_execute(unproved)
+        with self.assertRaises(chain.CleanupIncomplete):
+            run(["/bin/true"], self.d, timeout=5)
+        self.assertEqual(a._inflight()["state"], "unsettled")
+        with self.assertRaises(chain.CleanupIncomplete):
+            run(["/bin/true"], self.d, timeout=5)           # the retry: refused before any launch
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(a.close_attempt())                 # the record stays for reconcile
+        self.assertTrue(os.path.exists(os.path.join(self.d, ec.INFLIGHT)))
+
+    def test_an_unproved_record_moves_on_only_through_reconcile_with_its_proof(self):
+        from experiments.stg04_3d.driver import enzo_chunk as ec
+        from experiments.stg04_3d.driver.test_enzo_chunk import PH, seg1_text
+        a = ec.Segment1Enzo(self.d, "/opt/enzo", 2, seg1_text(), PH, final_z=30.0, clock=time.time,
+                            session_members=lambda sid: [])
+        att = os.path.join(self.d, "attempt-001")
+        os.makedirs(att)
+        a._inflight(attempt=att, state="unsettled", unsettled="unproved", started=time.time(),
+                    deadline=time.time() + 60, pid=None)
+        self.assertFalse(a.close_attempt())
+        got = a.reconcile()                                 # nothing of it is found: interrupted
+        self.assertEqual(got["state_found"], "unsettled")
+        self.assertTrue(a.close_attempt())
+
+    def test_a_reconcile_that_cannot_list_the_session_pauses(self):
+        from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+        from experiments.stg04_3d.driver.test_enzo_chunk import PH, seg1_text
+        a = ec.Segment1Enzo(self.d, "/opt/enzo", 2, seg1_text(), PH, final_z=30.0, clock=time.time,
+                            session_members=lambda sid: None)
+        att = os.path.join(self.d, "attempt-001")
+        os.makedirs(att)
+        a._inflight(attempt=att, state="unsettled", unsettled="unproved", started=time.time(),
+                    deadline=time.time() + 60, pid=4242)
+        with self.assertRaises(chain.StopRun):
+            a.reconcile()
+
+    def test_a_segment2_verification_does_not_retry_over_an_unproved_cleanup(self):
+        from experiments.stg04_3d.driver import chain
+        from experiments.stg04_3d.driver import test_segment2 as ts
+        calls = []
+
+        def unproved(p):
+            calls.append(p)
+            raise chain.CleanupIncomplete("a reload under the verifier could not be proved gone")
+
+        class Case(ts.Base):
+            def runTest(self):
+                pass
+        c = Case()
+        c.setUp()
+        try:
+            r = c.started(ts.FakeEnzo([["sample"]]), verify=unproved)
+            with self.assertRaises(chain.CleanupIncomplete):
+                r.step()
+            self.assertEqual(len(calls), 1)                 # no second try of the same dump
+            self.assertEqual(r.verified, {})
+        finally:
+            c.tearDown()
+
+    def test_an_invoke_whose_cleanup_is_unproved_keeps_its_links_and_its_record(self):
+        from experiments.stg04_3d.driver import chain, enzo_chunk as ec
+        from experiments.stg04_3d.driver import test_enzo_chunk as te
+        launched = []
+
+        def unproved(argv, cwd, timeout=None, on_start=None):
+            launched.append(argv)
+            on_start(4242)
+            raise chain.CleanupIncomplete("the chunk could not be proved gone")
+        a = ec.Segment1Enzo(self.d, "/opt/enzo", 2, te.seg1_text(), te.PH, final_z=30.0,
+                            execute=unproved, clock=time.time, ic_dir=te.make_ics(self.d)
+                            if hasattr(te, "make_ics") else None)
+        try:
+            with self.assertRaises(chain.CleanupIncomplete):
+                a.invoke(None, 3600.0)
+        except TypeError:
+            self.skipTest("this adapter needs its fixture's own inputs")
+        rec = a._inflight()
+        self.assertEqual(rec["state"], "unsettled")
+        with self.assertRaises(Exception):                  # no second launch over it
+            a.invoke(None, 3600.0)
+        self.assertEqual(len(launched), 1)

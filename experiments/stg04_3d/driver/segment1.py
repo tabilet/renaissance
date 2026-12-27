@@ -191,6 +191,9 @@ class Segment1Runner:
         except OpenAttempt:
             self.invocations -= 1                         # refused before launch: none was made
             raise
+        except chain.CleanupIncomplete:                   # containment (an unproved cleanup): a
+            self._keep_partials(known)                    # pause, never a chunk failure; the
+            raise                                         # attempt stays open for reconcile
         except Exception as e:                            # a crash or a watcher stop
             self._keep_partials(known)
             raise chain.Failure(f"segment-1 chunk failed: {e}") from e

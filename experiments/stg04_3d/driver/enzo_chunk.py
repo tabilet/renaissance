@@ -536,8 +536,15 @@ class Segment1Enzo:
                                state="reloading")
                 if on_start is not None:
                     on_start(pid)
+            rec = self._inflight()
+            if rec.get("unsettled"):             # an earlier launch or reload is not proved gone
+                raise CleanupIncomplete(f"no reload while {rec['unsettled']}")
             kw = {"marker": os.path.realpath(attempt)} if takes_marker else {}
-            rc = execute(argv, cwd, timeout=timeout, on_start=started, **kw)
+            try:
+                rc = execute(argv, cwd, timeout=timeout, on_start=started, **kw)
+            except CleanupIncomplete as e:
+                self._inflight(state="unsettled", unsettled=f"a reload's cleanup is unproved: {e}")
+                raise
             self._inflight(state="reloaded")
             left = self.owners(self._inflight())
             if left is None or left:
@@ -581,6 +588,9 @@ class Segment1Enzo:
             return True
         with open(p) as f:
             rec = json.load(f)
+        if rec.get("state") == "unsettled":      # an unproved cleanup: only reconcile, with its
+            self._inflight(close_refused=self.clock(), close_owners="unsettled")   # proof, moves it on
+            return False
         left = self.owners(rec)
         if left is None or left:
             self._inflight(close_refused=self.clock(), close_owners=left)
@@ -746,15 +756,22 @@ class Segment1Enzo:
         left = end - self.clock()                      # setup (links, hashes) came out of it
         if left <= 0:
             raise RuntimeError(f"the attempt's deadline passed during setup in {d}")
+        unsettled = False
         try:
             rc = self.execute(argv, d, timeout=min(interval, left),
                               on_start=lambda pid: self._inflight(pid=pid, state="running"))
             self._inflight(state="exited", rc=rc, ended=self.clock())
+        except CleanupIncomplete as e:
+            # the launch is not proved gone: its record says so, and its staged inputs stay in
+            # place for it; nothing is unlinked, adopted or launched until reconcile proves it
+            unsettled = True
+            self._inflight(state="unsettled", unsettled=f"the launch's cleanup is unproved: {e}")
+            raise
         finally:
-            for p in links:
+            for p in ([] if unsettled else links):
                 if os.path.exists(p):
                     os.remove(p)
-            if resume is not None:
+            if resume is not None and not unsettled:
                 try:
                     os.rmdir(here)                       # empty once the links are gone
                 except OSError:
@@ -841,9 +858,7 @@ def _mpirun_path():
     return os.path.realpath(found) if found else "mpirun"
 
 
-class CleanupIncomplete(RuntimeError):
-    """The launch could not be proved gone: its leader is left unconsumed and the attempt open,
-    so nothing advances and the next start reconciles it first."""
+from experiments.stg04_3d.driver.chain import CleanupIncomplete   # noqa: E402 (shared by the runners)
 
 
 def _exited_nowait(pid):
@@ -935,9 +950,20 @@ _UNSETTLED = []   # launches whose cleanup could not be proved: held for the con
                   # leader's status (which would free its numbers); the next start reconciles
 
 
-def _stop_or_raise(p, why, grace=None):
-    if not _kill_group(p, grace):
+def _settle(p, grace=None):
+    """_kill_group, with any error of its own (a scan or a signal) taken as unproved: the
+    handle is kept either way. True only when the launch is proved gone."""
+    try:
+        ok = _kill_group(p, grace)
+    except Exception:
+        ok = False
+    if not ok:
         _UNSETTLED.append(p)
+    return ok
+
+
+def _stop_or_raise(p, why, grace=None):
+    if not _settle(p, grace):
         raise CleanupIncomplete(f"{why}; the launch could not be proved gone, so its attempt stays open")
 
 
@@ -971,8 +997,7 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
             os.write(w, b"go\n")
         except BaseException:
             os.close(w)
-            if not _kill_group(p, grace=5.0):  # a failed cleanup leaves it unconsumed; the error stands
-                _UNSETTLED.append(p)
+            _settle(p, grace=5.0)              # a failed cleanup leaves it unconsumed; the error stands
             raise
         os.close(w)
         import time as _t
@@ -992,8 +1017,7 @@ def execute_enzo(argv, cwd, timeout=None, on_start=None, marker=None):
         except BaseException:
             # the driver interrupted while Enzo runs: stop the group before passing it on;
             # what survives is found by close_attempt and reconcile, which keep the attempt open
-            if not _kill_group(p):
-                _UNSETTLED.append(p)
+            _settle(p)
             raise
         if not _held(p):
             _UNSETTLED.append(p)

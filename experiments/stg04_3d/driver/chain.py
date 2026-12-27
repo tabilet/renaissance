@@ -58,6 +58,13 @@ class StopRun(RuntimeError):
     pass
 
 
+class CleanupIncomplete(StopRun):
+    """A launch could not be proved gone (overlap step 2b-2, part 1): its leader is left
+    unconsumed and its attempt open, so nothing advances and the next start reconciles it
+    first. A containment pause, never a scientific failure or verification miss: every caller
+    passes it on unchanged."""
+
+
 @dataclass
 class Config:
     role: str = "main"                # "main", "T2" or "T2b": whose retention policy applies

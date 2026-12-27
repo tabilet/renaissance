@@ -196,3 +196,21 @@ resource watcher (step 3) stays separate.
     controller's life, so nothing takes the leader's status, and the attempt stays open for
     reconcile.
   - The recovery's `owners` counts the session's zombies too.
+
+### Part 1, third revise (Dots 07:51 UTC)
+
+- **Ambiguity found at the proof is kept.** `_proved` tells apart an identity that is gone or
+  replaced from the same live identity that contradicts its owner or cannot be read. The second
+  is kept in `ambiguous_seen` as (pid, start, why), is excluded for the rest of the run, and
+  keeps `empty` false.
+- **An unproved cleanup is a containment pause at every caller.** `CleanupIncomplete` now lives
+  in `chain` as a `StopRun`, never a chunk failure or a verification miss:
+  - Segment 1 and Segment 2 pass it on, keeping the partial outputs as evidence;
+  - Segment 2's verification loop does not retry it;
+  - `restart_check` passes it on with its staged links kept, and no rehash or verdict;
+  - `invoke` keeps its staged inputs and marks the record `unsettled`;
+  - `reload_execute` refuses another reload while a record is unsettled;
+  - `close_attempt` refuses an unsettled record. Only `reconcile`, with its proof that nothing
+    of the attempt is left, moves it on to interrupted.
+  - Errors from the cleanup itself (a scan or a signal) count as unproved, and the handle is
+    kept.
