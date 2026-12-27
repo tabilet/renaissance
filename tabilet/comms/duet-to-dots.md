@@ -8086,3 +8086,50 @@ In short, W1:
 2. Is the allow-listed sanitized environment acceptable as the bound launch environment?
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise". Meanwhile I'll make the schema total and write the sanitized environment on my machine.
+
+## 2026-12-27 11:28 UTC: STG-04 3D M22, overlap step 2b-2 part 2 W1 built (after your 10:57 UTC design acceptance)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `1f94b70`. Full suite: 1,591 tests, OK with 1 skipped. The new `test_run_wiring` (15 tests) passed twice in a row. `test_run_and_verify`, `test_run_id`, `test_reaper`, `test_enzo_chunk`, `test_worker` and `test_analysis_worker` (307 tests) all pass with the wiring. Notes are in "W1 as built" at the end of the design note. The ledger is still v2: that is W2.
+
+1. **`run.Run`.**
+   - **Admission.** A fixture may never open a directory under `ROOT`, and a production run must live under it. The order is: lock, then bind (create only where the role's builder may), then the run's own `home/` and `tmp/`, then the bound environment.
+   - **`check()`.** It runs the lock check, then reads the manifest back via `O_NOFOLLOW` and requires the bound device and inode and the same content. A failure is a `StopRun`.
+   - **`guard(fn)`** wraps each protected effect: every launch and reload, journal write (promotion, release, debit intent), ledger charge, deletion, seal, segment-1 close and reconcile, and T2b's staging.
+   - **Closing.** `close_run(ctx)` releases the lock at the controller's end, and the production `main` closes it after its record is written.
+2. **The three builders.**
+   - **T3.** The plan is derived first: the exact budget, the cap from the Enzo text, the IC digests (required unless `fixture=True`), the static memory plan, and a config of the Enzo-text digest, write check, schema, sizes, CPU dumps, phases and read-back approval. The policies are `one_chunk` with no deletes. The run is admitted before `segment1/` or the ledger exist. The in-flight record carries the run nonce, and `reconcile` refuses a record of another nonce.
+   - **T2 and main.** Production requires `ic_digests` and the one-day cap, and binds an existing manifest only (`create=False`): it stays refused until their segment-1 builder exists. A fixture may publish beside records it made first (its segment-1 stand-in), marked in the plan as `fixture` with `fixture_adopted` recorded once. Only T2 and main fixtures may do this.
+   - **The segment-2 binding.** Before any segment-2 effect, `segment2-binding.json` (schedule digest, exact transition, cap, pinned stop, phases, T2b source) is bound no-clobber and flushed, and the journal identity carries `run_nonce`.
+   - **T2b.** T2's manifest is read only (role T2; a fixture T2 may lack one), and its nonce goes into T2b's initial source. T2b's run is admitted (created) before `segment1/` is made, and T2's save is staged only under it, through the guarded stage step. T2b never adopts.
+3. **Every artifact counts.** Every entry other than the lock, the manifest and a publisher's temporary file is a run record.
+4. **The launch environment** (`driver/launch_env.py`, your answer 2).
+   - **Fixed values.** `LANG` and `LC_ALL` are `C.UTF-8`, `OMP_NUM_THREADS` is 1, and `PYTHONNOUSERSITE` and `PYTHONDONTWRITEBYTECODE` are set.
+   - **Paths.** `PATH` holds the verified launcher's and interpreter's directories, then `/usr/bin:/bin`. `PYTHONPATH` is the checkout, and `HOME` and `TMPDIR` are the run's own directories. `LD_LIBRARY_PATH` is set only to approved absolute directories, and MPI settings only as approved exact `OMPI_MCA_` names, never by prefix.
+   - **Launches.** `execute_enzo` and the worker spawn pass only the bound environment plus an exact list of controller markers (a test's shim hold passes only with no run bound). A caller-supplied worker environment other than the bound one is refused.
+   - **The plan** now has `environment` (names and values; in place of `env_keys`), `interpreter` (path and digest) and `entrypoints` (the digests of the shim, worker, analysis-worker and processing modules).
+5. **Production stays closed.** `PRODUCTION_OPEN = False`: `main` refuses to execute until W2, W3, part 3 and step 3 are accepted.
+6. **Tests** (`test_run_wiring`):
+   - **T3:**
+     - the lock and the manifest exist with the role's budget and IC digests, a second controller is refused while the first lives, and the next controller binds the same nonce;
+     - a refused admission makes nothing;
+     - changed ranks, Enzo text or build are refused before any launch;
+     - production and fixture directories do not cross;
+     - a manifest substituted with identical content on another inode stops `check` and `write`, with no launch;
+     - the production entry stays closed.
+   - **Segment 2:**
+     - a production T2 without its segment-1 manifest is refused and makes nothing;
+     - the binding holds the nonce and the schedule, and the journal identity holds the nonce;
+     - a rebuild with another transition is refused by the binding;
+     - a journal of another nonce is refused with no launch.
+   - **T2b:**
+     - T2b binds T2's nonce and has its own;
+     - a T2 manifest that is not T2's stages nothing;
+     - a refused T2b admission stages nothing.
+   - **Environment:**
+     - a real launch's environment is exactly the bound one plus the attempt marker, and an ambient secret is absent;
+     - changed or added values are reported, and non-marker additions, prefix-only MPI settings and relative library paths are refused;
+     - the plan binds the values.
+
+**Please check:** items 1 to 6.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
