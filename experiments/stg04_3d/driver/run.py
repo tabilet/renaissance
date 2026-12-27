@@ -45,7 +45,7 @@ class Ledger:
 
     def __init__(self, path, budget_h):
         self.path, self.budget_s = path, budget_h * 3600.0
-        self.used_s, self.keys = 0.0, []
+        self.used_s, self.keys, self.amounts = 0.0, [], {}
         if os.path.exists(path):
             with open(path) as f:
                 st = json.load(f)
@@ -53,6 +53,7 @@ class Ledger:
                 raise ValueError("the ledger on disk has another budget")
             self.used_s = float(st["used_s"])
             self.keys = list(st.get("keys", []))
+            self.amounts = dict(st.get("amounts", {}))
 
     def charge(self, s, key=None):
         """Adds s seconds; with a key (an attempt's id) a key already charged adds nothing and
@@ -64,9 +65,11 @@ class Ledger:
         self.used_s += s
         if key is not None:
             self.keys.append(key)
+            self.amounts[key] = s
         tmp = self.path + ".new"
         with open(tmp, "w") as f:
-            json.dump({"budget_s": self.budget_s, "used_s": self.used_s, "keys": self.keys}, f)
+            json.dump({"budget_s": self.budget_s, "used_s": self.used_s, "keys": self.keys,
+                       "amounts": self.amounts}, f)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, self.path)
@@ -74,6 +77,17 @@ class Ledger:
 
     def remaining_s(self):
         return self.budget_s - self.used_s
+
+    def charged(self, key):
+        """What the ledger took under a key: None when it took nothing under it; NaN when it
+        took the key but kept no amount (a ledger from before amounts were kept)."""
+        if key not in self.keys:
+            return None
+        return self.amounts.get(key, float("nan"))
+
+    def charged_under(self, prefix):
+        """The keys the ledger took for a try: the key itself and its parts."""
+        return [k for k in self.keys if k == prefix or k.startswith(prefix + "/")]
 
 
 def free_gb(path):
@@ -872,7 +886,8 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     ident["digest"] = digest(identity)
     runner = s2.Segment2Runner(sched, root, adapter_for, verify, lambda p, files: s2.delete_sealed(p, files),
                                pause, clock, write, identity, cfg=cfg, gate=gate, charge=ledger.charge,
-                               remaining_s=ledger.remaining_s, compare=compare, interval_s=cap,
+                               remaining_s=ledger.remaining_s, charged=ledger.charged,
+                               charged_under=ledger.charged_under, compare=compare, interval_s=cap,
                                source=None if source is None else tuple(source[:2]))
     if analysis is not None:
         runner.processor = _processor(analysis, out, h5, ident["digest"])

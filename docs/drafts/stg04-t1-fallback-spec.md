@@ -1386,7 +1386,29 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   acceptance boundary (the deadline less a margin), and the seal, written only after the
   receipt was durable before the deadline, makes the acceptance final; a death between them
   leaves none. Verdicts, receipts and seals are checked for exact types and time order, and
-  never raise. Cleanup waits are bounded by the time left before the deadline.
+  never raise. Cleanup waits are bounded by the time left before the deadline. Fourth revise
+  (Dots 05:21 UTC): (1) a journaled pass is only an intent to finish with its proof: on replay
+  the entry, a terminal record bound to the try, its own "ok" verdict, a whole sealed receipt
+  naming the entry and the stores themselves are checked again, and anything missing or
+  contradictory ends the try as a miss with its records set aside, never as a pass or as "not
+  launched"; a held prefix needs each worker pass's proof too, so no dump is released over a
+  lost one. Archived records count only once settled, and anything left of a worker (record,
+  archive, spec, verdict, receipt, seal, revocation) means it was begun. A worker try is
+  journaled with the predecessor it began on; a try whose predecessor was dropped before it was
+  finished (on reload or by a prefix check) ends as "predecessor changed", its records set
+  aside and its worker record resolved, before any other try. (2) One acceptance boundary: a try
+  is complete when its receipt (stamped before the deadline less the margin) is durable and a
+  clock read after that is before the deadline; past it a revocation is written and nothing is
+  accepted. The margin is fixed in the record's binding when the try begins. The seal records
+  that check, the receipt's exact digest, the deadline and the margin; it attests a completion
+  already made, its write is finalization charged to the try, and it never decides acceptance,
+  so live and replay agree; a death before the seal leaves no acceptance. (3) The debit log is
+  checked whole before any debit or outcome: keys in order, finite seconds exactly equal to
+  contiguous intervals from the journaled start, and the ledger's own takings for the try
+  (which now records each key's amount) exactly the logged ones; anything else pauses the run.
+  A try's accounting ends when its final journal save is durable: the save stamps its time,
+  and the interval to the moment the save returns is debited after it; after a death in
+  between, the closing interval runs to the reload (more, never less).
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.

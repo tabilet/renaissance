@@ -106,6 +106,7 @@ class Worker(Processing):
             return ok
         r.charge = charge
         r.remaining_s = led.remaining_s
+        r.charged, r.charged_under = led.charged, led.charged_under
         return led
 
     def runner_with(self, plans, kind="ok", **kw):
@@ -321,7 +322,7 @@ class Runner(Worker):
                 self.assertEqual(t["state"], "failed" if where == "receipt-written" else "passed")
                 self.assertNotIn("pending", t)
                 ds = self.accounted(again, t)
-                n = 2 if where in before_debit else 3            # before and after the release, per finish
+                n = 3 if where in before_debit else 4   # before and after the release, and the close, per finish
                 self.assertEqual([d["key"] for d in ds], [KEY] + [f"{KEY}/part-{k}" for k in range(1, n)])
                 self.assertEqual(self.archived(KEY)["state"], "settled")
                 self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
@@ -557,7 +558,7 @@ class Runner(Worker):
         t = again.checks["0"]["tries"][0]
         self.assertEqual(t["state"], "passed")
         ds = self.accounted(again, t)
-        self.assertEqual(len(ds), 4)                               # two refusals, then before and after release
+        self.assertEqual(len(ds), 5)                   # two refusals, before and after release, the close
 
     def test_a_budget_gone_at_the_durable_start_is_no_miss(self):
         self.runner_with([["sample"], ["sample"]])
@@ -714,6 +715,305 @@ class Runner(Worker):
         self.assertTrue(os.path.exists(owner.path))                # unresolved: kept
         os.kill(p.pid, 9)
         p.wait()
+
+    def decided_pass(self, then=None):
+        """Save 0's worker try decided "passed" with a death right after; optionally a second death
+        in recovery at `then` (its record then archived or removed)."""
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+
+        def first(point):
+            if point == "decided":
+                raise s2.SimulatedCrash("died once the pass was decided")
+        self.r.hook = first
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        if then is not None:
+            again = self.restarted([["sample"]])
+
+            def die(point):
+                if point == then:
+                    raise s2.SimulatedCrash(f"died again at {then}")
+            again.analysis.owner.hook = die
+            with self.assertRaises(s2.SimulatedCrash):
+                again.step()
+        self.assertEqual(self.read()["checks"]["0"]["tries"][0]["pending"]["state"], "passed")
+
+    def test_a_decided_pass_is_finished_only_with_its_whole_proof(self):
+        vd = lambda *p: os.path.join(self.root, "worker-verdicts", *p)
+        cases = {
+            "seal lost": (None, lambda: os.remove(vd(KEY + ".sealed.json"))),
+            "receipt lost": (None, lambda: os.remove(vd(KEY + ".accepted.json"))),
+            "verdict failed": (None, lambda: self.rewrite(vd(KEY + ".json"), outcome="failed", exit=1)),
+            "receipt edited after its seal": ("removed", lambda: self.rewrite(vd(KEY + ".accepted.json"),
+                                                                                completed=None, keep=True)),
+            "archive not settled": ("removed", lambda: self.rewrite(
+                os.path.join(self.root, "workers", KEY + ".json"), state="ended")),
+            "archive malformed, no spec": ("removed", lambda: (
+                open(os.path.join(self.root, "workers", KEY + ".json"), "w").write("{"),
+                os.remove(os.path.join(self.root, "worker-specs", KEY + ".json")))),
+        }
+        for why, (then, damage) in cases.items():
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                self.decided_pass(then)
+                damage()
+                again = self.restarted([["sample"]])
+                again.step()
+                tries = again.checks["0"]["tries"]
+                self.assertEqual(tries[0]["state"], "failed")      # never restored as a pass
+                self.assertIn("no whole proof", tries[0]["why"])
+                self.assertEqual(tries[1]["state"], "passed")      # the retry's own pair
+                self.assertEqual(len(again.processed), 1)
+                self.assertTrue(any(KEY in n for n in os.listdir(
+                    os.path.join(again.processor.stores["reducer"].root, "evidence"))))
+                self.accounted(again, tries[0])
+
+    def rewrite(self, path, keep=False, **change):
+        obj = json.load(open(path))
+        if keep:                                   # the same values, other bytes: a different file
+            body = json.dumps(obj, indent=3)
+        else:
+            obj.update(change)
+            body = json.dumps(obj)
+        os.remove(path)
+        with open(path, "w") as f:
+            f.write(body)
+
+    def test_a_pass_whose_proof_is_lost_is_not_a_held_prefix(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        self.r.step()
+        self.assertIsNone(self.r._prefix_problems(0))
+        os.remove(os.path.join(self.root, "worker-verdicts", KEY + ".sealed.json"))
+        self.assertEqual(self.r._prefix_problems(0), 0)            # nothing is released over it
+
+    def test_anything_left_of_a_worker_is_not_a_launch_that_never_happened(self):
+        a = self.analysis(self.started_with(FakeEnzo([["sample"]]), self.processor()))
+        self.assertFalse(a.begun(KEY))
+        for p in (os.path.join(self.root, "workers", KEY + ".json"),
+                  os.path.join(self.root, "worker-verdicts", KEY + ".accepted.json")):
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write("{")
+            self.assertTrue(a.begun(KEY))
+            with self.assertRaises(pr.PairFailed):
+                a.recover(0, "p", "s", None, KEY, lambda: [], 0.0, 0)
+            os.remove(p)
+
+    def test_a_confirmed_predecessor_change_survives_deaths_before_the_prefix_is_dropped(self):
+        for second in (None, "debited", "released", "processed"):
+            with self.subTest(second=second):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"]] * 5)
+                self.r.step()
+                self.r.step()                              # save 0's pair
+                st = self.r.processor.stores["reducer"]
+                key1 = "process-1-1-first"
+
+                def damage_then_die(point):
+                    if point == "process-started":         # after the try's own predecessor check
+                        with open(os.path.join(st.root, "save0000.json"), "a") as f:
+                            f.write(" ")
+                    if point == "decided":
+                        raise s2.SimulatedCrash("died once the change was decided")
+                self.r.hook = damage_then_die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                t = self.read()["checks"]["1"]["tries"][0]
+                self.assertEqual(t["pending"]["state"], "predecessor changed")
+                if second is not None:                     # the reload has dropped save 0 already
+                    again = self.restarted([["sample"]] * 3)
+
+                    def die(point):
+                        if point == second:
+                            raise s2.SimulatedCrash(f"died again at {second}")
+                    again.hook = die
+                    with self.assertRaises(s2.SimulatedCrash):
+                        again.step()
+                last = self.restarted([["sample"]] * 3)
+                last.step()
+                t = last.checks["1"]["tries"][0]
+                self.assertEqual(t["state"], "predecessor changed")
+                self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+                self.assertEqual(self.archived(key1)["state"], "settled")
+                self.accounted(last, t)
+                self.assertEqual([x["state"] for x in last.checks["0"]["tries"]][-1], "passed")  # remade
+                self.assertEqual(len(last.failures), 0)
+
+    def test_the_seal_attests_a_completion_made_before_the_deadline(self):
+        for how in ("slow seal", "death after the seal", "death before the seal"):
+            with self.subTest(how):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+                real = aw._no_clobber
+
+                def slow(path, obj):
+                    real(path, obj)
+                    if path.endswith(".sealed.json"):
+                        self.t[0] += 2 * w.DAY_S           # durable only past the deadline
+                        if how == "death after the seal":
+                            raise s2.SimulatedCrash("died after the seal was linked")
+                    elif path.endswith(".accepted.json") and how == "death before the seal":
+                        raise s2.SimulatedCrash("died after the receipt, before the seal")
+                aw._no_clobber = slow
+                try:
+                    if how == "slow seal":
+                        self.r.step()
+                        r = self.r
+                    else:
+                        with self.assertRaises(s2.SimulatedCrash):
+                            self.r.step()
+                        aw._no_clobber = real
+                        r = self.restarted([["sample"]])
+                        r.step()
+                finally:
+                    aw._no_clobber = real
+                t = r.checks["0"]["tries"][0]
+                self.assertEqual(t["state"], "failed" if how == "death before the seal" else "passed")
+                ds = self.accounted(r, t)
+                if how == "slow seal":                     # the finalization is charged to the try
+                    self.assertGreater(ds[-1]["until"] - t["t0"], 2 * w.DAY_S)
+
+    def test_a_receipt_and_seal_of_other_bytes_or_bounds_are_no_acceptance(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        self.r.step()
+        a, rec = self.r.analysis, self.r.analysis.record_of(KEY)
+        entry = self.r.processed[0]
+        self.assertIsNotNone(a.receipt(KEY, entry, rec))
+        sp = os.path.join(self.root, "worker-verdicts", KEY + ".sealed.json")
+        good = json.load(open(sp))
+        for change in ({"receipt": "0" * 64}, {"margin": good["margin"] / 2}, {"deadline": good["deadline"] + 1},
+                       {"checked": rec["deadline"]}, {"checked": True}, {"extra": 1}):
+            with self.subTest(change):
+                os.remove(sp)
+                with open(sp, "w") as f:
+                    f.write(json.dumps(dict(good, **change)))
+                self.assertIsNone(a.receipt(KEY, entry, rec))
+        bad = dict(rec, bind=dict(rec["bind"], margin=float("inf")))
+        self.assertTrue(a.binding_problems(bad, 0, rec["bind"]["path"], rec["bind"]["seal"], rec["bind"]["prev"],
+                                           rec["started"], 0))
+
+    def test_a_debit_log_that_does_not_match_the_ledger_pauses_before_any_debit(self):
+        cases = ("start moved", "gap", "key reused", "seconds inf", "seconds wrong", "entry lost",
+                 "log lost", "ledger amount differs", "extra field")
+        for why in cases:
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+
+                def die(point):
+                    if point == "debited":
+                        raise s2.SimulatedCrash("died after the first debit")
+                self.r.hook = die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                lp = os.path.join(self.root, "try-debits.json")
+                log = json.load(open(lp))
+                ds = log["tries"][KEY]
+                if why == "start moved":
+                    ds[0]["start"] += 1
+                elif why == "gap":
+                    ds.append({"key": KEY + "/part-1", "start": ds[0]["until"] + 5, "until": ds[0]["until"] + 6,
+                               "s": 1.0})
+                elif why == "key reused":
+                    ds.append(dict(ds[0], start=ds[0]["until"], until=ds[0]["until"] + 1, s=1.0))
+                elif why == "seconds inf":
+                    ds[0]["s"] = float("inf")
+                elif why == "seconds wrong":
+                    ds[0]["s"] = ds[0]["s"] / 2
+                elif why == "entry lost":
+                    ds.pop()
+                elif why == "log lost":
+                    os.remove(lp)
+                elif why == "extra field":
+                    ds[0]["note"] = 1
+                if why == "ledger amount differs":
+                    led = json.load(open(self.ledger_path))
+                    led["amounts"][KEY] += 1
+                    with open(self.ledger_path, "w") as f:
+                        json.dump(led, f)
+                elif why != "log lost":
+                    with open(lp, "w") as f:
+                        json.dump(log, f)
+                used = self.ledger().used_s
+                with self.assertRaises(chain.StopRun):
+                    self.restarted([["sample"]]).step()
+                self.assertEqual(self.ledger().used_s, used)        # nothing more was charged
+
+    def test_a_death_after_an_intent_and_before_its_charge_charges_it_once(self):
+        for nth in (1, 2, 3):
+            with self.subTest(nth=nth):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+                seen = []
+
+                def die(point):
+                    if point == "intent-written":
+                        seen.append(1)
+                        if len(seen) == nth:
+                            raise s2.SimulatedCrash(f"died after intent {nth}, before its charge")
+                self.r.hook = die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                again = self.restarted([["sample"]])
+                again.step()
+                t = again.checks["0"]["tries"][0]
+                self.assertEqual(t["state"], "passed")
+                self.accounted(again, t)
+
+    def test_the_final_save_and_cleanup_are_charged_to_the_independently_seen_end(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        journal, owner = self.r.journal, self.r.analysis.owner
+        ends = []
+
+        def slow_journal(state):
+            t = state["checks"].get("0", {}).get("tries", [{}])[0]
+            journal(state)
+            if t.get("state") == "passed":             # the final save is slow
+                self.t[0] += 50.0
+                ends.append(self.t[0])                 # seen here, when it is durable
+        real_close = owner.close
+
+        def slow_close():
+            self.t[0] += 30.0
+            return real_close()
+        self.r.journal, owner.close = slow_journal, slow_close
+        self.r.step()
+        t = self.r.checks["0"]["tries"][0]
+        ds = self.accounted(self.r, t)
+        self.assertGreaterEqual(ds[-1]["until"], ends[0])
+        self.assertLessEqual(ds[-1]["until"] - ends[0], 2.0)    # one or two reads of the test's clock
+
+    def test_a_death_after_the_final_save_closes_the_try_on_reload(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+
+        def die(point):
+            if point == "processed":
+                raise s2.SimulatedCrash("died after the final save")
+        self.r.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        self.t[0] += 10.0
+        seen = self.t[0]
+        again = self.restarted([["sample"]])
+        t = again.checks["0"]["tries"][0]
+        ds = self.accounted(again, t)
+        self.assertGreaterEqual(ds[-1]["until"], seen)          # to the reload: more, never less
+        n = len(ds)
+        self.restarted([["sample"]])                             # closed once
+        self.assertEqual(len(self.r.worker_debits(KEY)), n)
 
     def test_a_late_or_failed_verdict_with_a_complete_manifest_is_a_miss_and_never_adopted(self):
         for outcome in ("late", "failed"):

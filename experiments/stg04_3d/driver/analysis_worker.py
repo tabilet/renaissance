@@ -42,6 +42,7 @@ ledger; there is no budgetless worker mode.
 In 2b-1 the parent waits for the worker; 2b-2 runs it beside the next Enzo chunk.
 
 Written here, run only on yixin after Peter approves the sheet that uses it."""
+import hashlib
 import importlib
 import json
 import os
@@ -53,7 +54,7 @@ from experiments.stg04_3d.driver import worker as w
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 BODY_FIELDS = {"key", "save", "path", "seal", "prev", "t0", "run", "factory", "factory_args"}
 SPEC_FIELDS = BODY_FIELDS | {"nonce", "bind"}
-BIND_FIELDS = {"t0", "run", "path", "seal", "prev", "spec"}
+BIND_FIELDS = {"t0", "run", "path", "seal", "prev", "spec", "margin"}
 OK, FAILED, BROKEN, SOURCE, PREDECESSOR = 0, 1, 2, 3, 4
 OUTCOMES = {OK: "ok", FAILED: "failed", BROKEN: "broken", SOURCE: "source", PREDECESSOR: "predecessor"}
 class NotLaunched(Exception):
@@ -65,6 +66,7 @@ RESERVE_FRACTION = 0.25
 RESERVE_MAX_S = 3600.0
 VERDICT_FIELDS = {"key", "nonce", "deadline", "spec", "exit", "timed_out", "late", "stray", "outcome"}
 RECEIPT_FIELDS = {"key", "nonce", "deadline", "spec", "reducer", "reference", "completed"}
+SEAL_FIELDS = {"key", "nonce", "deadline", "margin", "receipt", "checked"}
 EXIT_OF = {"ok": OK, "failed": FAILED, "broken": BROKEN, "source": SOURCE, "predecessor": PREDECESSOR}
 
 
@@ -251,10 +253,13 @@ class WorkerAnalysis:
         grace periods, else a quarter of the allowance, at most an hour."""
         return max(3 * self.owner.grace_s, min(RESERVE_MAX_S, RESERVE_FRACTION * max(0.0, allowance_s)))
 
+    def margin_for(self, allowance_s):
+        return min(self.owner.grace_s, self.reserve_s(allowance_s) / 3)
+
     def margin_s(self, rec):
-        """The acceptance boundary is the deadline less this: a receipt must be stamped before it,
-        and the stamp, the write and its flushes must all finish before the deadline."""
-        return min(self.owner.grace_s, self.reserve_s(rec["deadline"] - rec["started"]) / 3)
+        """The acceptance boundary is the deadline less this: a receipt must be stamped before it.
+        Fixed in the record's binding when the try begins, so no later setting moves it."""
+        return rec["bind"]["margin"]
 
     def can_start(self, left_s):
         allowance = min(w.DAY_S, left_s)
@@ -268,7 +273,8 @@ class WorkerAnalysis:
             want = spec_digest(self.body(rec["key"], i, path, seal, prev, t0, run))
             ok = (rec["save"] == i and set(b) == BIND_FIELDS and rec["started"] == t0 and b["t0"] == t0
                   and b["run"] == run and b["seal"] == seal and b["path"] == path and b["prev"] == prev
-                  and b["spec"] == want)
+                  and b["spec"] == want and _finite(b["margin"])
+                  and 0 < b["margin"] < rec["deadline"] - rec["started"])
             return [] if ok else [f"the worker record of {rec['key']} is not bound to its journaled try"]
         except Exception:
             return ["the worker record is malformed"]
@@ -287,11 +293,21 @@ class WorkerAnalysis:
                 rec = json.load(f)
         except (OSError, ValueError):
             return None
-        return rec if not w.record_problems(rec) and rec.get("key") == key else None
+        # an archived record is the try's only once settled (closed only after its outcome)
+        return rec if (not w.record_problems(rec) and rec.get("key") == key
+                       and rec.get("state") == "settled") else None
 
     def begun(self, key):
-        """Whether a worker was ever begun for the try: its record, open or archived, or its spec."""
-        return self.record_of(key) is not None or os.path.exists(os.path.join(self.specs, str(key) + ".json"))
+        """Whether anything of a worker was ever made for the try: its record, open or archived
+        (whole or not), its spec, its verdict, receipt, seal or revocation. Only with none of them
+        is a try "not launched"; anything else is decided from evidence, and fails closed."""
+        if self.record_of(key) is not None:
+            return True
+        paths = [os.path.join(self.owner.root, "workers", str(key) + ".json"),
+                 os.path.join(self.specs, str(key) + ".json")]
+        paths += [os.path.join(self.verdicts, str(key) + ext)
+                  for ext in (".json", ".accepted.json", ".sealed.json", ".late.json")]
+        return any(os.path.lexists(p) for p in paths)
 
     # -- the verdict and the acceptance receipt ------------------------------------------------
     def verdict(self, key, rec=None):
@@ -314,53 +330,83 @@ class WorkerAnalysis:
                     dict(kw, key=key, nonce=rec["nonce"], deadline=rec["deadline"], spec=rec["bind"]["spec"]))
 
     def receipt(self, key, entry=None, rec=None):
-        """The on-time acceptance receipt for the try, for its own record, with no revocation and,
-        given an entry, naming that entry's two digests. None when there is none."""
+        """The acceptance receipt for the try, for its own record, with no revocation, and sealed:
+        the seal names the receipt's exact bytes (their digest), the record's deadline and
+        margin, and the check time, after the receipt was durable, before the deadline. Given an
+        entry, it names that entry's two digests. None when any part is missing or wrong."""
         rec = rec or self.record_of(key)
-        if rec is None or os.path.exists(os.path.join(self.verdicts, str(key) + ".late.json")):
+        if rec is None or os.path.lexists(os.path.join(self.verdicts, str(key) + ".late.json")):
             return None
         try:
-            with open(os.path.join(self.verdicts, str(key) + ".accepted.json")) as f:
-                r = json.load(f)
-        except (OSError, ValueError):
-            return None
-        if receipt_problems(r, rec, self.margin_s(rec)):
-            return None
-        try:
+            with open(os.path.join(self.verdicts, str(key) + ".accepted.json"), "rb") as f:
+                raw = f.read()
+            r = json.loads(raw)
+            if receipt_problems(r, rec, self.margin_s(rec)):
+                return None
             with open(os.path.join(self.verdicts, str(key) + ".sealed.json")) as f:
                 sealed = json.load(f)
-            if not (isinstance(sealed, dict) and set(sealed) == {"key", "nonce", "checked"} and sealed["key"] == key
-                    and sealed["nonce"] == rec["nonce"] and _finite(sealed["checked"])
-                    and r["completed"] <= sealed["checked"] < rec["deadline"]):
+            if not (isinstance(sealed, dict) and set(sealed) == SEAL_FIELDS and sealed["key"] == key
+                    and sealed["nonce"] == rec["nonce"] and sealed["deadline"] == rec["deadline"]
+                    and sealed["margin"] == self.margin_s(rec)
+                    and sealed["receipt"] == hashlib.sha256(raw).hexdigest()
+                    and _finite(sealed["checked"]) and r["completed"] <= sealed["checked"] < rec["deadline"]):
                 return None
-        except (OSError, ValueError, TypeError):
+        except (OSError, ValueError, TypeError, KeyError):
             return None
         if entry is not None and (r["reducer"] != entry.get("reducer") or r["reference"] != entry.get("reference")):
             return None
         return r
 
     def _accept(self, key, rec, entry):
-        """The durable final boundary: the receipt is stamped before the acceptance boundary
-        (deadline less the margin) and its write, link and flushes finish before the deadline;
-        otherwise no acceptance (a revocation is written once if the receipt was already linked)."""
+        """The try's acceptance, at one boundary (Dots, Dec 27 05:21 UTC, item 2). The try is
+        complete when its receipt is durable and a clock read after that is before the deadline:
+        the receipt is stamped before the deadline less the margin, written once, flushed and
+        linked, then the clock is checked. Past the deadline a revocation is written and nothing
+        is accepted. Otherwise the seal records that check (the receipt's digest, the deadline,
+        the margin, the check time) and makes the acceptance final. The seal attests a completion
+        already made; its own write is finalization, charged to the try with all its other time
+        up to the durable outcome, and never decides acceptance, so a seal that is durable only
+        after the deadline is accepted live and on replay alike, and a death before the seal
+        leaves no acceptance."""
         from experiments.stg04_3d.driver import processing as pr
         stamp = self.clock()
         if not stamp < rec["deadline"] - self.margin_s(rec):
             raise pr.PairFailed("the try reached its acceptance boundary before its pair was accepted")
-        _no_clobber(os.path.join(self.verdicts, key + ".accepted.json"),
-                    {"key": key, "nonce": rec["nonce"], "deadline": rec["deadline"], "spec": rec["bind"]["spec"],
-                     "reducer": entry["reducer"], "reference": entry["reference"], "completed": stamp})
+        rp = os.path.join(self.verdicts, key + ".accepted.json")
+        _no_clobber(rp, {"key": key, "nonce": rec["nonce"], "deadline": rec["deadline"], "spec": rec["bind"]["spec"],
+                         "reducer": entry["reducer"], "reference": entry["reference"], "completed": stamp})
         self.hook("receipt-written")
         checked = self.clock()
         if not checked < rec["deadline"]:
             _no_clobber(os.path.join(self.verdicts, key + ".late.json"), {"key": key, "nonce": rec["nonce"]})
             raise pr.PairFailed("the try's acceptance receipt was not durable before its absolute deadline")
-        # the seal records that the receipt was already durable before the deadline: acceptance is
-        # final only with it, so a death between the two leaves no acceptance
+        with open(rp, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
         _no_clobber(os.path.join(self.verdicts, key + ".sealed.json"),
-                    {"key": key, "nonce": rec["nonce"], "checked": checked})
+                    {"key": key, "nonce": rec["nonce"], "deadline": rec["deadline"], "margin": self.margin_s(rec),
+                     "receipt": digest, "checked": checked})
         self.hook("accepted")
         return entry
+
+    def proof_problems(self, key, entry, i, path, seal, prev, t0, run):
+        """What is missing or wrong in a worker try's proof of its pass: a terminal record bound
+        to the try, its own authenticated "ok" verdict, a whole sealed receipt naming the entry,
+        and stores that hold the entry against its predecessor. Never raises."""
+        try:
+            rec = self.record_of(key)
+            if rec is None or rec.get("state") not in ("ended", "settled"):
+                return ["the try's worker record is missing or not terminal"]
+            bad = self.binding_problems(rec, i, path, seal, prev, t0, run)
+            if bad:
+                return bad
+            v = self.verdict(key, rec)
+            if v is None or v["outcome"] != "ok":
+                return ["the try has no authenticated ok verdict"]
+            if self.receipt(key, entry, rec) is None:
+                return ["the try has no whole, sealed receipt for its entry"]
+            return list(self.processor.check(entry, path, prev))
+        except Exception as e:
+            return [f"the try's proof cannot be read: {type(e).__name__}"]
 
     def fence(self, deadline):
         from experiments.stg04_3d.driver import processing as pr
@@ -399,7 +445,8 @@ class WorkerAnalysis:
         if not self.can_start(left):
             raise NotLaunched("too little time left on the run's budget for the analysis worker")
         body = self.body(attempt, i, path, seal, prev, started, run)
-        bind = {"t0": started, "run": run, "path": path, "seal": seal, "prev": prev, "spec": spec_digest(body)}
+        bind = {"t0": started, "run": run, "path": path, "seal": seal, "prev": prev, "spec": spec_digest(body),
+                "margin": self.margin_for(min(w.DAY_S, left))}
         rec = self.owner.begin(attempt, i, left, started=started, bind=bind)
         work_end = rec["deadline"] - self.reserve_s(rec["deadline"] - rec["started"])
         os.makedirs(self.specs, exist_ok=True)
@@ -497,8 +544,8 @@ class WorkerAnalysis:
         if not self.begun(key):
             raise NotLaunched(f"no worker was begun for {key}")
         rec = self.record_of(key)
-        if rec is None:
-            return None                        # a spec with no whole record: nothing to stand on
+        if rec is None:                        # begun, with no whole record: nothing to stand on
+            raise pr.PairFailed(f"try {key} left no whole, bound worker record")
         bad = self.binding_problems(rec, i, path, seal, prev, t0, run)
         if bad:
             self._pause("; ".join(bad))
