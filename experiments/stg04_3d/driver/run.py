@@ -25,6 +25,7 @@ Every external command is an argument list run without a shell; without --execut
 prints what it would run and changes nothing."""
 import argparse
 import json
+import math
 import os
 import shutil
 import sys
@@ -41,53 +42,152 @@ LEDGER = "ledger.json"
 
 
 class Ledger:
-    """The run's elapsed wall time, kept on disk so a restarted process continues it."""
+    """The run's elapsed wall time, kept on disk so a restarted process continues it.
 
-    def __init__(self, path, budget_h):
-        self.path, self.budget_s = path, budget_h * 3600.0
-        self.used_s, self.keys, self.amounts = 0.0, [], {}
+    The file is checked whole on every load, charge and budget read (Dots, Dec 27 05:46 UTC,
+    item 3): its version, budget and identity; each key once, with a finite, non-negative
+    amount; unkeyed time and the keys of an older ledger (charged before amounts were kept)
+    carried as an explicit baseline; and the total exactly the baseline plus the amounts. The
+    in-memory state and the file must agree, so a ledger altered under a running process is
+    refused before any budget is read. A charge is durable when its file and its directory
+    are flushed."""
+
+    FIELDS = {"version", "identity", "budget_s", "unkeyed_s", "legacy_keys", "keys", "amounts", "used_s"}
+
+    def __init__(self, path, budget_h, identity=None):
+        self.path, self.budget_s, self.identity = path, budget_h * 3600.0, identity
+        self.unkeyed_s, self.legacy_keys, self.keys, self.amounts = 0.0, [], [], {}
+        self.used_s = 0.0
         if os.path.exists(path):
-            with open(path) as f:
-                st = json.load(f)
-            if st["budget_s"] != self.budget_s:
-                raise ValueError("the ledger on disk has another budget")
-            self.used_s = float(st["used_s"])
-            self.keys = list(st.get("keys", []))
-            self.amounts = dict(st.get("amounts", {}))
+            self._adopt(self._read())
+
+    @staticmethod
+    def _num(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x >= 0
+
+    def _read(self):
+        try:
+            with open(self.path) as f:
+                return json.load(f)
+        except (OSError, ValueError) as e:
+            raise ValueError(f"the ledger on disk cannot be read: {e}") from e
+
+    def _adopt(self, st):
+        """Take a ledger read from disk, checked whole; an older one (no version) is carried over
+        with its keyed time kept where it has amounts and the rest in the baseline."""
+        num = self._num
+        if not isinstance(st, dict):
+            raise ValueError("the ledger on disk is not a ledger")
+        if st.get("budget_s") != self.budget_s:
+            raise ValueError("the ledger on disk has another budget")
+        migrated = "version" not in st
+        if migrated:                                  # an older ledger: carried over explicitly
+            keys = st.get("keys", [])
+            amounts = st.get("amounts", {})
+            if not (set(st) <= {"budget_s", "used_s", "keys", "amounts"} and num(st.get("used_s"))
+                    and isinstance(keys, list) and all(isinstance(k, str) for k in keys)
+                    and len(set(keys)) == len(keys) and isinstance(amounts, dict)
+                    and set(amounts) <= set(keys) and all(num(v) for v in amounts.values())):
+                raise ValueError("the older ledger on disk does not hold")
+            base = st["used_s"] - math.fsum(amounts.values())
+            if base < -1e-6 * max(1.0, st["used_s"]):
+                raise ValueError("the older ledger's keyed amounts exceed its total")
+            st = {"version": 2, "identity": self.identity, "budget_s": self.budget_s,
+                  "unkeyed_s": max(0.0, base), "legacy_keys": [k for k in keys if k not in amounts],
+                  "keys": [k for k in keys if k in amounts], "amounts": dict(amounts), "used_s": st["used_s"]}
+        bad = self._problems(st)
+        if bad:
+            raise ValueError("the ledger on disk does not hold: " + "; ".join(bad))
+        self.unkeyed_s, self.legacy_keys = float(st["unkeyed_s"]), list(st["legacy_keys"])
+        self.keys, self.amounts = list(st["keys"]), dict(st["amounts"])
+        self.used_s = float(st["used_s"])
+        if self.identity is None:
+            self.identity = st["identity"]
+        if migrated:
+            self._write()                           # carried over once, durably, in the checked form
+
+    def _problems(self, st):
+        num, p = self._num, []
+        if set(st) != self.FIELDS or st["version"] != 2:
+            return ["fields or version"]
+        if self.identity is not None and st["identity"] not in (None, self.identity):
+            p.append("another run's identity")
+        if not (num(st["unkeyed_s"]) and num(st["used_s"])):
+            p.append("the baseline or total is not a finite, non-negative number")
+        for name in ("keys", "legacy_keys"):
+            ks = st[name]
+            if not (isinstance(ks, list) and all(isinstance(k, str) for k in ks) and len(set(ks)) == len(ks)):
+                p.append(f"{name} are not unique names")
+        if not p:
+            if set(st["keys"]) & set(st["legacy_keys"]):
+                p.append("a key is both keyed and older")
+            a = st["amounts"]
+            if not (isinstance(a, dict) and set(a) == set(st["keys"]) and all(num(v) for v in a.values())):
+                p.append("the amounts are not one finite, non-negative amount for each key")
+            elif abs(st["used_s"] - (st["unkeyed_s"] + math.fsum(a.values()))) > 1e-6 * max(1.0, st["used_s"]):
+                p.append("the total is not the baseline plus the amounts")
+        return p
+
+    def _state(self):
+        return {"version": 2, "identity": self.identity, "budget_s": self.budget_s, "unkeyed_s": self.unkeyed_s,
+                "legacy_keys": self.legacy_keys, "keys": self.keys, "amounts": self.amounts,
+                "used_s": self.used_s}
+
+    def check(self):
+        """The file and this process agree, checked whole. Raises ValueError otherwise."""
+        if not os.path.exists(self.path):
+            if self.keys or self.legacy_keys or self.used_s:
+                raise ValueError("the ledger on disk is gone")
+            return
+        st = self._read()
+        bad = self._problems(st) if isinstance(st, dict) else ["not a ledger"]
+        if bad or st != json.loads(json.dumps(self._state())):
+            raise ValueError("the ledger on disk is not this run's ledger as charged: " + "; ".join(bad))
 
     def charge(self, s, key=None):
         """Adds s seconds; with a key (an attempt's id) a key already charged adds nothing and
         returns False, so an attempt is charged once across crashes (Dots ebd2125 item 3)."""
-        if s < 0:
-            raise ValueError("negative charge")
-        if key is not None and key in self.keys:
+        if not self._num(s):
+            raise ValueError("a charge must be a finite, non-negative number of seconds")
+        self.check()
+        if key is not None and (key in self.amounts or key in self.legacy_keys):
             return False
-        self.used_s += s
-        if key is not None:
+        if key is None:
+            self.unkeyed_s += s
+        else:
             self.keys.append(key)
             self.amounts[key] = s
+        self.used_s = self.unkeyed_s + math.fsum(self.amounts.values())
+        self._write()
+        return True
+
+    def _write(self):
         tmp = self.path + ".new"
         with open(tmp, "w") as f:
-            json.dump({"budget_s": self.budget_s, "used_s": self.used_s, "keys": self.keys,
-                       "amounts": self.amounts}, f)
+            json.dump(self._state(), f)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, self.path)
-        return True
+        d = os.open(os.path.dirname(os.path.abspath(self.path)), os.O_RDONLY)
+        try:
+            os.fsync(d)                             # the rename itself is durable
+        finally:
+            os.close(d)
 
     def remaining_s(self):
+        self.check()
         return self.budget_s - self.used_s
 
     def charged(self, key):
         """What the ledger took under a key: None when it took nothing under it; NaN when it
         took the key but kept no amount (a ledger from before amounts were kept)."""
-        if key not in self.keys:
-            return None
-        return self.amounts.get(key, float("nan"))
+        if key in self.amounts:
+            return self.amounts[key]
+        return float("nan") if key in self.legacy_keys else None
 
     def charged_under(self, prefix):
         """The keys the ledger took for a try: the key itself and its parts."""
-        return [k for k in self.keys if k == prefix or k.startswith(prefix + "/")]
+        return [k for k in self.keys + self.legacy_keys if k == prefix or k.startswith(prefix + "/")]
 
 
 def free_gb(path):
@@ -129,7 +229,7 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
     verdicts = []
     seg = os.path.join(out, "segment1")
     os.makedirs(seg, exist_ok=True)
-    ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role])
+    ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role], identity=role)
     stops = gates.StopPlan(1, cpu_dumps)
     gate, need = segment1_gate(sizes, stops, measure, out)
     extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False,
@@ -768,7 +868,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     scratch = os.path.join(out, "evidence")
     os.makedirs(root, exist_ok=True)
     os.makedirs(scratch, exist_ok=True)
-    ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role])
+    ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role], identity=role)
     log_path = os.path.join(out, "segment2-log.jsonl")
     holder = []
     deadline = lambda: holder[0].deadline_now if holder else None

@@ -307,7 +307,7 @@ class Segment2Runner:
         self.checks = json_copy(state["checks"])
         for c in self.checks.values():                # a death after a try's final save: its close
             for t in (c or {}).get("tries", []):
-                if t.get("worker") and t.get("state") != "started" and "settled_at" in t:
+                if t.get("worker") and t.get("state") != "started":
                     self._close_worker_try(t)
         f = state["failures"]
         if not isinstance(f, list) or not all(isinstance(x, dict) and isinstance(x.get("why"), str) for x in f):
@@ -347,7 +347,7 @@ class Segment2Runner:
                         self._charge_worker_try(t)
                     else:
                         self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
-                elif t.get("worker") and "settled_at" in t:
+                elif t.get("worker"):
                     self._close_worker_try(t)
 
     def _reauthenticated(self, entries):
@@ -366,12 +366,13 @@ class Segment2Runner:
         for n, e in enumerate(entries):
             if not isinstance(e, dict) or e.get("i") != n or n >= len(self.done) \
                     or e.get("seal") != self.done[n]["digest"] \
-                    or self.processor.check(e, self._abs(self.done[n]["path"]), ok[-1] if ok else None):
+                    or self._pair_problems(n, e, ok[-1] if ok else None):
                 lost = [m for m in released if m >= n]
                 if lost:                           # nothing to replay from: terminal
                     raise ValueError(f"a processed record was lost after its dump was deleted (save {lost[0]})")
                 for m in range(n, len(entries)):
                     self.processor.set_aside(m, "unverified")
+                    (self.checks.get(str(m)) or {}).pop("pair_of", None)
                 break
             ok.append(dict(e))
         if any(m >= len(ok) for m in released):
@@ -419,14 +420,15 @@ class Segment2Runner:
     def _debit_log(self):
         p = os.path.join(self.root, "try-debits.json")
         if not os.path.exists(p):
-            return p, {"identity": self.identity, "tries": {}}
+            return p, {"identity": self.identity, "tries": {}, "closed": {}}
         try:
             with open(p) as f:
                 log = json.load(f)
         except (OSError, ValueError):
             self.pause("the try debit log cannot be read")
-        if not (isinstance(log, dict) and set(log) == {"identity", "tries"} and log["identity"] == self.identity
-                and isinstance(log["tries"], dict)):
+        if not (isinstance(log, dict) and set(log) == {"identity", "tries", "closed"}
+                and log["identity"] == self.identity and isinstance(log["tries"], dict)
+                and isinstance(log["closed"], dict)):
             self.pause("the try debit log is not this run's")
         return p, log
 
@@ -454,6 +456,8 @@ class Segment2Runner:
                 bad.append(f"entry {n}")
                 break
             start = d["until"]
+        if not bad and key in log["closed"] and not (ds and log["closed"][key] == ds[-1]["key"]):
+            bad.append("its close marker does not name its last interval")
         if not bad:
             logged = {d["key"]: d["s"] for d in ds}
             extra = [k for k in self.charged_under(key) if k not in logged]
@@ -467,18 +471,22 @@ class Segment2Runner:
             self.pause(f"the debit log of try {key} does not hold: " + "; ".join(bad))
         return list(ds)
 
-    def _debit(self, t, end, log=None):
+    def _debit(self, t, end, log=None, close=False):
         """One more interval of a worker try, from where the last ended to `end`: its intent (key,
         start, end, seconds) written to the run's debit log first, then the keyed ledger charged.
         The log stands apart from the journal, so a refused reload keeps its intents too, and a
         replay after any cut charges each interval once with its own fixed seconds."""
         p, log = log or self._debit_log()
         ds = self._try_debits(t, log)
+        if t["key"] in log["closed"]:
+            self.pause(f"try {t['key']} is closed: no interval is added after its close")
         key = t["key"] if not ds else f"{t['key']}/part-{len(ds)}"
         start = ds[-1]["until"] if ds else t["t0"]
         until = max(float(end), start)
         d = {"key": key, "start": start, "until": until, "s": until - start}
         log["tries"][t["key"]] = ds + [d]
+        if close:                                 # the close marker and its interval, in one write
+            log["closed"][t["key"]] = key
         from experiments.stg04_3d.driver import worker as wk
         wk._atomic_json(p, log)
         self._hook("intent-written")
@@ -497,17 +505,22 @@ class Segment2Runner:
         self._debit(t, self.clock(), (p, log))
 
     def _close_worker_try(self, t):
-        """The end of a worker try's accounting: the moment its final journal save was durable.
-        The save stamps `settled_at` before it is written; once it returns the time to now is
-        debited, so every interval up to the durable outcome is charged. After a death between
-        the save and that debit, the closing interval runs to the reload (more, never less)."""
+        """The end of a worker try's accounting, marked explicitly (Dots, Dec 27 05:46 UTC, item
+        2): after its final journal save returns, the clock is read and the interval to then is
+        written with the try's close marker in one write of the debit log, then charged. Nothing
+        is inferred from timestamps: a try with no close marker is not closed, whatever its last
+        interval says, and is closed once, on reload to the reload's clock (more, never less); a
+        marker whose interval the ledger has not taken is charged on replay."""
         p, log = self._debit_log()
         ds = self._try_debits(t, log)
         for d in ds:
             if self.charged(d["key"]) is None:
                 self.charge(d["s"], d["key"])
-        if not (ds and ds[-1]["until"] >= t["settled_at"]):
-            self._debit(t, self.clock(), (p, log))
+        if t["key"] not in log["closed"]:
+            self._debit(t, self.clock(), (p, log), close=True)
+
+    def worker_closed(self, key):
+        return key in self._debit_log()[1]["closed"]
 
     def _worker_outcome(self, call):
         """(state, why, entry) of a worker try's run or recovery; a death or a pause passes on."""
@@ -549,9 +562,10 @@ class Segment2Runner:
         t["why"] = p["why"] or t.get("why")
         if p["entry"]:
             self.processed.append(p["entry"])
+        if p["entry"]:
+            c["pair_of"] = {"try": t["key"], "kind": "worker"}
         if p["state"] == "source changed":
             c["terminal"], c["final"] = p["why"], True
-        t["settled_at"] = self.clock()
         self._save()                                   # outcome, entry and verdict together
         self._hook("processed")
         self._close_worker_try(t)                      # the final save's own time, charged too
@@ -646,6 +660,7 @@ class Segment2Runner:
                         self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
                     if entry:
                         self.processed.append(entry)
+                        c["pair_of"] = {"try": t["key"], "kind": "in-process"}
                     if t["state"] == "source changed":
                         c["terminal"], c["final"] = why, True
                         self._save()
@@ -666,8 +681,8 @@ class Segment2Runner:
                 raise chain.Failure(f"the analysis of save {i} failed twice: {c['terminal']}")
             attempt = "first" if not this_run else "retry"
             n = len(tries) + 1                        # a replay after a damaged record is a new try
-            if prev is not None and self.processor.check(prev, self._abs(self.done[i - 1]["path"]),
-                                                         self.processed[-2] if len(self.processed) > 1 else None):
+            if prev is not None and self._pair_problems(i - 1, prev,
+                                                        self.processed[-2] if len(self.processed) > 1 else None):
                 self._drop_from(i - 1)                # the save before no longer holds: replay it
                 continue
             if self.analysis is not None and not self.analysis.can_start(self.remaining_s()):
@@ -723,6 +738,7 @@ class Segment2Runner:
             else:
                 t["state"] = "passed"
                 self.processed.append(entry)
+                c["pair_of"] = {"try": t["key"], "kind": "in-process"}
             self._save()                              # outcome and pair entry together
             self._hook("processed")
 
@@ -735,6 +751,7 @@ class Segment2Runner:
             raise Terminal(f"a processed record was lost after its dump was deleted (save {lost[0]})")
         for k in range(m, len(self.processed)):
             self.processor.set_aside(k, "unverified")
+            (self.checks.get(str(k)) or {}).pop("pair_of", None)
         del self.processed[m:]
         self._save()
 
@@ -1197,13 +1214,44 @@ class Segment2Runner:
         whose worker's proof is no longer whole, or None."""
         for m in range(min(k, len(self.processed) - 1) + 1):
             prev = self.processed[m - 1] if m else None
-            if self.processor.check(self.processed[m], self._abs(self.done[m]["path"]), prev):
-                return m
-            passed = [t for t in (self.checks.get(str(m)) or {}).get("tries", []) if t.get("state") == "passed"]
-            if passed and passed[-1].get("worker") and self._worker_proof_problems(
-                    m, self.done[m], prev, passed[-1], self.processed[m]):
+            if self._pair_problems(m, self.processed[m], prev):
                 return m
         return None
+
+    def _pair_problems(self, m, entry, prev):
+        """One check of a processed pair, used on load, before the next try, for the prefix and
+        before any release (Dots, Dec 27 05:46 UTC, item 1): its records hold against the
+        predecessor, and it is the pair of the exact try that made it. The save's `pair_of`
+        names that try: a passed try of this save. A worker's pass also needs its whole proof
+        (terminal bound record, own "ok" verdict, sealed receipt for the entry, closed debits).
+        A save with no `pair_of` is an older in-process pair only when the save had no worker
+        try and exactly one passed try. Anything else is a broken pair: remade from its dump, or
+        terminal when the dump was released."""
+        p = list(self.processor.check(entry, self._abs(self.done[m]["path"]), prev))
+        if p:
+            return p
+        c = self.checks.get(str(m)) or {}
+        tries = [t for t in c.get("tries", []) if isinstance(t, dict)]
+        passed = [t for t in tries if t.get("state") == "passed"]
+        link = c.get("pair_of")
+        if link is None:
+            if any(t.get("worker") for t in tries) or len(passed) != 1:
+                return ["the pair names no try that made it"]
+            return []
+        if not (isinstance(link, dict) and set(link) == {"try", "kind"} and link["kind"] in ("worker", "in-process")):
+            return ["the pair's link to its try is malformed"]
+        t = [x for x in passed if x.get("key") == link["try"]]
+        if len(t) != 1 or bool(t[0].get("worker")) != (link["kind"] == "worker"):
+            return ["the pair's try is not a passed try of this save, of its kind"]
+        if link["kind"] == "worker":
+            if self.analysis is None:
+                self.pause(f"save {m}'s pair is a worker's, and this runner has no analysis worker")
+            bad = self._worker_proof_problems(m, self.done[m], prev, t[0], entry)
+            if bad:
+                return bad
+            if not self.worker_closed(t[0]["key"]):
+                return ["the worker try's accounting is not closed"]
+        return []
 
     def _release_save(self, k):
         """Delete save k's sealed files once its pair, and every pair before it, holds; the run's

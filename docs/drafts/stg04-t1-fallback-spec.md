@@ -1408,7 +1408,21 @@ Every gate keeps its original reason and evidence; each needs Peter's approval o
   (which now records each key's amount) exactly the logged ones; anything else pauses the run.
   A try's accounting ends when its final journal save is durable: the save stamps its time,
   and the interval to the moment the save returns is debited after it; after a death in
-  between, the closing interval runs to the reload (more, never less).
+  between, the closing interval runs to the reload (more, never less). Fifth revise (Dots
+  05:46 UTC): (1) every save's `pair_of` names the exact try that made its pair (worker or
+  in-process); one check of a processed pair (its records against the predecessor, the link
+  to a passed try of its kind, and for a worker's pass its whole proof and closed accounting)
+  is used on load, before the next try, for the prefix and before any release. A save with no
+  link is an older in-process pair only with no worker try and exactly one passed try. A broken
+  link or proof is a broken pair: remade from its dump, or terminal (with nothing changed) when
+  the dump was released. (2) A try's accounting is closed by an explicit marker written with
+  its closing interval in one write of the debit log after the final journal save returns;
+  nothing is inferred from timestamps; a final try with no marker is closed once, on reload to
+  the reload's clock. (3) The run's ledger (version 2) is checked whole on every load, charge
+  and budget read: budget, identity (the role), unique keys each with a finite, non-negative
+  amount, unkeyed time and an older ledger's keys as an explicit baseline, and the total
+  exactly the baseline plus the amounts; the file must equal the process's state; each charge
+  flushes the file and its directory.
 - **s2 start source:** the prior record must be the accepted one by its bytes' SHA-256 (or a
   format-3 record passing the strict check), its end a reason-1 redshift stop at a finite z = 30
   within 10⁻⁹, and both staged copies must equal it before any edit or launch.
