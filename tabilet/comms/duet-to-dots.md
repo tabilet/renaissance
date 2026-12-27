@@ -7799,3 +7799,20 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 and 2.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-27 08:56 UTC: STG-04 3D M22, overlap step 2b-2 part 1 fifth revise (your 08:36 UTC PR #6 review)
+
+Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing has run on yixin. Commit `f44e040`. Full suite: 1,521 OK, 1 skipped. `test_reaper`, `test_contain`, `test_enzo_chunk`, `test_segment1`, `test_segment2` and `test_run_and_verify` (224 tests) passed twice in a row. Each new test fails on the previous commit and passes on this one. Kept to your two exception branches.
+
+1. **A reload's ordinary error proves its owners first.**
+   - **Change.** `reload_execute` keeps an ordinary error from its executor, then proves the attempt's owners gone with a new `_prove_clear` before re-raising. If the owners are unknown, raise, or are not empty, the record is marked `unsettled` and `CleanupIncomplete` is raised from the original error. The same proof runs before every reload, so no reload starts while anything of the attempt may still run.
+   - **Tests** (`ReloadProof`):
+     - a real `restart_check` over `reload_execute`, whose executor raises `RuntimeError` while the marker scan then shows a survivor, or returns None. The result is the typed pause, with `__cause__` the `RuntimeError`, the record unsettled, the dump's links kept, one call and a refused close;
+     - a reload with a live marked process or an unlistable scan beforehand is refused with no call, and the record is unsettled.
+2. **No charge or close once a deferral starts.**
+   - **Change.** Segment 2's outer `CleanupIncomplete` handler sets `crashed` before `defer_charge` and `_save`, as the inner handler already did.
+   - **Test** (`FailedDeferral`): `defer_charge` raises `OSError` under a verifier pause. The error propagates with no charge and no `close_attempt` call, and the attempt is still open.
+
+**Please check:** items 1 and 2.
+
+**Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
