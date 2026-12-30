@@ -775,10 +775,7 @@ class Segment1Enzo:
             # the staged files themselves, authenticated before Enzo is given them
             wrong = [os.path.basename(q) for q in links
                      if not os.path.isfile(q) or sha256(q) != self.ic_inventory[os.path.basename(q)]]
-            if wrong:
-                for q in links:
-                    os.remove(q)
-                del links[:]
+            if wrong:                                  # the caller removes the links
                 raise StopRun(f"the staged initial conditions {wrong} are not the run's bound files")
 
     def invoke(self, resume, interval):
@@ -808,16 +805,23 @@ class Segment1Enzo:
             if self.ic_dir:
                 try:
                     self._stage_ics(d, links)
-                except OSError as e:
-                    # a removed or unreadable starting-file directory or file is a run stop before
-                    # any launch, never a chunk failure (Dots, Dec 30 18:23 UTC, item 4)
+                except (OSError, StopRun) as e:
+                    # a removed, unreadable or mixed starting-file set is a run stop before any
+                    # launch, never a chunk failure (Dots, Dec 30 18:23 UTC, item 4); what was
+                    # linked here is removed, and any link that cannot be is named (18:51 UTC)
+                    left = []
                     for q in links:
                         try:
                             os.remove(q)
-                        except OSError:
+                        except FileNotFoundError:
                             pass
+                        except OSError:
+                            left.append(q)
                     del links[:]
-                    raise StopRun(f"the initial conditions cannot be staged: {e}") from e
+                    why = str(e) if isinstance(e, StopRun) else f"the initial conditions cannot be staged: {e}"
+                    if left:
+                        why += f" (staged links not removed: {left})"
+                    raise StopRun(why) from e
             param = os.path.join(d, "segment1.enzo")
             with open(param, "w") as f:
                 f.write(text)

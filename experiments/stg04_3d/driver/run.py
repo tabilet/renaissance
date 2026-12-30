@@ -1597,9 +1597,19 @@ def _t2_source(out_t2, t2_cfg, first_e1_myr, fixture_t2, *, out, binary_sha256, 
         if write_check != cfg_b["write_check"] or _digest(schema_kw or {}) != _digest(cfg_b["schema"] or {}):
             bad.append("T2b's write check or schema is not T2's")
     if not fixture:                                # a production T2b from a production T2 only
-        if plan_t2["policies"].get("fixture") or plan_t2["initial_source"].get("fixture"):
-            bad.append("the T2 manifest is a fixture's")
-        if idt.get("fixture_schedule") is not False or idt.get("stop_pinned") is not False:
+        # what the production builders themselves require of T2, exactly (Dots, Dec 30 18:51 UTC,
+        # item 1): its bound initial conditions, its analysis step, its policies and booleans
+        if plan_t2["policies"] != {"segments": ["segment1", "segment2"], "retention": "T2", "fixture": False}:
+            bad.append("the T2 manifest's policies are not a production T2's")
+        ics = plan_t2["initial_source"].get("ics")
+        if set(plan_t2["initial_source"]) != {"ics"} or not (isinstance(ics, dict) and ics):
+            bad.append("the T2 manifest does not bind its initial conditions")
+        if not (cfg_b.get("analysis") and idt.get("analysis")):
+            bad.append("T2 ran without its analysis step")
+        if not cfg_b.get("cfg"):
+            bad.append("T2 ran without the generator's configuration")
+        if idt.get("fixture_schedule") is not False or idt.get("stop_pinned") is not False \
+                or t2b_.get("stop_pinned") is not False or idt.get("source") is not None:
             bad.append("the T2 journal does not state a production schedule and stop")
     if bad:
         raise ValueError("T2's run records are not one run: " + "; ".join(bad))

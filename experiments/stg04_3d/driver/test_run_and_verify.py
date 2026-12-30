@@ -1287,6 +1287,9 @@ class Segment2Bounds(Segment2Wiring):
         self.assertIn("transition", str(e.exception))
 
 
+PROD_ANALYSIS = {"reducer": "1" * 64, "reference": "2" * 64}   # a production T2's analysis digests
+
+
 class T2bWiring(Segment2Wiring):
     """run.build_t2b: T2b from T2's journaled, sealed kept save, through the generator's schedules,
     with the real verifier, comparator, seals, journal and ledger (synthetic Enzo-shaped dumps)."""
@@ -1312,6 +1315,8 @@ class T2bWiring(Segment2Wiring):
         with open(p, "w") as f:
             f.write(ec.set_params(text, {"Stg04CheckpointReason": "1", "StopTime": "50.0",
                                          "CosmologyFinalRedshift": z52, "ParallelRootGridIO": "1"}))
+            if getattr(self, "PRODUCTION_T2", False):     # the write-time identity T2 ran under
+                f.write("MetaDataSimulationUUID = sim-uuid-t2\n")
         self.t2dump = p
         d = ds.seal(self.t2root, p, self.B, ec.hashes(p))
         self.entry = {"i": 52, "path": os.path.relpath(p, self.t2root), "digest": d, "cycle": 400, "time": "50.0"}
@@ -1332,8 +1337,10 @@ class T2bWiring(Segment2Wiring):
         # beside T2's records), then its journal under the same nonce
         from experiments.stg04_3d.driver import run_id
         prod = getattr(self, "PRODUCTION_T2", False)     # a production-shaped T2's records
+        complete = prod and prod != "incomplete"           # with its ICs and analysis bound
         self.t2config = {"cfg": repr(self.t2cfg), "schema": None, "write_check": "fletcher32",
-                         "sizes": {"transient": 1.0, "retained": 1.0}, "analysis": None,
+                         "sizes": {"transient": 1.0, "retained": 1.0},
+                         "analysis": dict(PROD_ANALYSIS) if complete else None,
                          "readback_approval": None, "limits": None}
         self.t2phases = {k: getattr(self.PH, k) for k in ("startup_s", "compute_s", "post_sample_s",
                                                          "write_s", "verify_s", "basis")}
@@ -1341,7 +1348,8 @@ class T2bWiring(Segment2Wiring):
         policies = {"segments": ["segment1", "segment2"], "retention": "T2", "fixture": False} if prod else \
             {"fixture": True, "fixture_adopted": run_id.artifacts(self.t2out)}
         m = run_id.bind(lk, R.common_plan("T2", self.t2out, self.B, 8, 86400.0,
-                                          {"ics": {}} if prod else {"ics": {}, "fixture": True},
+                                          ({"ics": {"GridDensity": "a" * 64}} if complete else {"ics": {}})
+                                          if prod else {"ics": {}, "fixture": True},
                                           {}, self.t2config, policies), adopt=True)
         self.t2nonce = m["nonce"]
         self.t2binding = {"config": self.t2config, "identity_sha256": R._digest(self.t2_identity()),
@@ -1361,7 +1369,7 @@ class T2bWiring(Segment2Wiring):
                 "write_check": "fletcher32",
                 "transition": {"path": self.history[0]["path"], "digest": self.history[0]["digest"]},
                 "fixture_schedule": False, "wall_cap_s": 86400.0, "stop_pinned": False, "source": None,
-                "phases": self.t2phases, "analysis": None, **ident}
+                "phases": self.t2phases, "analysis": self.t2config["analysis"], **ident}
 
     def rebind_t2(self, **record):
         """T2's binding rewritten in place with these fields (the envelope kept)."""

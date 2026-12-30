@@ -755,3 +755,18 @@ another config, no config, a consistently forged schema or analysis, another ide
 T2b's write check or schema, or other generator code; a production-shaped T2 whose provenance check
 runs on T2's start save before the (closed) production gate; a removed, half-linked or unlistable
 starting-file directory, each a `StopRun` with nothing launched or left staged.
+
+## W1 fourth revise (Dots, Dec 30 18:51 UTC)
+
+1. **Only a complete production T2.** A production T2b now also requires T2's exact production
+   policies (`segments` both, `retention` T2, `fixture` false, nothing else), a manifest whose
+   initial source is only a nonempty bound IC inventory, an analysis step in both the bound config
+   and the journal identity, the generator config, and a production schedule and stop (journal and
+   binding unpinned, no source). An internally consistent T2 with no ICs and no analysis is refused.
+2. **Provenance tested for real.** The production-shaped T2 fixture is now complete: its start save
+   carries a sealed `MetaDataSimulationUUID`, its config and identity carry production analysis
+   digests, its manifest binds ICs. The real `write_provenance_problems` runs unmocked: the matching
+   UUID passes every check and reaches the closed production gate with nothing staged; another or
+   no UUID is refused before staging.
+3. **Mixed staging.** A `StopRun` inside IC staging (such as a later link) now takes the same cleanup
+   as an I/O error; a link that cannot be removed is named in the stop instead of being swallowed.

@@ -202,6 +202,21 @@ class T3Order(unittest.TestCase):
                 self.assertFalse(any(os.path.exists(q) for q in made))   # no half-staged link left
                 R.close_run(ctx)
 
+    def test_a_link_among_the_starting_files_removes_what_was_staged(self):
+        # after admission GridDensity stays and a later name becomes a link: the names still match
+        with open(os.path.join(self.ics, "ZLater"), "w") as f:
+            f.write("z")
+        runner, ctx = self.build()
+        os.remove(os.path.join(self.ics, "ZLater"))
+        os.symlink(os.path.join(self.ics, "GridDensity"), os.path.join(self.ics, "ZLater"))
+        with self.assertRaises(chain.StopRun) as e:
+            runner.write()
+        self.assertIn("is a link", str(e.exception))
+        self.assertEqual(self.calls, [])
+        staged = [os.path.join(dp, f) for dp, _, fs in os.walk(self.out) for f in fs if f == "GridDensity"]
+        self.assertEqual(staged, [])                         # the earlier link is removed
+        R.close_run(ctx)
+
     def test_the_build_is_bound_and_launched_by_its_real_path(self):
         real = os.path.join(self.top, "enzo.exe")
         with open(real, "w") as f:
@@ -411,7 +426,7 @@ class T2bAdmission(tv.T2bWiring):
     def test_a_production_t2b_refuses_a_fixture_t2(self):
         with self.assertRaises(ValueError) as e:
             self.t2b(fixture=False, launcher="/usr/bin/env")
-        self.assertIn("fixture", str(e.exception))
+        self.assertIn("policies are not a production T2's", str(e.exception))
         self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1")))
 
     def test_t2b_cannot_be_built_around_build_t2b(self):
@@ -460,28 +475,53 @@ class T2bAdmission(tv.T2bWiring):
         self.assertIn("retained save", str(e.exception))
 
 
+class _ProdAnalysis:
+    """A production analysis step's inputs, as the builder reads them before admission."""
+    def __init__(self, uuid):
+        self.write_identity = {"simulation_uuid": uuid}
+
+    def production_problems(self, *a):
+        return []
+
+    def digests(self):
+        return dict(tv.PROD_ANALYSIS)
+
+
 class T2bProductionShape(tv.T2bWiring):
-    """A production-shaped T2 (no fixture marks): T2b's provenance is checked against T2's own
-    authenticated start save before admission, and nothing is staged (Dots, Dec 30 18:23 UTC, item 3)."""
+    """A production-shaped, complete T2 (its ICs, analysis and write-time identity bound, no fixture
+    marks): T2b's real provenance check runs on T2's own authenticated start save before admission,
+    and nothing is staged (Dots, Dec 30 18:23 and 18:51 UTC)."""
     PRODUCTION_T2 = True
 
-    def test_provenance_runs_on_t2s_start_save_before_admission(self):
-        seen, real = [], R.write_provenance_problems
+    def prod(self, uuid):
+        return self.t2b(fixture=False, launcher="/usr/bin/env", analysis=_ProdAnalysis(uuid))
 
-        class Analysis:
-            def production_problems(self, *a):
-                return []
-        R.write_provenance_problems = lambda root, tr, b, an: seen.append((root, dict(tr))) or real(root, tr, b, an) and []
-        try:
-            with self.assertRaises(ValueError) as e:
-                self.t2b(fixture=False, launcher="/usr/bin/env", analysis=Analysis())
-        finally:
-            R.write_provenance_problems = real
-        self.assertEqual(seen, [(os.path.join(self.t2out, "segment1"),
-                                 {"path": self.entry["path"], "digest": self.entry["digest"]})])
-        self.assertIn("production runs are closed", str(e.exception))     # the gate, after the checks
+    def test_the_matching_write_identity_passes_provenance_and_reaches_the_closed_gate(self):
+        with self.assertRaises(ValueError) as e:
+            self.prod("sim-uuid-t2")
+        self.assertIn("production runs are closed", str(e.exception))   # every check before it passed
         self.assertFalse(os.path.exists(os.path.join(self.out, "t2b")))
 
+    def test_another_or_no_write_identity_is_refused_before_staging(self):
+        for uuid in ("sim-uuid-other", None):
+            with self.subTest(uuid):
+                with self.assertRaises(ValueError) as e:
+                    self.prod(uuid)
+                self.assertIn("simulation UUID", str(e.exception))
+                self.assertFalse(os.path.exists(os.path.join(self.out, "t2b")))
+
+
+class T2bIncompleteProduction(tv.T2bWiring):
+    """A production-shaped T2 with no bound ICs and no analysis step: internally consistent, but no
+    production T2 can have it, so a production T2b refuses it (Dots, Dec 30 18:51 UTC, item 1)."""
+    PRODUCTION_T2 = "incomplete"
+
+    def test_an_incomplete_production_t2_is_refused(self):
+        with self.assertRaises(ValueError) as e:
+            self.t2b(fixture=False, launcher="/usr/bin/env", analysis=_ProdAnalysis("sim-uuid-t2"))
+        self.assertIn("does not bind its initial conditions", str(e.exception))
+        self.assertIn("without its analysis step", str(e.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "t2b")))
 
 class LaunchEnvironment(unittest.TestCase):
     def tearDown(self):
