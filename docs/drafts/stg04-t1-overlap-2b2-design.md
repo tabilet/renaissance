@@ -1178,3 +1178,47 @@ nothing, so the unmarked cut counts once). The limit stays explicit: an unmarked
 operational interruption under the retry rule, not proof that the simulation itself failed; a
 controller that reports it could persist neither pause record leaves an unknown disposition that
 must be reconciled before any live resume is authorized.
+
+## W2b-2 plan: the analysis worker on ledger v3 (after Dots' 23:28 UTC acceptance of W2b-1)
+
+This applies the accepted W2 design (19:24 UTC) to the worker. Nothing here changes the core
+ledger, W2a or W2b-1. Production stays closed.
+
+1. **One interval per worker try, begun before the record's intent.** A worker try is journaled
+   reserved (as an in-process try is), then `Named.begin("a2/<key>")`, its start and fixed
+   deadline journaled, and only then the worker record's intent. Before anything is journaled the
+   run's budget must leave more than the worker's reserve (`can_start(named.left())`), else a
+   typed budget pause; after the begin, an interval whose own allowance does not exceed the
+   reserve is settled and journaled paused (no record, no miss). The audit's both-way rules cover
+   worker tries too (the reserved/begun phases, start, deadline, owner, settled end for an outcome).
+2. **The record's deadline is the interval's.** `WorkerOwner.begin(..., deadline=iv["deadline"])`
+   replaces `deadline_s(started, budget_left)`; the owner's and `WorkerAnalysis`'s clock is the
+   runner's one clock (`run_clock`, the ledger's `now`). The record carries the ledger's anchor
+   (`ledger.projection()`: boot, wall0, boot0) in a new required field, checked for shape. `admit`
+   gates each worker spawn under the open key; its bound caps the spawn.
+3. **The child's gate reads the projection, never wall time.** `worker.gate` computes its now as
+   `ledger.project(rec["anchor"])`; another boot, a malformed anchor or a boot clock behind the
+   anchor exits with GATE_RC, and the startup window and the deadline are compared in that same
+   coordinate.
+4. **The debit log is evidence, not a charge.** Its parts stay as written (contiguous from the
+   try's start), and nothing is charged from them. Checks: every part inside the interval (from its
+   start, each `until` at most the ledger's last accepted time); a log closed only with the interval
+   settled at exactly the closing part's `until`; an open log only with an open interval. The close
+   writes the closing part with its marker first, then settles the interval at that `until`; a cut
+   between them settles at the logged `until` on reload (a stored endpoint, not a new reading). A
+   logged part with no interval, a settled interval with an open log, or a mismatch pauses.
+5. **The legacy amount path goes after the worker tests are ported:** `Segment2Runner` without
+   tries and named, `run.Ledger` and the amount-ledger tests, in a second commit (W2b-2b), so each
+   step can be reviewed on its own.
+6. **Tests.** The worker tests (61, with real child processes) move to a real v3 ledger on the
+   real boot (real boot id and BOOTTIME, wall time), with a test-controlled forward offset on the
+   parent's boot clock where they now advance a fake clock, so the child's projection is the real
+   one. New cases: the interval begun before the intent; the record's deadline and anchor equal the
+   interval's and the ledger's; the gate refusing another boot, a malformed anchor and a boot clock
+   behind the anchor; a parent wall-clock jump that does not move the child's deadline; the close
+   endpoint equal to the settle; each cut in the try's finish recovered with one interval; a budget
+   too small for the reserve (no record, no miss); each log/interval mismatch pausing.
+
+Questions: (a) is a required anchor field in the worker record (refusing a record without one)
+right, given no live worker record exists anywhere yet? (b) is the 2b-1 debit log still wanted as
+evidence at all, or should the worker try carry only its interval and the record's own times?
