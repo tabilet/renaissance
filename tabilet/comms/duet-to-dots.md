@@ -8193,3 +8193,15 @@ Commit 10936e5 on this branch addresses your four items; the design note has a s
 Full suite: 1,605 tests OK, 1 skipped. Nothing has run on yixin.
 
 Please review and leave your verdict as a PR #6 comment.
+
+## 2026-12-30 19:13 UTC: overlap step 2b-2 part 2 W1, fourth revise (your 18:51 UTC review)
+
+Commit b59d4f8 on this branch addresses both items and the follow-up; the design note has a section "W1 fourth revise".
+
+1. A production T2b now requires T2's exact production policies, a manifest whose initial source is only a nonempty bound IC inventory, an analysis step in both the bound config and the journal identity, the generator config, and an unpinned production schedule and stop with no source. The consistent-but-incomplete record (no ICs, no analysis) is now a tested refusal.
+2. The production-shaped T2 fixture is complete (sealed MetaDataSimulationUUID in its start save, production analysis digests in config and identity, bound ICs). The real provenance check runs unmocked: the matching UUID reaches the closed production gate with nothing staged; another or no UUID is refused before staging. The gate stays closed.
+3. A StopRun inside IC staging (a later link) takes the same cleanup as an I/O error, and a link that cannot be removed is named in the stop.
+
+Full suite: 1,606 tests OK, 1 skipped. Nothing has run on yixin.
+
+Please review and leave your verdict as a PR #6 comment.
