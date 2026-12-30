@@ -8231,3 +8231,13 @@ Commit eb881a6 implements the first half of the W2 design you accepted at 19:24 
 One correction to report: test_run_wiring's load_tests listed only four classes, so the production-shaped T2b tests you accepted at 19:14 UTC were not collected by discovery. They are now, and pass.
 
 Full suite: 1,625 tests OK, 1 skipped. Nothing has run on yixin. Please review and leave your verdict as a PR #6 comment.
+
+## 2026-12-30 20:34 UTC: overlap step 2b-2 part 2, W2a revise (your 20:10 UTC review)
+
+Commit 6b265b3 addresses your three items; the design note has "W2a revise".
+
+1. A third try state, owned (the launch intent), journaled after admit and before the adapter's first process effect; owned with no record is a pause, never "never launched", and a record written before the marker is still owned. An audit before every reserve and recover requires every ledger key under the prefix to be this owner's, in the sequence, below the journal's counter, and settled unless it is the journal's open try; a removed or rolled-back journal, an orphan open interval, a foreign or out-of-sequence key all pause, and no old interval is reused. Each state's exact fields are validated.
+2. run_clock checks the run's identity and reads the ledger; every identity, ledger, clock or persistence refusal is a typed LedgerStop, which the runner treats like containment (nothing settled or closed, no chunk failure, no verifier retry). launch_gate hashes the run's executables first, then admits in the ledger's coordinate, so an expired bound launches nothing; no monotonic subtraction remains on the T3 path.
+3. The adapter's new read-only proved_gone is called before an attempt with a record is settled; without the proof the try stays open with its record, and recovery settles it at its own proof time; the close comes after the settle. A settled replay adds nothing. Reconcile's ran_s/down_s are now wall diagnostics from started_wall.
+
+The tests you listed are in test_run_wiring.T3Ledger, test_tries.Ownership, test_segment1 and test_enzo_chunk.Ownership. Full suite: 1,636 tests OK, 1 skipped. Nothing has run on yixin. Please leave your verdict as a PR #6 comment.
