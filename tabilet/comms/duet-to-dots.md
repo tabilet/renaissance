@@ -8241,3 +8241,14 @@ Commit 6b265b3 addresses your three items; the design note has "W2a revise".
 3. The adapter's new read-only proved_gone is called before an attempt with a record is settled; without the proof the try stays open with its record, and recovery settles it at its own proof time; the close comes after the settle. A settled replay adds nothing. Reconcile's ran_s/down_s are now wall diagnostics from started_wall.
 
 The tests you listed are in test_run_wiring.T3Ledger, test_tries.Ownership, test_segment1 and test_enzo_chunk.Ownership. Full suite: 1,636 tests OK, 1 skipped. Nothing has run on yixin. Please leave your verdict as a PR #6 comment.
+
+## 2026-12-30 20:57 UTC: overlap step 2b-2 part 2, W2a second revise (your 20:35 UTC review)
+
+Commit 9f0c806 addresses both items; the design note has "W2a second revise".
+
+1. An owned try settles in the same turn only on its own record proved gone: proved_gone(try_key) requires a readable record with this run's nonce naming that try, not unsettled, with no owner left; a missing record is no proof. With no record, only the adapter's typed pre-allocation refusal (OpenAttempt) counts as positive no-launch proof; anything else pauses with the interval open. load_state checks the journal's sequence under the runner's own prefix, and audit checks the open entry's number and its interval's owner.
+2. Tries take guard=run.check: the run's identity is checked before every ledger call and journal write, and any refusal or failed journal write is a LedgerStop (containment: nothing further settled or closed).
+
+T1: chunk_checks keeps its own wall clock and timed executor; I make no claim of one-clock or launch-gate parity there. It is recorded as a follow-up to wire and test before any live T1 chunk qualification.
+
+New tests: a real T3 turn with the record removed or naming another try between launch and settle; a manifest replaced during the proof; a wrong-prefix owned journal on load; test_tries.Guarded. Full suite: 1,640 tests OK, 1 skipped. Nothing has run on yixin. Please leave your verdict as a PR #6 comment.
