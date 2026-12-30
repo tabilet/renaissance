@@ -488,6 +488,131 @@ class T3Ledger(T3Order):
             R.run_ledger(FakeRun, "T3", lambda: 5.0, fixture=False)
 
 
+class Segment2Ledger(tv.AnalysisWiring):
+    """Segment 2's chunks and in-process analysis tries on the version-3 ledger (W2b-1)."""
+    for _n in [n for n in dir(tv.AnalysisWiring) if n.startswith("test_")]:
+        locals()[_n] = None
+    del _n
+
+    def keys(self, led, prefix):
+        return sorted(k for k in led.intervals() if k.startswith(prefix + "/"))
+
+    def test_each_chunk_is_one_journaled_try_named_by_its_attempt(self):
+        runner, ctx = self.build()
+        self.assertEqual(runner.step(), 1)
+        led = ctx["ledger"]
+        iv = led.interval("s2/try-0")
+        self.assertEqual(iv["owner"], f"T2:{ctx['run'].nonce}")
+        self.assertIsNotNone(iv["end"])
+        j = json.load(open(os.path.join(self.out, "segment2.json")))
+        self.assertEqual(j["tries"], {"next": 1, "open": None})
+        att = sorted(d for d in os.listdir(self.root) if d.startswith("attempt-"))[-1]   # the chunk's
+        self.assertEqual(json.load(open(os.path.join(self.root, att, "attempt.json")))["try"], "s2/try-0")
+
+    def test_an_earlier_ledger_is_refused_before_any_effect(self):
+        runner, ctx = self.build()
+        self.end_runs()
+        with open(os.path.join(self.out, R.LEDGER), "w") as f:
+            json.dump({"version": 2, "budget_h": 36.0, "identity": "T2", "keys": {}, "unkeyed_s": 0.0,
+                       "legacy_keys": []}, f)
+        with self.assertRaises(chain.StopRun):
+            self.build()
+        self.assertEqual(self.launches, [])
+        self.assertEqual(R._ADMITTED, [])
+
+    def test_an_owned_chunk_whose_record_is_lost_before_its_settle_pauses(self):
+        runner, ctx = self.build()
+        real = runner._settle_chunk
+
+        def settle(a, err):
+            p = a._inflight_path()
+            if os.path.exists(p):
+                os.remove(p)                           # after the launch and its checks, before the settle
+            return real(a, err)
+        runner._settle_chunk = settle
+        with self.assertRaises(chain.StopRun) as e:
+            runner.step()
+        self.assertIn("no in-flight record", str(e.exception))
+        self.assertIsNone(ctx["ledger"].interval("s2/try-0")["end"])     # left open
+        self.assertEqual(len(self.launches), 1)
+
+    def test_a_preflight_refusal_settles_its_try_with_no_launch(self):
+        runner, ctx = self.build()
+        runner.gate = lambda: (_ for _ in ()).throw(chain.StopRun("no space"))
+        with self.assertRaises(chain.StopRun):
+            runner.step()
+        self.assertIsNotNone(ctx["ledger"].interval("s2/try-0")["end"])
+        self.assertEqual(self.launches, [])
+
+    def test_the_worker_is_refused_on_the_v3_ledger_until_it_is_wired(self):
+        runner, ctx = self.build()
+        runner.analysis = object()
+        with self.assertRaises(chain.StopRun) as e:
+            runner.step()
+        self.assertIn("W2b-2", str(e.exception))
+        self.assertEqual(self.launches, [])
+
+    def test_each_in_process_analysis_try_is_one_interval_from_its_journaled_start(self):
+        runner, ctx = self.build(analysis=self.analysis())
+        runner.retention = lambda k, kind: (False, "held for this fixture")
+        R.run_segment2(runner)
+        led = ctx["ledger"]
+        ts = [t for c in runner.checks.values() for t in c["tries"]]
+        self.assertEqual(self.keys(led, "a2"), sorted("a2/" + t["key"] for t in ts))
+        for t in ts:
+            iv = led.interval("a2/" + t["key"])
+            self.assertEqual((iv["start"], t["ledger"]), (t["t0"], "begun"))
+            self.assertIsNotNone(iv["end"])
+
+    def test_a_cut_inside_an_analysis_try_settles_it_once_on_reload(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        for cut in ("after begin", "before begin"):
+            with self.subTest(cut):
+                self.tearDown()
+                self.setUp()
+                runner, ctx = self.build(analysis=self.analysis())
+                runner.retention = lambda k, kind: (False, "held for this fixture")
+                fired = []
+                if cut == "after begin":
+                    def hook(point):
+                        if point == "process-started" and not fired:
+                            fired.append(1)
+                            raise s2.SimulatedCrash("the controller dies inside the try")
+                    runner.hook = hook
+                else:
+                    real = runner.named.begin
+
+                    def begin(name, cap_s):
+                        if not fired:
+                            fired.append(1)
+                            raise s2.SimulatedCrash("the controller dies before the interval begins")
+                        return real(name, cap_s)
+                    runner.named.begin = begin
+                with self.assertRaises(s2.SimulatedCrash):
+                    R.run_segment2(runner)
+                j = json.load(open(os.path.join(self.out, "segment2.json")))
+                (t,) = [t for c in j["checks"].values() for t in c["tries"]]
+                self.assertEqual((t["state"], t["ledger"]), ("started", "begun" if cut == "after begin" else "reserved"))
+                again, ctx2 = self.build(analysis=self.analysis())
+                again.retention = runner.retention
+                R.run_segment2(again)
+                led = ctx2["ledger"]
+                if cut == "after begin":
+                    iv = led.interval("a2/" + t["key"])
+                    self.assertEqual(iv["start"], t["t0"])          # its own start, settled once
+                    self.assertIsNotNone(iv["end"])
+                ts = [x for c in again.checks.values() for x in c["tries"]]
+                self.assertTrue(all(led.interval("a2/" + x["key"])["end"] is not None for x in ts))
+                self.assertEqual(self.keys(led, "a2"), sorted("a2/" + x["key"] for x in ts))
+
+    def test_an_analysis_interval_the_journal_does_not_hold_is_refused(self):
+        runner, ctx = self.build(analysis=self.analysis())
+        ctx["ledger"].begin("a2/process-9-9-first", f"T2:{ctx['run'].nonce}", 10.0)
+        self.end_runs()
+        with self.assertRaises(chain.StopRun):
+            self.build(analysis=self.analysis())
+
+
 class Segment2Admission(tv.Segment2Wiring):
     def test_a_production_t2_without_its_segment1_manifest_is_refused_and_makes_nothing(self):
         from experiments.stg04_3d.params import generator as g
@@ -803,7 +928,7 @@ class LaunchEnvironment(unittest.TestCase):
 def load_tests(loader, tests, pattern):
     """Only the tests defined here, not those the fixture classes inherit."""
     suite = unittest.TestSuite()
-    for cls in (T3Order, T3Ledger, Segment2Admission, T2bAdmission, T2bProductionShape,
+    for cls in (T3Order, T3Ledger, Segment2Ledger, Segment2Admission, T2bAdmission, T2bProductionShape,
                 T2bIncompleteProduction, LaunchEnvironment):
         for name in sorted(vars(cls)):
             if name.startswith("test_") and callable(vars(cls)[name]):

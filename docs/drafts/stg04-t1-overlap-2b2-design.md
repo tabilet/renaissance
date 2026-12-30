@@ -1008,3 +1008,40 @@ after the launch and before the settle (a pause, the interval open); a manifest 
 the proof (no debit, no close, the interval open); a journaled owned try of another prefix
 refused on load; and `test_tries.Guarded` (a refused identity stops every call with no ledger
 change; a failed journal write after a settle is a `LedgerStop`, and recovery reuses the stored end).
+
+## W2b-1 as built: segment 2's chunks and in-process analysis on ledger v3 (after Dots' 20:58 UTC acceptance of W2a)
+
+W2b is split in two: W2b-1 (this), segment 2's chunks and its in-process analysis tries, with the
+`_segment2` builder on v3; W2b-2, the analysis worker (one interval per worker try, the 2b-1 debit
+log as evidence inside it, and the worker gate's read-only clock). Until W2b-2 a v3 runner refuses
+an analysis worker before anything else in `step` ("not on the run's version-3 ledger yet"), the
+builders wire none, and the amount-ledger path stays only for runners built without `tries` (unit
+fixtures and the worker's tests); W2b-2 removes it and `run.Ledger`. Production stays closed.
+
+- **The builder.** `_segment2` makes `run_ledger` after admission and staging, uses `run_clock` as the
+  one clock, `Tries(..., "s2", guard=run.check)` for chunks and `Named(..., "a2", guard=run.check)`
+  for in-process analysis tries, and `launch_gate` for every launch and reload (replacing `rehash`
+  and the monotonic deadline arithmetic). `tries` is journaled in `segment2.json`; a journal whose
+  try sequence does not match the runner's ledger, or whose sequence is not under "s2", is refused.
+- **A chunk.** Reserved and begun before its preflight (gate, resume checks, the open-record and
+  worker-record checks); the deadline is the interval's; a preflight refusal settles the try (no
+  launch); then `admit` caps the launch's interval and `own` journals the intent. `OpenAttempt`
+  settles (the adapter's typed proof of no launch); containment leaves the try open (no
+  `defer_charge` on v3); a `LedgerStop` settles and closes nothing; any other end goes through
+  `_settle_chunk`: an owned try settles only when its record exists and `proved_gone(try)` holds,
+  else it pauses with the interval open (a Failure keeps both messages), and the record is closed
+  only after the settle. `_recover` reconciles the record first, then `tries.recover`, then settles
+  an owned try proved gone.
+- **In-process analysis tries.** A try is journaled with `ledger: "reserved"` and no `t0`, then
+  `Named.begin` opens `a2/<key>` and its start is journaled as `t0` (`ledger: "begun"`), before any
+  work; its end settles the interval once. On reload: a reserved try with no interval never began
+  and is dropped (no miss); a started try's interval is settled (its stored end reused if settled),
+  then adopted as before; a refused reload settles started tries the same way. `Named.audit` on load
+  refuses any `a2/` interval the journal does not hold, or holds open when the journal does not.
+
+Tests (`test_run_wiring.Segment2Ledger`, real builder and ledger): each chunk one journaled try named
+by its attempt record; a version-2 ledger refused before any effect; an owned chunk whose record is
+lost before its settle (a pause, the interval open); a preflight refusal settled with no launch; a
+worker refused on v3; each in-process try one interval from its journaled start; a cut after and
+before an analysis try's begin, each settled once (or dropped) on reload; an `a2/` interval the
+journal does not hold refused on load.

@@ -1087,7 +1087,9 @@ class Segment2Wiring(unittest.TestCase):
         self.assertTrue(all(b["basis"] != "pinned" and 0 < b["stop_s"] < b["interval_s"] for b in budgets))
         self.assertTrue([x for x in lines if x["kind"] == "verdict"] and
                         all(x["ok"] for x in lines if x["kind"] == "verdict"))
-        self.assertEqual(len(ctx["ledger"].keys), 2)
+        self.assertEqual(sorted(k for k in ctx["ledger"].intervals() if k.startswith("s2/")),
+                         ["s2/try-0", "s2/try-1"])                 # one settled interval per chunk
+        self.assertTrue(all(v["end"] is not None for v in ctx["ledger"].intervals().values()))
         again, _ = self.build()                                       # a new process
         self.assertEqual(R.run_segment2(again), done)
         self.assertEqual(len(self.launches), 2)
@@ -1257,9 +1259,10 @@ class Segment2Bounds(Segment2Wiring):
             return real(path, *a, **k)
         runner, _ = self.build()
         with mock.patch.object(ec, "sha256", slow):
-            with self.assertRaises(chain.Failure) as e:
+            with self.assertRaises(chain.StopRun) as e:     # admitted after hashing: no time left
                 runner.step()
-        self.assertIn("deadline", str(e.exception))
+        self.assertNotIsInstance(e.exception, chain.Failure)
+        self.assertIn("no time left", str(e.exception))
         self.assertEqual(self.launches, [])
         self.assertEqual([x["i"] for x in runner.done], [0])
 

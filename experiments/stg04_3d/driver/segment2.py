@@ -31,13 +31,15 @@ from dataclasses import dataclass, field
 import json
 import math
 import os
+import sys
 
 from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as eo
 from experiments.stg04_3d.driver import sample_schedule as ss
 from experiments.stg04_3d.driver.segment1 import OpenAttempt
+from experiments.stg04_3d.driver.tries import LedgerStop, Tries
 
 STATE = ("identity", "done", "resume", "pending", "verified", "held", "evidence", "released",
-         "interrupted", "releasing", "processed", "checks", "failures")
+         "interrupted", "releasing", "processed", "checks", "failures", "tries")
 Z30_TOL = 1e-9
 
 
@@ -68,6 +70,9 @@ class Segment2Runner:
     remaining_s: object = None  # () -> seconds left on the run's ledger
     charged: object = None     # (key) -> seconds the ledger took under the key, or None
     charged_under: object = None  # (try key) -> the ledger's keys for that try and its parts
+    tries: object = None       # tries.Tries ("s2"): each chunk one interval of the run's v3 ledger
+    named: object = None       # tries.Named ("a2"): each in-process analysis try one interval too;
+                               # with these, charge/remaining_s/charged are None (W2b-1)
     compare: object = None     # (abs a, abs b) -> [differences]; full state
     interval_s: float = eo.DAY_S
     hook: object = None        # (point) -> None; tests only
@@ -200,7 +205,8 @@ class Segment2Runner:
                 "interrupted": [dict(x) for x in self.interrupted],
                 "releasing": dict(self.releasing) if self.releasing else None,
                 "processed": [dict(x) for x in self.processed],
-                "checks": json_copy(self.checks), "failures": json_copy(self.failures)}
+                "checks": json_copy(self.checks), "failures": json_copy(self.failures),
+                "tries": json_copy(self.tries.state) if self.tries is not None else None}
 
     def _save(self):
         self.journal(self._state())
@@ -248,6 +254,10 @@ class Segment2Runner:
             raise ValueError(f"segment-2 journal lacks {missing}")
         if state["identity"] != self.identity:
             raise ValueError("the journal is another run's (identity)")
+        if (state["tries"] is None) != (self.tries is None):
+            raise ValueError("the journal's try sequence and this runner's ledger do not match")
+        if self.tries is not None:                    # under the runner's own prefix (W2)
+            self.tries.state = Tries._checked(state["tries"], self.tries.prefix)
         self._load_guard(state)                       # before any shared record is touched or debited
         bad = self._schedule_problems()
         done, resume = state["done"], state["resume"]
@@ -305,6 +315,7 @@ class Segment2Runner:
         self.interrupted = [dict(x) for x in state["interrupted"]]
         self.releasing = dict(state["releasing"]) if state["releasing"] else None
         self.checks = json_copy(state["checks"])
+        self._audit_named()
         for c in self.checks.values():                # a death after a try's final save: its close
             for t in (c or {}).get("tries", []):
                 if t.get("worker") and t.get("state") != "started":
@@ -338,6 +349,12 @@ class Segment2Runner:
         """A refused reload of this run's journal still charges, once under its key, each try a
         death left started (Dots, Dec 26 10:37 UTC, item 2): nothing is read or recomputed, and
         the refusal stands."""
+        if self.named is not None and isinstance(state.get("checks"), dict):
+            for c in state["checks"].values():
+                for t in (c or {}).get("tries", []):
+                    if t.get("state") == "started" and not t.get("worker") and isinstance(t.get("key"), str):
+                        self._settle_named(t)
+            return
         if self.charge is None or not isinstance(state.get("checks"), dict):
             return
         for c in state["checks"].values():
@@ -386,6 +403,36 @@ class Segment2Runner:
             raise ValueError("the analysis worker's record must live in the run's root")
         if self.charge is None or self.remaining_s is None or self.charged is None or self.charged_under is None:
             raise ValueError("a run with an analysis worker needs its budget and its keyed ledger")
+
+    # -- the in-process analysis tries on the v3 ledger (W2b-1) ---------------------------------
+    def _audit_named(self):
+        if self.named is None:
+            return
+        ts = [t for c in self.checks.values() for t in (c or {}).get("tries", []) if not t.get("worker")]
+        self.named.audit({t["key"] for t in ts}, {t["key"] for t in ts if t.get("state") == "started"})
+
+    def _begin_named(self, t):
+        """The try's interval: its intent journaled first (ledger reserved), then begun, then its
+        start journaled as the try's t0 (no backdating)."""
+        iv = self.named.begin(t["key"], self.interval_s)
+        t["t0"], t["ledger"] = iv["start"], "begun"
+        self._save()
+
+    def _settle_named(self, t):
+        """An in-process try's interval settled once (its stored end reused), or, journaled as
+        reserved with no interval, recognised as never begun: returns False then."""
+        iv = self.named.interval(t["key"])
+        if iv is None:
+            if t.get("ledger") != "reserved":
+                self.pause(f"try {t['key']} is journaled as begun but the ledger has no interval for it")
+            return False
+        if t.get("ledger") == "reserved":
+            t["t0"], t["ledger"] = iv["start"], "begun"
+        elif t.get("t0") != iv["start"]:
+            self.pause(f"try {t['key']}'s journaled start is not the ledger's")
+        if iv["end"] is None:
+            self.named.settle(t["key"])
+        return True
 
     def _load_guard(self, state):
         """On reload, before any mutation or debit: an open worker record, or a worker's started
@@ -649,6 +696,12 @@ class Segment2Runner:
             path = self._abs(x["path"])
             c = self.checks.setdefault(str(i), {"tries": [], "terminal": None})
             replay = False
+            if self.named is not None:                # journaled but never begun: no try, no miss
+                gone = [t for t in c["tries"] if t["state"] == "started" and not t.get("worker")
+                        and t.get("ledger") == "reserved" and self.named.interval(t["key"]) is None]
+                if gone:
+                    c["tries"] = [t for t in c["tries"] if t not in gone]
+                    self._save()
             for t in c["tries"]:
                 if t["state"] == "started" and t.get("worker"):   # a worker's try a death left open
                     if self.analysis is None:
@@ -671,6 +724,8 @@ class Segment2Runner:
                         raise Terminal(f"the analysis of save {i} stopped: {why}")
                     replay = replay or state == "predecessor changed"
                     continue
+                if t["state"] == "started" and self.named is not None:
+                    self._settle_named(t)             # its interval settled once (stored end reused)
                 if t["state"] == "started":           # a death left this try open
                     entry, why = None, None
                     try:
@@ -682,7 +737,7 @@ class Segment2Runner:
                     except _processing().PredecessorChanged as e:
                         t["state"], why = "predecessor changed", str(e)
                     t["why"] = why or t.get("why")
-                    if self.charge is not None:       # charged under its key in every outcome
+                    if self.charge is not None and self.named is None:   # charged once, under its key
                         self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
                     if entry:
                         self.processed.append(entry)
@@ -718,8 +773,12 @@ class Segment2Runner:
                  "run": run}
             if self.analysis is not None:
                 t["worker"], t["prev"] = True, prev
+            if self.named is not None and self.analysis is None:
+                t["t0"], t["ledger"] = None, "reserved"
             tries.append(t)
             self._save()                              # the intent, before any work
+            if self.named is not None and self.analysis is None:
+                self._begin_named(t)                  # then its interval, before any work
             self._hook("process-started")
             if self.analysis is not None:
                 state, why, entry = self._worker_outcome(lambda: self.analysis.run(
@@ -746,7 +805,9 @@ class Segment2Runner:
                     changed = e
                 elif isinstance(e, _processing().PredecessorChanged):
                     t["state"], t["why"] = "predecessor changed", why
-            if self.charge is not None:               # every outcome is charged under its key
+            if self.named is not None:                # every outcome: its interval settled once
+                self.named.settle(t["key"])
+            elif self.charge is not None:             # every outcome is charged under its key
                 self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
             self._hook("process-charged")
             if changed is not None:
@@ -897,8 +958,13 @@ class Segment2Runner:
                 self._record_failure(chain.Failure(f"an interrupted launch ({self._rel(found['attempt'])}) "
                                                    "was not promoted"), found["attempt"], save=False)
             self._save()
-            if self.charge is not None:
+            if self.charge is not None and self.tries is None:
                 self.charge(found["charge_s"], found["attempt"])
+        if self.tries is not None:
+            # the actual record first (reconcile has proved its launch gone, or raised), then the
+            # journal's open try against it and the ledger (tries.Tries.recover)
+            if self.tries.recover(found.get("try") if found else None, record=bool(found)) == "owned":
+                self.tries.settle()
         # an earlier process's unfinished classification, and anything on the volume it never
         # recorded: kept, never promoted
         self.evidence += [x for x in self.pending if x not in self.evidence]
@@ -937,6 +1003,8 @@ class Segment2Runner:
             raise ValueError("every save is done; call complete()")
         i = ss.next_index(self.sched, [x["i"] for x in self.done])
         a = self.adapter_for(i)
+        if self.tries is not None and self.analysis is not None:
+            self.pause("the analysis worker is not on the run's version-3 ledger yet (W2b-2)")
         self._analysis_clear()                    # the worker's ownership first, before any release
         self._recover(a)
         self._ended()                             # a third launch is never made
@@ -955,38 +1023,62 @@ class Segment2Runner:
         bad = self._schedule_problems()
         if bad:
             self.pause("segment 2: " + "; ".join(bad))
-        t0 = self.clock()
-        left = self.remaining_s() if self.remaining_s is not None else self.interval_s
-        if left <= 0:
-            self.pause("no time left on the run's budget for another segment-2 chunk")
-        if self.gate is not None:
-            self.gate()
-        deadline = t0 + min(left, self.interval_s)
+        if self.tries is not None:
+            # one try, reserved and begun before its preflight; its fixed deadline is the chunk's
+            # only bound (W2)
+            self.tries.reserve()
+            iv = self.tries.begin(self.interval_s)
+            a.try_key = self.tries.key
+            t0, deadline = iv["start"], iv["deadline"]
+        else:
+            t0 = self.clock()
+            left = self.remaining_s() if self.remaining_s is not None else self.interval_s
+            if left <= 0:
+                self.pause("no time left on the run's budget for another segment-2 chunk")
+            deadline = t0 + min(left, self.interval_s)
         self.deadline_now = deadline
         r = self.resume
         src = self._abs(r["path"])
-        bad = self._resume_problems(r, a)
-        if bad:
-            self.pause(f"segment-2 resume {r['path']} cannot be resumed from: {'; '.join(bad)}")
-        if self.clock() >= deadline:
-            self.pause("the gate and the resume's checks used up the time left")
+        try:                                          # the preflight: a refusal settles a v3 try
+            if self.tries is not None and iv["cap_s"] <= 0:
+                self.pause("no time left on the run's budget for another segment-2 chunk")
+            if self.gate is not None:
+                self.gate()
+            bad = self._resume_problems(r, a)
+            if bad:
+                self.pause(f"segment-2 resume {r['path']} cannot be resumed from: {'; '.join(bad)}")
+            if self.clock() >= deadline:
+                self.pause("the gate and the resume's checks used up the time left")
+            if a.current_attempt() is not None:       # never launch over an open attempt
+                self.pause("an attempt's in-flight record is still open")
+            from experiments.stg04_3d.driver import worker as wk
+            if os.path.exists(os.path.join(self.root, wk.RECORD)):
+                self.pause("an analysis worker's record is not yet settled and closed")
+            interval = max(0.0, deadline - self.clock())
+            if self.tries is not None:
+                interval = min(interval, self.tries.admit())   # the ledger's launch gate
+                self.tries.own()                      # the launch intent, before any process effect
+        except LedgerStop:
+            raise                                     # nothing can be settled
+        except BaseException:
+            if self.tries is not None and self.tries.state["open"] is not None \
+                    and self.tries.state["open"]["state"] == "begun":
+                self.tries.settle()                   # no launch: the preflight's own time, once
+            raise
         key = None
         crashed = False
-        if a.current_attempt() is not None:           # never launch over an open attempt
-            self.pause("an attempt's in-flight record is still open")
-        from experiments.stg04_3d.driver import worker as wk
-        if os.path.exists(os.path.join(self.root, wk.RECORD)):
-            self.pause("an analysis worker's record is not yet settled and closed")
         try:
             try:
-                out = a.invoke(src, max(0.0, deadline - self.clock()))
+                out = a.invoke(src, interval)
             except OpenAttempt:
-                crashed = True                        # refused before launch: no charge, no close
+                crashed = True                        # refused before launch: no close
+                if self.tries is not None:
+                    self.tries.settle()               # the adapter's typed proof that nothing launched
                 raise
             except chain.CleanupIncomplete as e:      # containment: a pause, the attempt left open,
                 crashed = True                        # nothing charged, closed or promoted here
                 try:
-                    if hasattr(a, "defer_charge"):
+                    if hasattr(a, "defer_charge") and self.tries is None:
                         a.defer_charge(t0)
                     known = self._known()
                     self.evidence += sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
@@ -1081,7 +1173,7 @@ class Segment2Runner:
             # no charge or close from here on, whatever the writes below do (Dots, 08:36 UTC, item 2)
             first, crashed = not crashed, True
             try:
-                if first and hasattr(a, "defer_charge"):
+                if first and hasattr(a, "defer_charge") and self.tries is None:
                     a.defer_charge(t0)
                 self._save()
             except Exception as w:                    # the pause stands if its notes fail (08:57 UTC)
@@ -1099,11 +1191,40 @@ class Segment2Runner:
                 raise
             raise
         finally:
-            if not crashed:
+            if not crashed and self.tries is not None:
+                self._settle_chunk(a, sys.exc_info()[1])
+            elif not crashed:
                 if self.charge is not None and key is not None:
                     self.charge(self.clock() - t0, key)
                 self._hook("charged")
                 a.close_attempt()
+
+    def _settle_chunk(self, a, err):
+        """A chunk's try at the end of its turn, v3 (W2; Dots, Dec 30 20:10 and 20:35 UTC): a
+        ledger or clock that cannot be trusted settles and closes nothing; an owned try settles
+        only on its own record proved gone (this run's, naming the try, no owner left), and only
+        then is the record closed; a missing or changed record pauses with the interval open."""
+        if isinstance(err, LedgerStop):
+            return
+        o = self.tries.state["open"]
+        if o is not None and o["state"] == "owned":
+            rec = a.current_attempt()
+            why = None
+            if rec is None:
+                why = f"the owned try {o['key']} has no in-flight record: whether its launch is gone is unknown"
+            elif not a.proved_gone(o["key"]):
+                why = (f"the attempt {self._rel(rec)} of try {o['key']} is not proved gone: its record "
+                       "and the try stay open")
+            if why is not None:
+                if isinstance(err, chain.Failure):
+                    raise chain.Failure(f"{err}; {why}") from err
+                if err is not None and not isinstance(err, Exception):
+                    return
+                raise chain.StopRun(f"{err}; {why}" if err is not None else why)
+        if o is not None:
+            self.tries.settle()
+        self._hook("charged")
+        a.close_attempt()
 
     def _hold_verified(self):
         self.held += [y for y in self.verified if y not in self.held]

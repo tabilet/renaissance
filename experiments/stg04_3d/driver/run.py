@@ -1269,13 +1269,17 @@ def _segment2(role, out, binary, ranks, sched, transition, execute, *, write_che
                                                     "verify_s", "basis")},
             "source": None if source is None else {"t2_schedule_digest": source[0]["digest"],
                                                    "t2_seal_digest": source[2]}})
-        execute = run.guard(execute)              # every launch and reload, the run checked first
+        from experiments.stg04_3d.driver.tries import Named, Tries
+        ledger = run_ledger(run, role, clock, fixture)    # the run's v3 ledger, before any effect (W2b-1)
+        clock = run_clock(run, ledger)            # the one coordinate: every deadline and interval
+        owner = f"{role}:{run.nonce}"
+        tries = Tries(ledger, owner, "s2", guard=run.check)      # each chunk one interval
+        named = Named(ledger, owner, "a2", guard=run.check)      # each in-process analysis try one too
         h5 = h5py or _h5py()
         root = os.path.join(out, "segment1")
         scratch = os.path.join(out, "evidence")
         os.makedirs(root, exist_ok=True)
         os.makedirs(scratch, exist_ok=True)
-        ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role], identity=role)
         log_path = os.path.join(out, "segment2-log.jsonl")
         holder = []
         deadline = lambda: holder[0].deadline_now if holder else None
@@ -1296,26 +1300,9 @@ def _segment2(role, out, binary, ranks, sched, transition, execute, *, write_che
                 finally:
                     os.close(fd)
 
-        def rehash(timeout):
-            """The executable's bytes, then what is left of the attempt's deadline after hashing them:
-            the timeout given was computed before the hash (Dots' 15:47 UTC review, item 3)."""
-            run.launch_check()                    # the run, its executables and code, inside the cap
-            if enzo_chunk.sha256(binary) != binary_sha256:
-                raise chain.Failure("the executable changed: it is not the build named (its SHA-256)")
-            d = deadline()
-            if d is None:
-                return timeout
-            left = d - clock()
-            if left <= 0:
-                raise chain.Failure("the attempt's deadline passed while the executable was checked")
-            return left if timeout is None else min(timeout, left)
-        import inspect
-        if "marker" in inspect.signature(execute).parameters:
-            def checked(argv, cwd, timeout=None, on_start=None, marker=None):
-                return execute(argv, cwd, timeout=rehash(timeout), on_start=on_start, marker=marker)
-        else:
-            def checked(argv, cwd, timeout=None, on_start=None):
-                return execute(argv, cwd, timeout=rehash(timeout), on_start=on_start)
+        # every launch and reload: the run and its executables hashed, then admitted under the
+        # chunk's open try in the ledger's coordinate (launch_gate; Dots, Dec 30 20:10 UTC, item 2)
+        checked = launch_gate(run, tries, execute)
         extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False, "marked": lambda m: []}
 
         def adapter_for(i):
@@ -1398,10 +1385,10 @@ def _segment2(role, out, binary, ranks, sched, transition, execute, *, write_che
         write = run.guard(write)                  # every journal write: a promotion, a release, a debit intent
         ident["digest"] = digest(identity)
         runner = s2.Segment2Runner(sched, root, adapter_for, verify, run.guard(lambda p, files: s2.delete_sealed(p, files)),
-                                   pause, clock, write, identity, cfg=cfg, gate=gate, charge=run.guard(ledger.charge),
-                                   remaining_s=ledger.remaining_s, charged=ledger.charged,
-                                   charged_under=ledger.charged_under, compare=compare, interval_s=cap,
+                                   pause, clock, write, identity, cfg=cfg, gate=gate, tries=tries, named=named,
+                                   compare=compare, interval_s=cap,
                                    source=None if source is None else tuple(source[:2]))
+        tries.save = runner._save                 # the try sequence is journaled with the runner
         if analysis is not None:
             runner.processor = Guarded(run, _processor(analysis, out, h5, ident["digest"]))
             runner.retention = _retention(role, analysis)
@@ -1411,7 +1398,8 @@ def _segment2(role, out, binary, ranks, sched, transition, execute, *, write_che
             runner.load(read())
         else:
             runner.start(transition)
-        return runner, {"run": run, "ledger": ledger, "need_gb": need, "journal": read, "log": log_path}
+        return runner, {"run": run, "ledger": ledger, "tries": tries, "need_gb": need, "journal": read,
+                        "log": log_path}
     except BaseException:
         if own:
             run.close()

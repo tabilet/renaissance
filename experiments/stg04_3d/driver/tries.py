@@ -228,3 +228,48 @@ class Tries:
             raise chain.StopRun(f"try {o['key']} was owned (its launch intended) and no in-flight "
                                 "record names it: whether it launched is unknown")
         return self.settle()                     # begun, never launched: settled now
+
+
+class Named:
+    """Named intervals of one kind (the in-process analysis tries of segment 2), each journaled by
+    its caller before its ledger interval begins, under one key prefix, with the same guarded,
+    typed ledger calls as Tries. The caller's journal says which names exist and which are open;
+    `audit` refuses any ledger interval under the prefix the journal does not explain."""
+
+    def __init__(self, ledger, owner, prefix, guard=None):
+        if not (isinstance(owner, str) and owner and isinstance(prefix, str) and prefix):
+            raise ValueError("named intervals need an owner and a key prefix")
+        self.ledger, self.owner, self.prefix, self.guard = ledger, owner, prefix, guard
+
+    _guarded = Tries._guarded
+    _ledger = Tries._ledger
+
+    def key(self, name):
+        return f"{self.prefix}/{name}"
+
+    def begin(self, name, cap_s):
+        return self._ledger(self.ledger.begin, self.key(name), self.owner, cap_s)
+
+    def settle(self, name, end=None):
+        return self._ledger(self.ledger.settle, self.key(name), self.owner, end)[0]
+
+    def interval(self, name):
+        iv = self._ledger(self.ledger.interval, self.key(name))
+        if iv is not None and iv["owner"] != self.owner:
+            raise chain.StopRun(f"the ledger's {self.key(name)} belongs to {iv['owner']}")
+        return iv
+
+    def audit(self, known, open_):
+        """Every ledger interval under the prefix is a journaled name (`known`), this owner's, and
+        open only if the journal holds it open (`open_`); StopRun otherwise."""
+        ivs = self._ledger(self.ledger.intervals)
+        for k, iv in ivs.items():
+            if not k.startswith(self.prefix + "/"):
+                continue
+            name = k[len(self.prefix) + 1:]
+            if iv["owner"] != self.owner:
+                raise chain.StopRun(f"the ledger's {k} belongs to {iv['owner']}")
+            if name not in known:
+                raise chain.StopRun(f"the ledger holds {k}, which the journal does not")
+            if iv["end"] is None and name not in open_:
+                raise chain.StopRun(f"the ledger holds {k} open, and the journal does not")
