@@ -727,3 +727,31 @@ Tests: an IC added or replaced after admission; the build given by a relative li
 shortening the timeout; a real step with a changed build and a valid manifest (a `StopRun`, no
 failure journaled); the same nonce and schedule with another transition or ranks; a fixture T2 under
 a production T2b; `build_segment2` called with `build_t2b`'s own arguments but no, or a forged, source.
+
+## W1 third revise (Dots, Dec 30 18:23 UTC)
+
+1. **One controlled T2b path.** `build_segment2` refuses T2b outright. `build_t2b` passes only T2's
+   directory, T2's generator config and the E1 time to the private `_segment2`, which refuses any
+   schedule, transition, staging step or source for T2b. `_t2_source` reads and authenticates T2's
+   records there (no effects); the source record is made inside it and never accepted from a caller.
+   After admission `_stage_t2b` stages T2's save and checks the staged copy against the retained
+   source (both seals authenticate, same file names and hashes, same dump name, cycle and time), a
+   `StopRun` otherwise.
+2. **T2's configuration and identity, bound at publication.** T2's segment-2 binding now carries the
+   canonical config (whose digest is the manifest's `config_sha256`) and `identity_sha256`, the digest
+   of the journal identity, computed before the binding is written. T2b requires: the config's digest
+   equals the manifest's, its generator config equals `repr(T2's config)`, the manifest's generator
+   code digest equals this checkout's, the journal identity's digest equals the bound one, and the
+   journal's schema, write check, sizes, analysis, cap, phases and stop equal the bound config and
+   binding; T2b's own write check and schema equal T2's; the start save authenticates in T2's root.
+3. **Provenance before admission, on the real source.** For T2b, `write_provenance_problems` runs on
+   T2's authenticated start save in T2's root, before admission and before any staging.
+4. **IC I/O is a run stop.** Listing, linking and hashing the starting files moved into
+   `_stage_ics`; any `OSError` there removes the links made so far and raises `StopRun` before launch.
+
+Tests: a real `_T2bSource` with fake digests, a substituted staging step and a caller's schedule, all
+refused with nothing staged; a staged copy that is not T2's save; the same nonce and schedule with
+another config, no config, a consistently forged schema or analysis, another identity, other phases,
+T2b's write check or schema, or other generator code; a production-shaped T2 whose provenance check
+runs on T2's start save before the (closed) production gate; a removed, half-linked or unlistable
+starting-file directory, each a `StopRun` with nothing launched or left staged.

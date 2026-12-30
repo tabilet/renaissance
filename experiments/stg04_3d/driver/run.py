@@ -1050,12 +1050,21 @@ def _retention(role, analysis):
     return gate
 
 
-def build_segment2(role, out, binary, ranks, sched, transition, execute, *, write_check,
+def build_segment2(role, out, binary, ranks, sched, transition, execute, **kw):
+    """Segment 2 for T2 or the main run (_segment2). T2b is refused here: it is built by build_t2b
+    from T2's run directory alone, so no caller-made source record or staging step reaches it."""
+    if role == "T2b" or "t2b_from" in kw or "t2b_source" in kw:
+        raise ValueError("T2b is built by build_t2b, which authenticates T2's records and stages "
+                         "T2's save only once T2b's run is admitted")
+    return _segment2(role, out, binary, ranks, sched, transition, execute, **kw)
+
+
+def _segment2(role, out, binary, ranks, sched, transition, execute, *, write_check,
                    memory_plan, sizes, binary_sha256, phases=None, cfg=None, fixture=False,
                    measure=free_gb, clock=time.time, h5py=None, readback_approval=None,
                    schema_kw=None, free_bytes=None, stop_s_for=None, alive=None,
                    wall_cap_s=eo.DAY_S, limits=None, source=None, analysis=None,
-                   launch_sha256=None, ic_digests=None, t2b_source=None, launcher=None):
+                   launch_sha256=None, ic_digests=None, t2b_from=None, launcher=None):
     """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump.
 
     - One run root shared with segment 1 (out/segment1): every seal and attempt in one place.
@@ -1088,6 +1097,17 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     from experiments.stg04_3d.driver import segment2 as s2
     if role not in ("T2", "T2b", "main"):
         raise ValueError(f"{role} has no segment 2")
+    t2src = None
+    if role == "T2b":
+        # T2's records read and authenticated here, from T2's directory alone (no effects)
+        if t2b_from is None or sched is not None or transition is not None or source is not None:
+            raise ValueError("T2b is built by build_t2b from T2's run directory alone, never from a "
+                             "schedule, source record or staging step given to it")
+        t2src = _t2_source(*t2b_from, out=out, binary_sha256=binary_sha256, fixture=fixture,
+                           write_check=write_check, schema_kw=schema_kw)
+        sched, source = t2src["sched"], t2src["source"]
+    elif t2b_from is not None:
+        raise ValueError("only T2b runs from T2's directory")
     if (role == "T2b") != ("source" in sched) or (role == "T2b") != (source is not None):
         raise ValueError("T2b, and only T2b, runs a schedule from T2's, with T2's schedule as its source")
     if cfg is None and not fixture:
@@ -1103,7 +1123,11 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
             raise ValueError("a production segment 2 needs its analysis step (Analysis)")
         bad = analysis.production_problems(binary_sha256, launch_sha256)
         if not bad:
-            bad = write_provenance_problems(os.path.join(out, "segment1"), transition, binary_sha256, analysis)
+            # T2b: against T2's authenticated start save in T2's root, before admission or any
+            # staging (item 3); the others: their own sealed transition
+            bad = write_provenance_problems(t2src["t2_root"], {k: t2src["entry"][k] for k in ("path", "digest")},
+                                            binary_sha256, analysis) if t2src else \
+                write_provenance_problems(os.path.join(out, "segment1"), transition, binary_sha256, analysis)
         if bad:
             raise ValueError("the analysis inputs cannot drive this production run: " + "; ".join(bad))
     import math
@@ -1135,15 +1159,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     if not fixture and cap != eo.DAY_S:
         raise ValueError("a production segment 2 uses the approved one-day wall cap")
     if role == "T2b":
-        # only through build_t2b: T2's records authenticated there, the staging deferred to here
-        if not (callable(transition) and isinstance(t2b_source, _T2bSource)):
-            raise ValueError("T2b is built by build_t2b, which authenticates T2's records and stages "
-                             "T2's save only once T2b's run is admitted")
-        if (t2b_source.schedule_digest, t2b_source.seal_digest) != (source[0]["digest"], source[2]):
-            raise ValueError("T2b's source records are not the source it is given")
-        if t2b_source.nonce is None and not (fixture and source[3]):
-            raise ValueError("a T2 with no run records is for a fixture T2b only")
-        init = {"t2": {**t2b_source.record(), **({"fixture": True} if fixture else {})}}
+        init = {"t2": {**t2src["record"], **({"fixture": True} if fixture else {})}}
     else:
         if not fixture and not ic_digests:
             raise ValueError(f"{role} needs the IC digests its segment-1 run was bound to")
@@ -1153,12 +1169,13 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
         old = run_id._read_manifest(os.path.join(os.path.realpath(out), run_id.MANIFEST)) \
             if os.path.isdir(out) else None
         adopted = old["plan"]["policies"].get("fixture_adopted", []) if old else run_id.artifacts(out)
-    plan = common_plan(
-        role, out, binary_sha256, ranks, cap if fixture else eo.DAY_S, init, static,
+    config = json.loads(json.dumps(
         {"cfg": None if cfg is None else repr(cfg), "schema": schema_kw, "write_check": write_check,
          "sizes": {"transient": sizes.transient, "retained": sizes.retained},
          "analysis": None if analysis is None else analysis.digests(), "readback_approval": readback_approval,
-         "limits": limits},
+         "limits": limits}, sort_keys=True, default=repr))      # canonical: its digest is the plan's
+    plan = common_plan(
+        role, out, binary_sha256, ranks, cap if fixture else eo.DAY_S, init, static, config,
         {"segments": ["segment2"] if role == "T2b" else ["segment1", "segment2"], "retention": role,
          "fixture": bool(fixture), **({"fixture_adopted": adopted} if adopted else {})},
         launcher=launcher)
@@ -1167,11 +1184,25 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
               binary=binary)
     own = True
     try:
-        if callable(transition):                  # T2b: T2's save staged only now, under the admitted run
-            transition = run.guard(transition)()
+        if t2src is not None:                     # T2b: T2's save staged only now, under the admitted run
+            transition = run.guard(_stage_t2b)(t2src, out, binary_sha256)
         # segment 2's own binding, chained to the manifest, before any of its effects: the
         # generated schedule and the exact transition seal, the stop basis and the cap
+        identity = {"schedule_digest": sched["digest"], "binary_sha256": binary_sha256, "run": role,
+                    "run_nonce": run.nonce,
+                    "ranks": int(ranks), "memory_plan_sha256": digest(static),
+                    "sizes": {"transient": sizes.transient, "retained": sizes.retained},
+                    "schema_sha256": digest(schema_kw or {}), "write_check": write_check,
+                    "transition": {k: transition.get(k) for k in ("path", "digest")},
+                    "fixture_schedule": bool(fixture), "wall_cap_s": cap, "stop_pinned": stop_s_for is not None,
+                    "source": None if source is None else {**sched["source"], "t2_seal_digest": source[2],
+                                                           "t2_sparse_journal": bool(source[3:] and source[3])},
+                    "phases": None if phases is None else {k: getattr(phases, k) for k in
+                                                           ("startup_s", "compute_s", "post_sample_s",
+                                                            "write_s", "verify_s", "basis")},
+                    "analysis": None if analysis is None else analysis.digests()}
         run.bind_segment("segment2-binding.json", {
+            "config": config, "identity_sha256": digest(identity),   # bound at publication (item 2)
             "schedule_digest": sched["digest"], "transition": {k: transition.get(k) for k in ("path", "digest")},
             "wall_cap_s": cap, "stop_pinned": stop_s_for is not None,
             "phases": None if phases is None else {k: getattr(phases, k) for k in
@@ -1306,19 +1337,6 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                 raise chain.StopRun("memory budget: " + "; ".join(bad))
         write, read = s2.journal_file(os.path.join(out, "segment2.json"))
         write = run.guard(write)                  # every journal write: a promotion, a release, a debit intent
-        identity = {"schedule_digest": sched["digest"], "binary_sha256": binary_sha256, "run": role,
-                    "run_nonce": run.nonce,
-                    "ranks": int(ranks), "memory_plan_sha256": digest(static),
-                    "sizes": {"transient": sizes.transient, "retained": sizes.retained},
-                    "schema_sha256": digest(schema_kw or {}), "write_check": write_check,
-                    "transition": {k: transition.get(k) for k in ("path", "digest")},
-                    "fixture_schedule": bool(fixture), "wall_cap_s": cap, "stop_pinned": stop_s_for is not None,
-                    "source": None if source is None else {**sched["source"], "t2_seal_digest": source[2],
-                                                           "t2_sparse_journal": bool(source[3:] and source[3])},
-                    "phases": None if phases is None else {k: getattr(phases, k) for k in
-                                                           ("startup_s", "compute_s", "post_sample_s",
-                                                            "write_s", "verify_s", "basis")},
-                    "analysis": None if analysis is None else analysis.digests()}
         ident["digest"] = digest(identity)
         runner = s2.Segment2Runner(sched, root, adapter_for, verify, run.guard(lambda p, files: s2.delete_sealed(p, files)),
                                    pause, clock, write, identity, cfg=cfg, gate=gate, charge=run.guard(ledger.charge),
@@ -1457,9 +1475,28 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
     other) and resealed there. T2b keeps its own journal, ledger (8 hours) and log in out.
     fixture_t2=True accepts a sparse T2 journal (the selected entry only), for fixtures only.
     The E1 time is still an input here: binding it to T2's reduced record waits for the reducer."""
+    from experiments.stg04_3d.params import generator as g
+    # the one controlled path (Dots, Dec 30 18:23 UTC, item 1): only T2's directory and the
+    # generator's inputs go in; T2's records are authenticated, and its save staged and checked,
+    # inside the segment-2 builder, never from a record or a staging callable a caller supplies
+    return _segment2("T2b", out, binary, ranks, None, None, execute, cfg=g.VARIANTS["T2b"],
+                     t2b_from=(out_t2, t2_cfg, first_e1_myr, bool(fixture_t2)), **kw)
+
+
+T2_CONFIG_KEYS = ("cfg", "schema", "write_check", "sizes", "analysis", "readback_approval", "limits")
+
+
+def _t2_source(out_t2, t2_cfg, first_e1_myr, fixture_t2, *, out, binary_sha256, fixture, write_check,
+               schema_kw):
+    """T2's run records for T2b, read only and authenticated together: T2's sealed schedule, its
+    whole journal (t2_source_problems), its manifest and segment-2 binding as one run, the
+    configuration and run identity T2 bound at publication (each compared with what is derived
+    here independently), and the verified retained start save. Returns T2b's schedule, the start
+    entry, T2's run root, the source record and the source tuple; ValueError otherwise."""
     from experiments.stg04_3d.driver import sample_schedule as ss
     from experiments.stg04_3d.driver import segment2 as s2
-    from experiments.stg04_3d.params import generator as g
+    from experiments.stg04_3d.driver import dump_seal as ds
+    from experiments.stg04_3d.driver import run_id
     if getattr(t2_cfg, "name", None) != "T2":
         raise ValueError("T2b runs from T2's configuration")
     a, b = os.path.realpath(out_t2), os.path.realpath(os.path.abspath(out))
@@ -1467,6 +1504,8 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
         raise ValueError("T2b's output is a link")
     if a == b or b.startswith(a + os.sep) or a.startswith(b + os.sep):
         raise ValueError("T2b's output must be distinct from T2's and neither inside the other")
+    if fixture_t2 and not fixture:
+        raise ValueError("a fixture T2 journal is for a fixture T2b only")
     t2_sched = ss.sealed(t2_cfg)
     _, read = s2.journal_file(os.path.join(out_t2, "segment2.json"))
     if not os.path.exists(os.path.join(out_t2, "segment2.json")):
@@ -1475,23 +1514,28 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
     sched = ss.t2b_from_t2(t2_sched, t2_cfg, first_e1_myr)
     j = sched["source"]["save"]
     t2_root = os.path.join(out_t2, "segment1")
+    idt = st.get("identity", {})
     if fixture_t2:
-        idt = st.get("identity", {})
         if idt.get("run") != "T2" or idt.get("schedule_digest") != t2_sched["digest"]:
             raise ValueError("the journal is not T2's on the generator's T2 schedule")
-        if idt.get("binary_sha256") != kw.get("binary_sha256"):
+        if idt.get("binary_sha256") != binary_sha256:
             raise ValueError("T2 ran another build")
         entry = next((x for x in st.get("done", []) if x.get("i") == j), None)
         if entry is None:
             raise ValueError(f"T2 has not verified its save {j}, T2b's start")
     else:
-        bad = t2_source_problems(st, t2_sched, j, kw.get("binary_sha256"), t2_root)
+        bad = t2_source_problems(st, t2_sched, j, binary_sha256, t2_root)
         if bad:
             raise ValueError("T2's journal does not give T2b's start: " + "; ".join(bad))
         entry = st["done"][j]
+    # the start save itself, authenticated in T2's root now (its seal and this build)
+    try:
+        bad, _ = ds.authenticate(t2_root, os.path.join(t2_root, entry["path"]), entry.get("digest"), binary_sha256)
+    except (OSError, ValueError, ds.SealError) as e:
+        bad = [str(e)]
+    if bad:
+        raise ValueError("T2's start save does not authenticate: " + "; ".join(bad))
     root = os.path.join(out, "segment1")
-    from experiments.stg04_3d.driver import dump_seal as ds
-    from experiments.stg04_3d.driver import run_id
     try:
         ds.plain_new_path(root)                    # no linked ancestor of out, before makedirs
     except ds.SealError as e:
@@ -1499,11 +1543,6 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
     for x in (out, root):                          # plain directories (only read here)
         if os.path.lexists(x) and (os.path.islink(x) or not os.path.isdir(x)):
             raise ValueError(f"{x} is not a plain directory")
-    # T2's own manifest, segment-2 binding and journal, only read, must be one run: the same nonce
-    # in all three, the manifest T2's and on this build, the binding on T2's schedule (Dots, Dec 27
-    # 11:29 UTC, item 4). A sparse fixture T2 may lack them, only in a fixture.
-    if fixture_t2 and not kw.get("fixture"):
-        raise ValueError("a fixture T2 journal is for a fixture T2b only")
     try:
         t2m = run_id._read_manifest(os.path.join(out_t2, run_id.MANIFEST))
         t2b_ = None if t2m is None else run_id.read_successor(out_t2, "segment2-binding.json", t2m)
@@ -1511,43 +1550,90 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
         raise ValueError(f"T2's run records: {e}") from e
     if t2m is None and not fixture_t2:
         raise ValueError("T2 has no run manifest")
-    t2src = None
-    if t2m is not None:
-        idt, plan_t2, bad = st.get("identity", {}), t2m["plan"], []
-        if plan_t2["role"] != "T2":
-            bad.append("the manifest is another role's")
-        if plan_t2["binary_sha256"] != kw.get("binary_sha256"):
-            bad.append("the manifest names another build")
-        if idt.get("run_nonce") != t2m["nonce"]:
-            bad.append("the journal is not the manifest's run (its nonce)")
-        if t2b_.get("schedule_digest") != t2_sched["digest"] or idt.get("schedule_digest") != t2_sched["digest"]:
-            bad.append("the binding or the journal is on another schedule")
-        if t2b_.get("transition") != idt.get("transition") or not idt.get("transition"):
-            bad.append("the binding's transition is not the journal's")
-        for k, want in (("ranks", plan_t2["ranks"]), ("memory_plan_sha256", plan_t2["memory_plan_sha256"])):
-            if (k in idt or not kw.get("fixture")) and idt.get(k) != want:
-                bad.append(f"the journal's {k} is not the manifest's")
-        if not kw.get("fixture"):                  # a production T2b from a production T2 only
-            if plan_t2["policies"].get("fixture") or plan_t2["initial_source"].get("fixture"):
-                bad.append("the T2 manifest is a fixture's")
-            if idt.get("fixture_schedule") is not False:
-                bad.append("the T2 journal does not state a production schedule")
-        if bad:
-            raise ValueError("T2's run records are not one run: " + "; ".join(bad))
-        t2src = _T2bSource(t2m["nonce"], run_id.digest(t2m), run_id.digest(t2b_), t2_sched["digest"],
-                           idt["transition"], entry["digest"])
-    elif fixture_t2:
-        t2src = _T2bSource(None, None, None, t2_sched["digest"], None, entry["digest"])
+    source = (t2_sched, t2_cfg, entry["digest"], bool(fixture_t2))
+    if t2m is None:                                # a sparse fixture T2 only
+        return {"sched": sched, "entry": entry, "t2_root": t2_root, "source": source,
+                "record": _T2bSource(None, None, None, t2_sched["digest"], None, entry["digest"]).record()}
+    plan_t2, bad = t2m["plan"], []
+    if plan_t2["role"] != "T2":
+        bad.append("the manifest is another role's")
+    if plan_t2["binary_sha256"] != binary_sha256:
+        bad.append("the manifest names another build")
+    if idt.get("run") != "T2":
+        bad.append("the journal is not T2's")
+    if idt.get("run_nonce") != t2m["nonce"]:
+        bad.append("the journal is not the manifest's run (its nonce)")
+    if t2b_.get("schedule_digest") != t2_sched["digest"] or idt.get("schedule_digest") != t2_sched["digest"]:
+        bad.append("the binding or the journal is on another schedule")
+    if t2b_.get("transition") != idt.get("transition") or not idt.get("transition"):
+        bad.append("the binding's transition is not the journal's")
+    for k, want in (("ranks", plan_t2["ranks"]), ("memory_plan_sha256", plan_t2["memory_plan_sha256"])):
+        if (k in idt or not fixture) and idt.get(k) != want:
+            bad.append(f"the journal's {k} is not the manifest's")
+    # the configuration and identity T2 bound at publication (item 2): the binding's canonical
+    # config is the manifest's (its digest), its generator config is T2's as derived here, the
+    # generator's code is this checkout's, and the journal's identity is the one bound
+    cfg_b = t2b_.get("config")
+    if not (isinstance(cfg_b, dict) and set(cfg_b) == set(T2_CONFIG_KEYS)):
+        bad.append("the binding carries no canonical T2 configuration")
+        cfg_b = {}
+    elif _digest(cfg_b) != plan_t2["config_sha256"]:
+        bad.append("the binding's configuration is not the manifest's (its digest)")
+    if cfg_b and cfg_b.get("cfg") != repr(t2_cfg):
+        bad.append("T2 ran another generator configuration")
+    if plan_t2["generator_sha256"] != _digest(_files_sha256(GENERATOR_FILES)):
+        bad.append("T2's generator code is not this checkout's")
+    if t2b_.get("identity_sha256") != _digest(idt):
+        bad.append("the journal's identity is not the one T2 bound")
+    if cfg_b:
+        for k, want in (("schema_sha256", _digest(cfg_b["schema"] or {})), ("write_check", cfg_b["write_check"]),
+                        ("sizes", cfg_b["sizes"]), ("analysis", cfg_b["analysis"]),
+                        ("wall_cap_s", t2b_.get("wall_cap_s")), ("phases", t2b_.get("phases")),
+                        ("stop_pinned", t2b_.get("stop_pinned"))):
+            if idt.get(k) != want:
+                bad.append(f"the journal's {k} is not the one T2 bound")
+        if t2b_.get("wall_cap_s") != plan_t2["wall_cap_s"]:
+            bad.append("the binding's wall cap is not the manifest's")
+        if write_check != cfg_b["write_check"] or _digest(schema_kw or {}) != _digest(cfg_b["schema"] or {}):
+            bad.append("T2b's write check or schema is not T2's")
+    if not fixture:                                # a production T2b from a production T2 only
+        if plan_t2["policies"].get("fixture") or plan_t2["initial_source"].get("fixture"):
+            bad.append("the T2 manifest is a fixture's")
+        if idt.get("fixture_schedule") is not False or idt.get("stop_pinned") is not False:
+            bad.append("the T2 journal does not state a production schedule and stop")
+    if bad:
+        raise ValueError("T2's run records are not one run: " + "; ".join(bad))
+    rec = _T2bSource(t2m["nonce"], run_id.digest(t2m), run_id.digest(t2b_), t2_sched["digest"],
+                     json.loads(json.dumps(idt["transition"])), entry["digest"]).record()
+    return {"sched": sched, "entry": entry, "t2_root": t2_root, "source": source, "record": rec}
 
-    def stage():                                   # under T2b's admitted run, before its binding
-        os.makedirs(root, exist_ok=True)
-        return s2.stage_start(t2_root, entry, kw["binary_sha256"], root)
-    return build_segment2("T2b", out, binary, ranks, sched, stage, execute, cfg=g.VARIANTS["T2b"],
-                          source=(t2_sched, t2_cfg, entry["digest"], bool(fixture_t2)), t2b_source=t2src, **kw)
+
+def _stage_t2b(src, out, binary_sha256):
+    """T2's start save staged into T2b's root (segment2.stage_start), then the staged copy checked
+    against the retained source: both authenticate, with the same file names and hashes, the same
+    dump name, cycle and time (Dots, Dec 30 18:23 UTC, item 1). Under T2b's admitted run only."""
+    from experiments.stg04_3d.driver import segment2 as s2
+    from experiments.stg04_3d.driver import dump_seal as ds
+    root = os.path.join(out, "segment1")
+    os.makedirs(root, exist_ok=True)
+    entry, t2_root = src["entry"], src["t2_root"]
+    staged = s2.stage_start(t2_root, entry, binary_sha256, root)
+    p1, f1 = ds.authenticate(t2_root, os.path.join(t2_root, entry["path"]), entry["digest"], binary_sha256)
+    p2, f2 = ds.authenticate(root, os.path.join(root, staged["path"]), staged["digest"], binary_sha256)
+    bad = p1 + p2
+    if not bad and {n: v["sha256"] for n, v in f1.items()} != {n: v["sha256"] for n, v in f2.items()}:
+        bad.append("the staged files are not T2's (names or hashes)")
+    if os.path.basename(staged["path"]) != os.path.basename(entry["path"]) or \
+            (staged["cycle"], staged["time"]) != (entry["cycle"], entry["time"]):
+        bad.append("the staged start is not T2's save (name, cycle or time)")
+    if bad:
+        raise chain.StopRun("T2b's staged start is not T2's retained save: " + "; ".join(bad))
+    return staged
 
 
 class _T2bSource:
-    """T2's authenticated run records for T2b, made only by build_t2b after it has checked them:
+    """T2's authenticated run records for T2b, made only inside _t2_source after it has checked them
+    and kept only as their record (never accepted from a caller):
     T2's nonce, its manifest's and segment-2 binding's digests, its schedule, its transition and
     the start save's seal digest."""
     __slots__ = ("nonce", "manifest_sha256", "binding_sha256", "schedule_digest", "transition", "seal_digest")

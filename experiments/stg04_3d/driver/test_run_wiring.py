@@ -163,6 +163,45 @@ class T3Order(unittest.TestCase):
                 self.assertEqual(staged, [])                     # and nothing left staged
                 R.close_run(ctx)
 
+    def test_a_removed_or_half_staged_initial_condition_set_is_a_run_stop(self):
+        with open(os.path.join(self.ics, "ParticlePositions"), "w") as f:
+            f.write("p")
+        real_link = os.link
+        for name in ("directory removed", "a link fails half way", "unreadable"):
+            with self.subTest(name):
+                R.close_admitted()
+                shutil.rmtree(self.top)
+                self.setUp()
+                with open(os.path.join(self.ics, "ParticlePositions"), "w") as f:
+                    f.write("p")
+                runner, ctx = self.build()
+                made = []
+                if name == "directory removed":
+                    shutil.rmtree(self.ics)
+                elif name == "a link fails half way":
+                    def link(a, b):
+                        if made:
+                            raise OSError(5, "I/O error")
+                        real_link(a, b)
+                        made.append(b)
+                    os.link = link
+                else:                                            # the directory cannot be listed
+                    real_listdir = os.listdir
+                    os.listdir = lambda p=".": (_ for _ in ()).throw(PermissionError(13, "denied", p)) \
+                        if os.path.realpath(p) == os.path.realpath(self.ics) else real_listdir(p)
+                try:
+                    with self.assertRaises(chain.StopRun) as e:
+                        runner.write()
+                finally:
+                    os.link = real_link
+                    if name == "unreadable":
+                        os.listdir = real_listdir
+                self.assertNotIsInstance(e.exception, chain.Failure)
+                self.assertIn("initial conditions", str(e.exception))
+                self.assertEqual(self.calls, [])                 # nothing launched
+                self.assertFalse(any(os.path.exists(q) for q in made))   # no half-staged link left
+                R.close_run(ctx)
+
     def test_the_build_is_bound_and_launched_by_its_real_path(self):
         real = os.path.join(self.top, "enzo.exe")
         with open(real, "w") as f:
@@ -319,6 +358,21 @@ class T2bAdmission(tv.T2bWiring):
                 json.dump(b, f)
         cases.append(("binding transition", other_transition))
         cases.append(("journal ranks", lambda: self.write_t2(ranks=4)))
+        # the same nonce and schedule, another configuration or identity (Dots, Dec 30 18:23 UTC)
+        cases.append(("binding config", lambda: self.rebind_t2(config=dict(self.t2config, cfg="T2-other"))))
+        cases.append(("no binding config", lambda: self.rebind_t2(config=None)))
+
+        def schema():                                       # a consistent forgery: journal and hash
+            self.write_t2(schema_sha256="0" * 64)
+            self.rebind_t2(identity_sha256=R._digest(self.t2_identity(schema_sha256="0" * 64)))
+        cases.append(("journal schema", schema))
+
+        def analysis():
+            self.write_t2(analysis={"reducer": "0" * 64})
+            self.rebind_t2(identity_sha256=R._digest(self.t2_identity(analysis={"reducer": "0" * 64})))
+        cases.append(("journal analysis", analysis))
+        cases.append(("journal identity", lambda: self.write_t2(write_check="none")))
+        cases.append(("binding phases", lambda: self.rebind_t2(phases=None)))
         for name, spoil in cases:
             with self.subTest(name):
                 self.setUp()
@@ -326,6 +380,22 @@ class T2bAdmission(tv.T2bWiring):
                 with self.assertRaises(ValueError):
                     self.t2b()
                 self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1")))
+        for name, kw in (("T2b's write check", {"write_check": "none"}), ("T2b's schema", {"schema_kw": {"x": 1}})):
+            with self.subTest(name):
+                self.setUp()
+                with self.assertRaises(ValueError) as e:
+                    self.t2b(**kw)
+                self.assertIn("not T2's", str(e.exception))
+        with self.subTest("generator code"):
+            self.setUp()
+            real = R.GENERATOR_FILES
+            R.GENERATOR_FILES = tuple(real)[:-1]
+            try:
+                with self.assertRaises(ValueError) as e:
+                    self.t2b()
+            finally:
+                R.GENERATOR_FILES = real
+            self.assertIn("generator code", str(e.exception))
         self.setUp()
         with self.assertRaises(ValueError):                  # a sparse T2 journal outside a fixture
             self.t2b(fixture=False, fixture_t2=True, launcher="/usr/bin/env")
@@ -345,25 +415,73 @@ class T2bAdmission(tv.T2bWiring):
         self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1")))
 
     def test_t2b_cannot_be_built_around_build_t2b(self):
-        # build_t2b's own arguments, captured, then given to build_segment2 directly without (or
-        # with a forged) T2b source record: refused before any effect
-        seen, real = [], R.build_segment2
-        R.build_segment2 = lambda *a, **k: seen.append((a, k)) or (None, {})
+        # build_t2b's own call, captured, then replayed with a caller-made source record (the real
+        # class, fake digests) or a substituted staging step: refused before any effect
+        seen, real = [], R._segment2
+        R._segment2 = lambda *a, **k: seen.append((a, k)) or (None, {})
         try:
             self.t2b()
         finally:
-            R.build_segment2 = real
+            R._segment2 = real
         (a, k), = seen
+        self.assertEqual((a[0], a[4], a[5]), ("T2b", None, None))   # no schedule or staging step goes in
         self.end_runs()
-        forged = type("Source", (), {"schedule_digest": k["t2b_source"].schedule_digest,
-                                     "seal_digest": k["t2b_source"].seal_digest, "nonce": None,
-                                     "record": lambda self: {}})()
-        for src in (None, forged):
-            with self.subTest(type(src).__name__):
+        fake = R._T2bSource("f" * 32, "1" * 64, "2" * 64, self.t2["digest"], None, self.entry["digest"])
+        sched = self.ss.t2b_from_t2(self.t2, self.t2cfg, 156.0)
+        staged = []
+        for name, call in (
+                ("public, a real record with fake digests",
+                 lambda: R.build_segment2("T2b", *a[1:4], sched, lambda: staged.append(1), a[6],
+                                          **{x: v for x, v in k.items() if x != "t2b_from"}, t2b_source=fake)),
+                ("private, a substituted staging step",
+                 lambda: R._segment2(*a[:5], lambda: staged.append(1), a[6], **k)),
+                ("private, its own schedule",
+                 lambda: R._segment2(a[0], *a[1:4], sched, None, a[6], **k))):
+            with self.subTest(name):
                 with self.assertRaises(ValueError) as e:
-                    R.build_segment2(*a, **dict(k, t2b_source=src))
+                    call()
                 self.assertIn("build_t2b", str(e.exception))
+        self.assertEqual(staged, [])
         self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1")))
+
+    def test_the_staged_start_must_be_t2s_retained_save(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        real = s2.stage_start
+
+        def other(src_root, entry, bsha, dst_root):
+            t = real(src_root, entry, bsha, dst_root)
+            return dict(t, cycle=t["cycle"] + 1)          # a staged copy that is not T2's save
+        s2.stage_start = other
+        try:
+            with self.assertRaises(chain.StopRun) as e:
+                self.t2b()
+        finally:
+            s2.stage_start = real
+        self.assertIn("retained save", str(e.exception))
+
+
+class T2bProductionShape(tv.T2bWiring):
+    """A production-shaped T2 (no fixture marks): T2b's provenance is checked against T2's own
+    authenticated start save before admission, and nothing is staged (Dots, Dec 30 18:23 UTC, item 3)."""
+    PRODUCTION_T2 = True
+
+    def test_provenance_runs_on_t2s_start_save_before_admission(self):
+        seen, real = [], R.write_provenance_problems
+
+        class Analysis:
+            def production_problems(self, *a):
+                return []
+        R.write_provenance_problems = lambda root, tr, b, an: seen.append((root, dict(tr))) or real(root, tr, b, an) and []
+        try:
+            with self.assertRaises(ValueError) as e:
+                self.t2b(fixture=False, launcher="/usr/bin/env", analysis=Analysis())
+        finally:
+            R.write_provenance_problems = real
+        self.assertEqual(seen, [(os.path.join(self.t2out, "segment1"),
+                                 {"path": self.entry["path"], "digest": self.entry["digest"]})])
+        self.assertIn("production runs are closed", str(e.exception))     # the gate, after the checks
+        self.assertFalse(os.path.exists(os.path.join(self.out, "t2b")))
+
 
 class LaunchEnvironment(unittest.TestCase):
     def tearDown(self):

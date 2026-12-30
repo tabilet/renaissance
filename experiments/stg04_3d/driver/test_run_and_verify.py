@@ -1331,24 +1331,51 @@ class T2bWiring(Segment2Wiring):
         # T2's own manifest and segment-2 binding, as T2's run published them (a fixture: they stand
         # beside T2's records), then its journal under the same nonce
         from experiments.stg04_3d.driver import run_id
+        prod = getattr(self, "PRODUCTION_T2", False)     # a production-shaped T2's records
+        self.t2config = {"cfg": repr(self.t2cfg), "schema": None, "write_check": "fletcher32",
+                         "sizes": {"transient": 1.0, "retained": 1.0}, "analysis": None,
+                         "readback_approval": None, "limits": None}
+        self.t2phases = {k: getattr(self.PH, k) for k in ("startup_s", "compute_s", "post_sample_s",
+                                                         "write_s", "verify_s", "basis")}
         lk = run_id.RunLock(self.t2out, adopt=True)
-        m = run_id.bind(lk, R.common_plan("T2", self.t2out, self.B, 8, 86400.0, {"ics": {}, "fixture": True},
-                                          {}, {}, {"fixture": True, "fixture_adopted": run_id.artifacts(self.t2out)}),
-                        adopt=True)
-        run_id.bind_successor(lk, m, "segment2-binding.json", {
-            "schedule_digest": self.t2["digest"],
-            "transition": {"path": self.history[0]["path"], "digest": self.history[0]["digest"]}})
-        lk.close()
+        policies = {"segments": ["segment1", "segment2"], "retention": "T2", "fixture": False} if prod else \
+            {"fixture": True, "fixture_adopted": run_id.artifacts(self.t2out)}
+        m = run_id.bind(lk, R.common_plan("T2", self.t2out, self.B, 8, 86400.0,
+                                          {"ics": {}} if prod else {"ics": {}, "fixture": True},
+                                          {}, self.t2config, policies), adopt=True)
         self.t2nonce = m["nonce"]
+        self.t2binding = {"config": self.t2config, "identity_sha256": R._digest(self.t2_identity()),
+                          "schedule_digest": self.t2["digest"],
+                          "transition": {"path": self.history[0]["path"], "digest": self.history[0]["digest"]},
+                          "wall_cap_s": 86400.0, "stop_pinned": False, "phases": self.t2phases,
+                          "source": None}
+        run_id.bind_successor(lk, m, "segment2-binding.json", self.t2binding)
+        lk.close()
         self.write_t2()
+
+    def t2_identity(self, **ident):
+        """T2's journal identity, as T2's segment 2 binds and writes it."""
+        return {"run": "T2", "schedule_digest": self.t2["digest"], "binary_sha256": self.B,
+                "run_nonce": getattr(self, "t2nonce", None), "ranks": 8, "memory_plan_sha256": R._digest({}),
+                "sizes": {"transient": 1.0, "retained": 1.0}, "schema_sha256": R._digest({}),
+                "write_check": "fletcher32",
+                "transition": {"path": self.history[0]["path"], "digest": self.history[0]["digest"]},
+                "fixture_schedule": False, "wall_cap_s": 86400.0, "stop_pinned": False, "source": None,
+                "phases": self.t2phases, "analysis": None, **ident}
+
+    def rebind_t2(self, **record):
+        """T2's binding rewritten in place with these fields (the envelope kept)."""
+        p = os.path.join(self.t2out, "segment2-binding.json")
+        b = json.load(open(p))
+        b["record"].update(record)
+        os.chmod(p, 0o600)
+        with open(p, "w") as f:
+            json.dump(b, f)
 
     def write_t2(self, done=None, **ident):
         write, _ = self.s2.journal_file(os.path.join(self.t2out, "segment2.json"))
         done = self.history + [self.entry] if done is None else done
-        identity = {"run": "T2", "schedule_digest": self.t2["digest"], "binary_sha256": self.B,
-                    "transition": {"path": self.history[0]["path"], "digest": self.history[0]["digest"]},
-                    "fixture_schedule": False, "stop_pinned": False,
-                    "run_nonce": getattr(self, "t2nonce", None), **ident}
+        identity = self.t2_identity(**ident)
         st = {k: [] for k in self.s2.STATE}
         st.update(identity=identity, done=done, resume=dict(done[-1], kind="save") if done else None,
                   verified={}, releasing=None)

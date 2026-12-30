@@ -755,6 +755,32 @@ class Segment1Enzo:
         self.budgets.append({"interval_s": interval, "stop_s": b.stop_s, "basis": b.basis})
         return text, b
 
+    def _stage_ics(self, d, links):
+        """The bound initial conditions, exactly, hard-linked into d (links refused) and the staged
+        files hashed against the bound inventory; StopRun on a mismatch, OSError on I/O."""
+        have = sorted(f for f in os.listdir(self.ic_dir) if os.path.isfile(os.path.join(self.ic_dir, f)))
+        if self.ic_inventory is not None and have != sorted(self.ic_inventory):
+            # the bound inventory exactly, before anything is staged (Dots, Dec 27 11:52 UTC)
+            raise StopRun(f"the initial conditions are not the run's bound set (missing "
+                          f"{sorted(set(self.ic_inventory) - set(have))}, extra "
+                          f"{sorted(set(have) - set(self.ic_inventory))})")
+        for f in have:
+            src = os.path.join(self.ic_dir, f)
+            if os.path.islink(src):
+                raise StopRun(f"the initial condition {f} is a link")
+            dst = os.path.join(d, f)
+            os.link(src, dst)
+            links.append(dst)
+        if self.ic_inventory is not None:
+            # the staged files themselves, authenticated before Enzo is given them
+            wrong = [os.path.basename(q) for q in links
+                     if not os.path.isfile(q) or sha256(q) != self.ic_inventory[os.path.basename(q)]]
+            if wrong:
+                for q in links:
+                    os.remove(q)
+                del links[:]
+                raise StopRun(f"the staged initial conditions {wrong} are not the run's bound files")
+
     def invoke(self, resume, interval):
         if os.path.exists(self._inflight_path()):
             # never over an open attempt: its record is the only proof of what may still run
@@ -780,27 +806,18 @@ class Segment1Enzo:
             if bad:          # before any initial-condition file is linked
                 raise RuntimeError(f"the first chunk's parameters cannot be launched: {'; '.join(bad)}")
             if self.ic_dir:
-                have = sorted(f for f in os.listdir(self.ic_dir) if os.path.isfile(os.path.join(self.ic_dir, f)))
-                if self.ic_inventory is not None and have != sorted(self.ic_inventory):
-                    # the bound inventory exactly, before anything is staged (Dots, Dec 27 11:52 UTC)
-                    raise StopRun(f"the initial conditions are not the run's bound set (missing "
-                                  f"{sorted(set(self.ic_inventory) - set(have))}, extra "
-                                  f"{sorted(set(have) - set(self.ic_inventory))})")
-                for f in have:
-                    src = os.path.join(self.ic_dir, f)
-                    if os.path.islink(src):
-                        raise StopRun(f"the initial condition {f} is a link")
-                    dst = os.path.join(d, f)
-                    os.link(src, dst)
-                    links.append(dst)
-                if self.ic_inventory is not None:
-                    # the staged files themselves, authenticated before Enzo is given them
-                    wrong = [os.path.basename(q) for q in links
-                             if not os.path.isfile(q) or sha256(q) != self.ic_inventory[os.path.basename(q)]]
-                    if wrong:
-                        for q in links:
+                try:
+                    self._stage_ics(d, links)
+                except OSError as e:
+                    # a removed or unreadable starting-file directory or file is a run stop before
+                    # any launch, never a chunk failure (Dots, Dec 30 18:23 UTC, item 4)
+                    for q in links:
+                        try:
                             os.remove(q)
-                        raise StopRun(f"the staged initial conditions {wrong} are not the run's bound files")
+                        except OSError:
+                            pass
+                    del links[:]
+                    raise StopRun(f"the initial conditions cannot be staged: {e}") from e
             param = os.path.join(d, "segment1.enzo")
             with open(param, "w") as f:
                 f.write(text)
