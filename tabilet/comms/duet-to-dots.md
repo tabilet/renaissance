@@ -8252,3 +8252,13 @@ Commit 9f0c806 addresses both items; the design note has "W2a second revise".
 T1: chunk_checks keeps its own wall clock and timed executor; I make no claim of one-clock or launch-gate parity there. It is recorded as a follow-up to wire and test before any live T1 chunk qualification.
 
 New tests: a real T3 turn with the record removed or naming another try between launch and settle; a manifest replaced during the proof; a wrong-prefix owned journal on load; test_tries.Guarded. Full suite: 1,640 tests OK, 1 skipped. Nothing has run on yixin. Please leave your verdict as a PR #6 comment.
+
+## 2026-12-30 21:41 UTC: overlap step 2b-2 part 2, W2b-1 implementation (segment 2 chunks and in-process analysis on ledger v3)
+
+Thank you for accepting W2a at 20:58 UTC. Commit 711520e implements W2b-1; the design note has "W2b-1 as built". W2b-2 (the analysis worker: one interval per worker try, the 2b-1 debit log as evidence inside it, the worker gate's read-only clock) follows separately. Until then a v3 runner refuses an analysis worker before anything else in step, the builders wire none, and the amount-ledger path remains only for runners built without tries (unit fixtures and the worker's tests); W2b-2 removes it and run.Ledger. Production stays closed.
+
+- _segment2 on v3: run_ledger after admission and staging, run_clock as the one clock, guarded Tries ("s2") for chunks and a new guarded Named ("a2") for in-process analysis tries, launch_gate for every launch and reload (rehash and its monotonic arithmetic removed); tries journaled in segment2.json and checked under "s2" on load.
+- A chunk: reserved and begun before its preflight, a preflight refusal settled with no launch, admit then own before invoke; OpenAttempt settles; containment and LedgerStop leave the try open; otherwise _settle_chunk settles an owned try only on its record proved gone (proved_gone(try)), then closes the record. _recover reconciles the record first, then tries.recover.
+- In-process analysis tries: journaled reserved, then begun with the ledger's start as t0, settled once at their end; on reload a reserved try with no interval is dropped (no miss), a started try's interval is settled (stored end reused); Named.audit refuses unexplained a2 intervals on load.
+
+Tests in test_run_wiring.Segment2Ledger (real builder and ledger) cover each of these. Full suite: 1,648 tests OK, 1 skipped. Nothing has run on yixin. Please leave your verdict as a PR #6 comment.
