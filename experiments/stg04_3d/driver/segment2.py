@@ -451,13 +451,8 @@ class Segment2Runner:
                 if st not in ("started",) + NAMED_DONE:
                     raise chain.StopRun(f"analysis try {key} has no known state")
                 q = t.get("pending")
-                if q is not None and not (
-                        st == "started" and phase == "begun" and isinstance(q, dict)
-                        and q.get("state") in ("passed", "failed", "interrupted", "paused")
-                        and (q["state"] != "passed" or (isinstance(q.get("entry"), dict)
-                                                        and isinstance(q.get("at"), (int, float))
-                                                        and q["at"] < t.get("deadline", -math.inf)))):
-                    raise chain.StopRun(f"analysis try {key}'s journaled decision is not well formed")
+                if q is not None:
+                    self._check_pending(key, t, q, st, phase, iv)
                 if phase == "reserved":
                     if st != "started" or t.get("t0") is not None or "deadline" in t:
                         raise chain.StopRun(f"analysis try {key} is journaled as reserved with a start or an outcome")
@@ -475,6 +470,35 @@ class Segment2Runner:
                         raise chain.StopRun(f"analysis try {key} has a journaled outcome and its interval is open")
                     open_.add(key)
         self.named.audit(seen, open_)
+
+    def _check_pending(self, key, t, q, st, phase, iv):
+        """A journaled decision, field by field, against the try's actual interval (Dots, 22:40
+        UTC, item 2): only on a started, begun try; a pass with its pair and a finite acceptance
+        time inside the interval (its start, before its deadline, and not after its recorded end);
+        every other outcome with its reason; a pause with its reason and evidence."""
+        def bad(why):
+            raise chain.StopRun(f"analysis try {key}'s journaled decision is not well formed: {why}")
+
+        def num(v):
+            return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+        if st != "started" or phase != "begun" or iv is None or not isinstance(q, dict):
+            bad("it is not on a started, begun try")
+        s_ = q.get("state")
+        if s_ == "paused":
+            if set(q) != {"state", "why", "evidence"} or not (isinstance(q["why"], str) and q["why"]) \
+                    or not isinstance(q["evidence"], dict):
+                bad("a pause without its reason and evidence")
+            return
+        if s_ not in ("passed", "failed", "interrupted", "source changed", "predecessor changed") \
+                or set(q) != {"state", "why", "at", "entry"}:
+            bad("its fields")
+        if not num(q["at"]) or not (iv["start"] <= q["at"]) or (iv["end"] is not None and q["at"] > iv["end"]):
+            bad("its time is not inside the try's interval")
+        if s_ == "passed":
+            if not isinstance(q["entry"], dict) or q["why"] is not None or not q["at"] < iv["deadline"]:
+                bad("a pass without its pair or an acceptance inside the bound")
+        elif q["entry"] is not None or (s_ != "interrupted" and not (isinstance(q["why"], str) and q["why"])):
+            bad("an outcome other than a pass with a pair, or without its reason")
 
     def _named_save(self):
         """A journal write of an in-process try's reservation, start or outcome, typed as for the
@@ -544,9 +568,9 @@ class Segment2Runner:
                 else:
                     state, why = "interrupted", "its accepted pair no longer holds"
                     self.processor.set_aside(i, t["key"])
-            else:
+            elif state in ("failed", "interrupted"):
                 self.processor.set_aside(i, t["key"])
-            self._settle_open(t)
+            self._settle_open(t)                  # source / predecessor changed: as decided
             t["state"] = state
             t.pop("pending")
             return entry, why
@@ -570,13 +594,10 @@ class Segment2Runner:
             state, why = "source changed", str(e)
         except _processing().PredecessorChanged as e:
             state, why = "predecessor changed", str(e)
-        if state in ("passed", "interrupted"):
-            if state == "interrupted":
-                self.processor.set_aside(i, t["key"])
-            self._decide_named(t, state, why, entry, at)
-            t.pop("pending")
-        else:
-            self._settle_open(t)
+        if state == "interrupted":
+            self.processor.set_aside(i, t["key"])
+        self._decide_named(t, state, why, entry, at)   # every outcome decided before the settle
+        t.pop("pending")
         t["state"] = state
         return entry, why
 
@@ -995,7 +1016,7 @@ class Segment2Runner:
                 elif state == "not launched":     # journaled, never begun: no miss, and nothing runs
                     self.pause(why)
                 continue
-            changed = None
+            changed, pred = None, False
             kw = {"fence": self._named_fence(t)} if self.named is not None else {}
             at = None
             try:
@@ -1014,14 +1035,19 @@ class Segment2Runner:
                 if isinstance(e, _processing().SourceChanged):
                     changed = e
                 elif isinstance(e, _processing().PredecessorChanged):
-                    t["state"], t["why"] = "predecessor changed", why
+                    if self.named is not None:
+                        pred = True
+                    else:
+                        t["state"], t["why"] = "predecessor changed", why
             if self.named is not None:                # every outcome: its interval settled once
-                if changed is None and t["state"] != "predecessor changed":
-                    # a pass or a failure decided durably, a pass with its in-bound acceptance time,
-                    # before the interval is settled, so no cut erases which it was (22:11 UTC)
-                    self._decide_named(t, "passed" if entry is not None else "failed", why, entry, at)
-                else:
-                    self._settle_open(t)
+                # every outcome decided durably before the interval is settled (a pass with its
+                # in-bound acceptance time), so no cut erases which it was (22:11, 22:40 UTC)
+                state = ("source changed" if changed is not None else "predecessor changed" if pred
+                         else "passed" if entry is not None else "failed")
+                self._decide_named(t, state, why, entry, at)
+                t.pop("pending")
+                if pred:
+                    t["state"], t["why"] = "predecessor changed", why
             elif self.charge is not None:             # every outcome is charged under its key
                 self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
             self._hook("process-charged")
@@ -1304,6 +1330,8 @@ class Segment2Runner:
             except chain.CleanupIncomplete as e:      # containment: a pause, the attempt left open,
                 crashed = True                        # nothing charged, closed or promoted here
                 try:
+                    if self.tries is not None:
+                        self._note_pause(a, e)        # the containment pause, on its own record
                     if hasattr(a, "defer_charge") and self.tries is None:
                         a.defer_charge(t0)
                     known = self._known()
@@ -1458,6 +1486,8 @@ class Segment2Runner:
         self._hook("charged")
         if not a.close_attempt():                 # no completed step while its record is open
             why = "the attempt's record could not be closed: its processes may still run or cannot all be listed"
+            if not isinstance(err, chain.Failure):
+                self._note_pause(a, f"{err}; {why}" if err is not None else why)
             if isinstance(err, chain.Failure):
                 raise chain.Failure(f"{err}; {why}") from err
             if err is not None and not isinstance(err, Exception):
@@ -1472,7 +1502,7 @@ class Segment2Runner:
         try:
             if a.current_attempt() is None:
                 return
-            a.note_pause(str(why) or type(why).__name__)
+            a.note_pause(str(why) or type(why).__name__, getattr(a, "try_key", None))
         except Exception as w:
             raise LedgerStop(f"{why} (its disposition could not be recorded on the attempt's record: {w})") from w
 

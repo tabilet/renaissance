@@ -761,17 +761,36 @@ class Segment1Enzo:
         # a refusal at the launch boundary counts only with the record's own evidence that no
         # process was started (no pid, no reload)
         pre = rec.get("prelaunch") if rec.get("pid") is None and not rec.get("reload_pids") else None
-        paused = rec.get("controller_pause")
         return {**{k: rec[k] for k in ("attempt", "state_found", "ran_s", "down_s", "charge_s")},
                 "try": rec.get("try"), **({"prelaunch": pre} if pre else {}),
-                **({"paused": paused} if isinstance(paused, str) and paused else {})}
+                **({"paused": self._pause_of(rec)} if self._pause_of(rec) else {})}
 
-    def note_pause(self, why):
-        """The controller's typed pause after a launch (a ledger, clock or identity refusal, or an
-        unproved end), written on the open attempt's record for reconcile; never a new record."""
-        if not os.path.exists(self._inflight_path()):
-            raise RuntimeError("there is no record")
-        self._inflight(controller_pause=why)
+    @staticmethod
+    def _pause_of(rec):
+        """The typed pause this record itself carries, or None: the controller's mark only when it
+        names this record's own run, try and attempt; or the adapter's own containment mark (an
+        unproved cleanup), whose outcome is unknown, never a scientific miss."""
+        m = rec.get("controller_pause")
+        if isinstance(m, dict) and isinstance(m.get("why"), str) and m["why"] \
+                and (m.get("run"), m.get("try"), m.get("attempt")) == (rec.get("run"), rec.get("try"), rec.get("attempt")):
+            return m["why"]
+        if rec.get("state_found", rec.get("state")) == "unsettled" and isinstance(rec.get("unsettled"), str):
+            return "containment: " + rec["unsettled"]
+        return None
+
+    def note_pause(self, why, try_key):
+        """The controller's typed pause after this adapter's own launch (a ledger, clock or identity
+        refusal, an unproved end, a containment pause or a refused close), written on that
+        attempt's record for reconcile, only once the record is proved to be it: readable, this
+        run's, naming `try_key` and the attempt this adapter opened. Anything else is refused and
+        the record left as it is (Dots, Dec 30 22:40 UTC, item 1)."""
+        mine = getattr(self, "opened_attempt", None)
+        with open(self._inflight_path()) as f:
+            rec = json.load(f)
+        if mine is None or not try_key or rec.get("attempt") != mine or rec.get("try") != try_key \
+                or (self.run_nonce and rec.get("run") != self.run_nonce):
+            raise RuntimeError("the open record is not this adapter's attempt of that try")
+        self._inflight(controller_pause={"why": why, "run": rec.get("run"), "try": try_key, "attempt": mine})
 
     def _fresh_attempt(self):
         n = 1 + max([int(m.group(1)) for d in os.listdir(self.root)
@@ -826,6 +845,7 @@ class Segment1Enzo:
             from experiments.stg04_3d.driver.segment1 import OpenAttempt
             raise OpenAttempt(f"an earlier launch is not proved gone ({self.held_unsettled})")
         d = self._fresh_attempt()
+        self.opened_attempt = d                        # in memory: the attempt this adapter opened
         text, b = self._stop_values(interval)
         started = self.clock()
         end = started + interval

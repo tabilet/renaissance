@@ -1028,6 +1028,174 @@ class Segment2Ledger(tv.AnalysisWiring):
                 led = ctx2["ledger"]
                 self.assertEqual([led.interval(k)["end"] is not None for k in self.keys(led, "s2")], [True, True])
 
+    # -- W2b-1 third revise (Dots, Dec 30 22:40 UTC) ------------------------------------------
+    def refuse_verification(self, runner, before=None):
+        from experiments.stg04_3d.driver.tries import LedgerStop
+        real, n = runner.verify, []
+
+        def verify(path):
+            n.append(1)
+            if len(n) == 1:
+                if before:
+                    before()
+                raise LedgerStop("the run's clock was refused")
+            return real(path)
+        runner.verify = verify
+
+    def test_a_pause_mark_is_refused_on_a_record_that_is_not_its_attempts(self):
+        runner, ctx = self.build()
+        p = runner.adapter_for(1)._inflight_path()
+
+        def retag():
+            rec = json.load(open(p))
+            rec["try"] = "s2/try-9"
+            json.dump(rec, open(p, "w"))
+        self.refuse_verification(runner, retag)
+        with self.assertRaises(chain.StopRun) as e:
+            runner.step()
+        self.assertIn("not this adapter's attempt", str(e.exception))
+        rec = json.load(open(p))
+        self.assertNotIn("controller_pause", rec)                  # the record left as it was
+        self.assertEqual(rec["try"], "s2/try-9")
+        again, ctx2 = self.build()
+        with self.assertRaises(chain.StopRun):
+            again.step()
+        self.assertEqual((again.failures, len(self.launches)), ([], 1))
+
+    def test_a_containment_pause_after_a_launch_is_no_miss_once_its_owners_are_gone(self):
+        ex = self.ex
+
+        def unproved(argv, cwd, timeout=None, on_start=None):
+            out = ex(argv, cwd, timeout, on_start)
+            if "restart-check" not in cwd:
+                raise chain.CleanupIncomplete("the chunk could not be proved gone")
+            return out
+        self.ex = unproved
+        runner, ctx = self.build()
+        with self.assertRaises(chain.CleanupIncomplete):
+            runner.step()
+        rec = json.load(open(runner.adapter_for(1)._inflight_path()))
+        self.assertEqual(rec["state"], "unsettled")
+        self.assertEqual(rec["controller_pause"]["try"], "s2/try-0")
+        self.ex = ex                                     # its processes later proved gone
+        again, ctx2 = self.build()
+        self.assertEqual(again.step(), 1)
+        self.assertEqual((again.failures, len(self.launches)), ([], 2))
+
+    def test_a_refused_close_of_a_paused_unpromoted_attempt_counts_no_miss(self):
+        runner, ctx = self.build()
+        self.refuse_verification(runner)
+        with self.assertRaises(chain.StopRun):
+            runner.step()
+        again, ctx2 = self.build()
+        made = again.adapter_for
+
+        def adapter_for(i):
+            a = made(i)
+            a.close_attempt = lambda: False
+            return a
+        again.adapter_for = adapter_for
+        with self.assertRaises(chain.StopRun) as e:
+            again.step()
+        self.assertIn("could not be closed", str(e.exception))
+        third, ctx3 = self.build()
+        self.assertEqual(third.step(), 1)
+        self.assertEqual((third.failures, len(self.launches)), ([], 2))
+        self.assertEqual(json.load(open(self.journal()))["failures"], [])
+
+    def cut_after_settle(self, runner, when=lambda: True):
+        from experiments.stg04_3d.driver import segment2 as s2
+        fired = []
+        prev = runner.hook
+
+        def hook(point):
+            if prev:
+                prev(point)
+            if point == "process-charged" and not fired and when():
+                fired.append(1)
+                raise s2.SimulatedCrash("the controller dies between the settle and the outcome")
+        runner.hook = hook
+        with self.assertRaises(s2.SimulatedCrash):
+            R.run_segment2(runner)
+
+    def test_a_malformed_or_out_of_interval_decision_accepts_nothing(self):
+        runner, ctx = self.analysed()
+        self.cut_after_settle(runner)
+        (t,) = json.load(open(self.journal()))["checks"]["0"]["tries"]
+        end = ctx["ledger"].interval("a2/" + t["key"])["end"]
+        self.end_runs()
+        saved = open(self.journal()).read()
+
+        def at(v):
+            return lambda q: q.update(at=v)
+        cases = {"-inf": at(float("-inf")), "before its start": at(t["t0"] - 1.0),
+                 "after its end": at(end + 1.0), "a boolean": at(True),
+                 "no pair": lambda q: q.update(entry=None), "an extra field": lambda q: q.update(by="x"),
+                 "a pause with no evidence": lambda q: (q.clear(), q.update(state="paused", why="w")),
+                 "an unknown outcome": lambda q: q.update(state="adopted")}
+        for name, fn in cases.items():
+            with self.subTest(name):
+                self.edit(lambda j: fn(j["checks"]["0"]["tries"][0]["pending"]))
+                with self.assertRaises(chain.StopRun) as e:
+                    self.build(analysis=self.analysis())
+                self.assertIn("decision is not well formed", str(e.exception))
+                self.assertEqual(self.red.calls, 0)
+                with open(self.journal(), "w") as f:
+                    f.write(saved)
+        again, _ = self.analysed()                       # the decision as written is finished
+        R.run_segment2(again)
+        self.assertEqual([x["state"] for x in again.checks["0"]["tries"]], ["passed"])
+
+    def test_a_detected_source_change_survives_a_cut_after_the_settle(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.analysed()
+        dump = os.path.join(self.root, self.src)
+        body, mode = open(dump).read(), os.stat(dump).st_mode & 0o7777
+
+        def hook(point):
+            if point == "process-reserved" and "0" in runner.checks:
+                os.chmod(dump, 0o644)
+                with open(dump, "a") as f:
+                    f.write("\n")                       # the sealed dump changes under the try
+        runner.hook = hook
+        self.cut_after_settle(runner)
+        (t,) = json.load(open(self.journal()))["checks"]["0"]["tries"]
+        self.assertEqual(t["pending"]["state"], "source changed")
+        with open(dump, "w") as f:
+            f.write(body)                                # its bytes restored before the reopen
+        os.chmod(dump, mode)
+        again, ctx2 = self.analysed()
+        with self.assertRaises(s2.Terminal):
+            R.run_segment2(again)
+        self.assertEqual(again.checks["0"]["tries"][0]["state"], "source changed")
+        self.assertEqual(len(again.checks["0"]["tries"]), 1)
+
+    def test_a_detected_predecessor_change_survives_a_cut_after_the_settle(self):
+        runner, ctx = self.analysed()
+        rec = os.path.join(self.out, "records", "reducer", "save0000.json")
+        kept, mode = [], []
+
+        def hook(point):
+            if point == "process-reserved" and "1" in runner.checks and not kept:
+                kept.append(open(rec, "rb").read())
+                mode.append(os.stat(rec).st_mode & 0o7777)
+                os.chmod(rec, 0o644)
+                with open(rec, "ab") as f:
+                    f.write(b" ")                         # save 0's record no longer authenticates
+        runner.hook = hook
+        self.cut_after_settle(runner, when=lambda: "1" in runner.checks)
+        j = json.load(open(self.journal()))
+        self.assertEqual(j["checks"]["1"]["tries"][0]["pending"]["state"], "predecessor changed")
+        os.chmod(rec, 0o644)
+        with open(rec, "wb") as f:
+            f.write(kept[0])                             # restored: only the decision says replay
+        os.chmod(rec, mode[0])
+        again, ctx2 = self.analysed()
+        R.run_segment2(again)
+        self.assertEqual([x["state"] for x in again.checks["1"]["tries"]], ["predecessor changed", "passed"])
+        self.assertEqual(len(again.checks["0"]["tries"]), 2)       # save 0 replayed, as decided
+        self.assertEqual(again.failures, [])
+
 
 class Segment2Admission(tv.Segment2Wiring):
     def test_a_production_t2_without_its_segment1_manifest_is_refused_and_makes_nothing(self):

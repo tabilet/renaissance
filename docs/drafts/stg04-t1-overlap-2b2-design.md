@@ -1118,3 +1118,28 @@ after the settle (the decided pass finished, nothing made again); a cut while an
 set aside (the pause kept); a clock refusal in verification and an identity refusal after a launch,
 authority restored, reopened (no failure, one settled interval each, a second launch); T2b over a
 version-2 or unreadable destination ledger (nothing staged, the binding untouched).
+
+## W2b-1 third revise (after Dots' 22:40 UTC review)
+
+1. **A pause mark belongs to its own attempt.** The adapter remembers the attempt it opened;
+   `note_pause(why, try_key)` writes only onto a readable record that is this run's, names that try
+   and that attempt, and refuses anything else, leaving the record as it is (the pause then says so,
+   and the reopen refuses the record naming another try before recording anything). The mark is
+   `{why, run, try, attempt}`, and `reconcile` reports a pause only when it names the record's own
+   run, try and attempt, or when the record carries the adapter's own containment mark (an unproved
+   cleanup, whose outcome is unknown). The containment branch and a refused close now mark the
+   record too. An unmarked interrupted launch still counts once; journaled failures stay failures.
+2. **A decision is checked against the actual interval.** Every pending decision is checked field by
+   field on load: only on a started, begun try; its time finite (not a boolean), at or after the
+   interval's start and not after a recorded end; a pass with its pair, no reason and a time before
+   the deadline; other outcomes with no pair (and a reason, but for an interruption); a pause with
+   its reason and evidence. Anything else is a typed refusal before any recovery or new work.
+3. **Source and predecessor changes are decided before the settle**, as every outcome now is, and
+   finished as decided: a source change stays terminal, a predecessor change still replays.
+
+Tests: a record retagged to another try (left unmarked, reopen refuses it, no failure); a
+containment pause after a launch whose owners are later gone (no failure, a second launch); a
+refused close of a paused, unpromoted attempt (no failure across two reopens); eight malformed or
+out-of-interval decisions (each refused, no new work; the decision as written finishes as a pass);
+a source change cut after its settle with the bytes restored (still terminal); a predecessor change
+cut after its settle with the record restored (save 0 still replayed).
