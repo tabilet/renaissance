@@ -776,8 +776,8 @@ class Segment1Enzo:
         """The typed pause this record itself carries, or None: the controller's mark only when it
         names this record's own run, try and attempt; or the adapter's own containment mark (an
         unproved cleanup), whose outcome is unknown, never a scientific miss."""
-        m = rec.get("controller_pause")
-        if m is not None:                          # present: this record's own, or unknown, never ignored
+        if "controller_pause" in rec:              # present (even null): this record's own, or unknown
+            m = rec["controller_pause"]
             if isinstance(m, dict) and isinstance(m.get("why"), str) and m["why"] and set(m) == {"why", "run", "try", "attempt"} \
                     and (m["run"], m["try"], m["attempt"]) == (rec.get("run"), rec.get("try"), rec.get("attempt")):
                 return m["why"]

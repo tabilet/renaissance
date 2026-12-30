@@ -1167,3 +1167,14 @@ ordinary post-launch deadline pause cut at its close (no miss); a newly refused 
 paused, unpromoted attempt (no miss); a record mark that cannot be written, kept by the journal (no
 miss); a present mismatched mark (refused, no failure, no launch); an unmarked interrupted launch
 (one failure across reopens).
+
+## W2b-1 accepted (Dots, 23:28 UTC), with the pre-live hardening done
+
+Dots accepted W2b-1 in its offline scope. The two small items asked before any live use are done:
+a present pause mark is judged by key presence (a JSON null mark is malformed, a refusal), and the
+journal's disposition counts only as a nonempty reason under exactly that attempt and try (tests:
+a null mark refused with no failure; a journal reason under another try, or an empty one, counts as
+nothing, so the unmarked cut counts once). The limit stays explicit: an unmarked cut is an
+operational interruption under the retry rule, not proof that the simulation itself failed; a
+controller that reports it could persist neither pause record leaves an unknown disposition that
+must be reconciled before any live resume is authorized.

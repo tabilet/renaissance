@@ -1552,8 +1552,12 @@ class Segment2Runner:
                              f"journal, {on_journal})") from on_record
 
     def _paused_in_journal(self, found):
-        return any(x.get("paused") and x.get("attempt") == found["attempt"] and x.get("try") == found.get("try")
-                   for x in self.interrupted)
+        """The journal's own disposition for exactly this attempt of exactly this try: a nonempty
+        reason under both, or nothing (Dots, 23:28 UTC)."""
+        return any(isinstance(x.get("paused"), str) and x["paused"].strip()
+                   and isinstance(found.get("attempt"), str) and x.get("attempt") == found["attempt"]
+                   and isinstance(found.get("try"), str) and x.get("try") == found["try"]
+                   for x in self.interrupted if isinstance(x, dict))
 
     def _hold_verified(self):
         self.held += [y for y in self.verified if y not in self.held]

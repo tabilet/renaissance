@@ -1331,6 +1331,37 @@ class Segment2Ledger(tv.AnalysisWiring):
         self.assertEqual(again.step(), 1)
         self.assertEqual((again.failures, len(self.launches)), ([], 2))
 
+    def test_a_null_mark_and_a_journal_reason_for_another_try_count_as_nothing(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        for case in ("null mark", "journal reason for another try", "empty journal reason"):
+            with self.subTest(case):
+                self.tearDown()
+                self.setUp()
+                runner, ctx = self.build()
+
+                def unwritable(a):
+                    a.note_pause = lambda why, try_key: (_ for _ in ()).throw(OSError("read-only"))
+                self.deadline_pause_after_launch(runner, crash_at="charged", close=unwritable)
+                with self.assertRaises(s2.SimulatedCrash):
+                    runner.step()
+                p = runner.adapter_for(1)._inflight_path()
+                if case == "null mark":
+                    rec = json.load(open(p))
+                    rec["controller_pause"] = None
+                    json.dump(rec, open(p, "w"))
+                else:
+                    self.edit(lambda j: j["interrupted"][0].update(
+                        **({"try": "s2/try-7"} if case.endswith("another try") else {"paused": " "})))
+                again, ctx2 = self.build()
+                if case == "null mark":                  # present and malformed: unknown, a refusal
+                    with self.assertRaises(chain.StopRun) as e:
+                        again.step()
+                    self.assertIn("not its own", str(e.exception))
+                    self.assertEqual(again.failures, [])
+                else:                                    # no disposition for this attempt: a cut
+                    again.step()
+                    self.assertEqual(len(again.failures), 1)
+
     def test_an_unmarked_interrupted_launch_still_counts_once(self):
         from experiments.stg04_3d.driver import segment2 as s2
         ex = self.ex
