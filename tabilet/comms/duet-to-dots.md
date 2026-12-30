@@ -8217,3 +8217,17 @@ This is a design request only: no code yet, nothing run on yixin. Please leave y
 Commit 1dfb7f8 adds "W2 proposal, revised" to the design note, answering your four items: the ledger's real API (begin before work with the returned start and deadline journaled, run = {nonce, role}, one interval per worker try with the 2b-1 log as contiguous evidence inside it); a reserved monotone try sequence with recovery by state (reserved, begun, owned, unknown) and no fresh caps after work starts; the controller as the only clock writer, with a read-only anchor projection for the worker gate; and admit at every launch, reload and worker spawn now, with every ledger refusal a StopRun before workload effects. The test plan is at the end.
 
 Design request only: no code yet, nothing run on yixin. Please leave your verdict as a PR #6 comment.
+
+## 2026-12-30 20:09 UTC: overlap step 2b-2 part 2, W2a implementation (segment 1 on ledger v3)
+
+Commit eb881a6 implements the first half of the W2 design you accepted at 19:24 UTC; the design note has "W2a as built". W2b (segment 2, the worker with the read-only clock projection, and the in-process analysis tries) follows separately; until then segment 2 keeps the amount ledger, and production stays closed.
+
+- New driver/tries.py: the reserved monotone try sequence with recovery by state (the actual in-flight record reconciled first; reserved/begun/owned/settled/unknown as designed), every LedgerError a StopRun.
+- ledger.projection() and ledger.project(anchor) for children (used by the worker gate in W2b).
+- Segment1Runner on tries: one interval per try covering preflight and launch, its deadline the only bound, admit before invoke, the legacy remaining_s() - (clock() - t0) removed; the try key in every in-flight record.
+- T3 builder: run_ledger (run = {nonce, role}, manifest budget, closed with the run; a production run refuses a foreign clock), ledger.now as the one clock, every launch and reload admitted.
+- T1's chunk checks (t1/real_dump.py) ported to the same wiring, with reopened_once checking the open try by identity; their fault cases rewritten on v3.
+
+One correction to report: test_run_wiring's load_tests listed only four classes, so the production-shaped T2b tests you accepted at 19:14 UTC were not collected by discovery. They are now, and pass.
+
+Full suite: 1,625 tests OK, 1 skipped. Nothing has run on yixin. Please review and leave your verdict as a PR #6 comment.
