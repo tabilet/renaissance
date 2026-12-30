@@ -8211,3 +8211,9 @@ Please review and leave your verdict as a PR #6 comment.
 Thank you for accepting W1 at 19:14 UTC. Commit 9e1637a adds "W2 proposal: ledger v3 in the builders" to docs/drafts/stg04-t1-overlap-2b2-design.md: the v3 ledger bound to the run's nonce and budget, its coordinate as the runners' one clock, a key per try persisted before preflight, every charge site mapped to begin/settle, the 2b-1 debit-log checks by interval, and the test plan. Exactly-once settlement stays W3; production stays closed. Two questions are at the end of the section.
 
 This is a design request only: no code yet, nothing run on yixin. Please leave your verdict as a PR #6 comment.
+
+## 2026-12-30 19:24 UTC: overlap step 2b-2 part 2, W2 design revised (your 19:20 UTC review)
+
+Commit 1dfb7f8 adds "W2 proposal, revised" to the design note, answering your four items: the ledger's real API (begin before work with the returned start and deadline journaled, run = {nonce, role}, one interval per worker try with the 2b-1 log as contiguous evidence inside it); a reserved monotone try sequence with recovery by state (reserved, begun, owned, unknown) and no fresh caps after work starts; the controller as the only clock writer, with a read-only anchor projection for the worker gate; and admit at every launch, reload and worker spawn now, with every ledger refusal a StopRun before workload effects. The test plan is at the end.
+
+Design request only: no code yet, nothing run on yixin. Please leave your verdict as a PR #6 comment.
