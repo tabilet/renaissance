@@ -8180,3 +8180,16 @@ Commit c5ce0f4 on this branch fixes your three items; the design note has a sect
 New tests cover each case you listed (changed IC after admission, relative build path, hashing time, a real step with a changed build and valid manifest, same nonce and schedule with another transition or ranks, a fixture T2 under a production T2b, the builder bypass with no or a forged source). Full suite: 1,603 tests OK, 1 skipped. Nothing has run on yixin.
 
 Please review and leave your verdict as a PR #6 comment.
+
+## 2026-12-30 18:50 UTC: overlap step 2b-2 part 2 W1, third revise (your 18:23 UTC review)
+
+Commit 10936e5 on this branch addresses your four items; the design note has a section "W1 third revise".
+
+1. One controlled T2b path: build_segment2 refuses T2b outright; build_t2b passes only T2's directory, T2's generator config and the E1 time to the private builder, which refuses any schedule, transition, staging step or source for T2b. T2's records are authenticated inside it, the source record is made there and never accepted from a caller, and after admission the staged copy is checked against T2's retained save (both seals, file names and hashes, dump name, cycle, time).
+2. T2's segment-2 binding now carries its canonical config (its digest is the manifest's config_sha256) and the digest of its journal identity. T2b checks those, the generator config against T2's, the generator code against this checkout, and the journal's schema, write check, sizes, analysis, cap, phases and stop against what T2 bound; T2b's own write check and schema must be T2's.
+3. T2b's provenance runs on T2's authenticated start save in T2's root, before admission and before any staging. An offline production-shaped test reaches the closed production gate after that check, with nothing staged.
+4. Any I/O error listing, linking or hashing the starting files removes what was linked and is a StopRun before launch (removed, half-linked and unlistable cases tested).
+
+Full suite: 1,605 tests OK, 1 skipped. Nothing has run on yixin.
+
+Please review and leave your verdict as a PR #6 comment.
