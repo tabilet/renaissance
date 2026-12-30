@@ -81,6 +81,23 @@ def union_s(spans):
     return total
 
 
+def project(anchor, boot_id=_boot_id, boottime=_boottime):
+    """A read-only reading of the ledger's coordinate from its anchor, for a child process: the
+    anchor's wall time plus the CLOCK_BOOTTIME elapsed since it. Another boot, a malformed
+    anchor or a boot clock behind the anchor is a LedgerError (the child refuses to work); it
+    never falls back to wall time and never writes anything."""
+    if not (isinstance(anchor, dict) and set(anchor) == {"boot", "wall0", "boot0"}
+            and isinstance(anchor["boot"], str) and anchor["boot"] and _num(anchor["wall0"])
+            and _num(anchor["boot0"])):
+        raise LedgerError("no valid clock anchor")
+    if boot_id() != anchor["boot"]:
+        raise LedgerError("another boot than the anchor's: the time cannot be mapped")
+    b = boottime()
+    if not _num(b) or b < anchor["boot0"]:
+        raise LedgerError("the boot clock is behind the anchor")
+    return anchor["wall0"] + (b - anchor["boot0"])
+
+
 class Ledger:
     def __init__(self, path, budget_s, run, wall=time.time, boottime=_boottime, boot_id=_boot_id,
                  trusted_wall=None):
@@ -408,6 +425,17 @@ class Ledger:
         if iv["end"] is not None:                # a settled interval gives nothing more
             return 0.0
         return max(0.0, min(iv["deadline"] - t, self.budget_s - st["used_s"]))
+
+    def projection(self):
+        """The current boot's anchor ({boot, wall0, boot0}), read only, for a child's clock
+        (project): the controller alone accepts and persists time (Dots, Dec 30 19:20 UTC, item 3).
+        The anchor is fixed for the boot, so a child computing from it agrees with this ledger."""
+        self.check()
+        a = self.st.get("anchor")
+        if a is None or a["boot"] != self.boot_id():
+            self.now()                           # anchors this boot (the controller's own act)
+            a = self.st["anchor"]
+        return dict(a)
 
     def admit(self, key, owner):
         """The launch gate: the open interval of this key and owner, with time left, or a

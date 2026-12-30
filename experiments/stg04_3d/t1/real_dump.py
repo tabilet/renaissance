@@ -746,8 +746,8 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
     Enzo run's seconds to. `make_verify(sample)` returns T1's verifier with the reload sample
     hook; `compare(a, b)` lists differences between two dumps; `state(name)` gives a dump's
     {"cycle", "time", "z"}; `corrupt(name)` damages one payload of a dump in place and returns
-    (file name, dataset) of what it damaged; `ledger_of(root, budget_s)` is the durable keyed
-    ledger (driver/run.Ledger).
+    (file name, dataset) of what it damaged; `ledger_of(root, budget_s)` is the durable
+    version-3 ledger (driver/ledger.Ledger, one try sequence over it: driver/tries.py).
 
     Four legs, each runner wired as the driver wires it (a durable keyed ledger, the adapter's
     reconcile, close and current-attempt hooks, the journal) and gated before every invocation
@@ -756,14 +756,24 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
     pinned to half the unbroken leg's Enzo seconds and refused before launch if it cannot fit
     before the deadline; fault, the split with its terminal dump damaged after Enzo writes it
     and before it is verified; and interrupted, the split with the driver dying right after the
-    final promotion is persisted and before the attempt is charged, then reopened from the
-    journal and the adapter's open attempt. Returns {"chunk_adapter", "cap", "timings", "legs"}."""
+    final promotion is persisted and before its try is settled, then reopened from the journal,
+    the ledger and the adapter's open attempt. Returns {"chunk_adapter", "cap", "timings", "legs"}."""
     from experiments.stg04_3d.driver import chain, enzo_chunk as ec
-    from experiments.stg04_3d.driver import run as drun
+    from experiments.stg04_3d.driver import ledger as lgm
     from experiments.stg04_3d.driver.segment1 import Segment1Runner
+    from experiments.stg04_3d.driver.tries import Tries
     journal_of = journal_of or ec.journal_writer
     load_state = load_state or ec.load_state
-    ledger_of = ledger_of or (lambda root, budget_s: drun.Ledger(os.path.join(root, "ledger.json"), budget_s / 3600.0))
+    owner = "T1:chunk_64"
+    clocks = {} if clock is time.time else {"wall": clock, "boottime": clock, "boot_id": lambda: "t1-clock"}
+    ledger_of = ledger_of or (lambda root, budget_s: lgm.Ledger(
+        os.path.join(root, "ledger.json"), budget_s, run={"nonce": "c" * 32, "role": "T1"}, **clocks))
+
+    def keys(led):
+        return sorted(led.st["intervals"])
+
+    def intervals(led):
+        return {k: dict(v) for k, v in led.st["intervals"].items()}
     legs, problems, samples, verifications = {}, [], [], []
     key = budget._root(scratch)
 
@@ -860,23 +870,26 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
             write_journal(st)
             if died["armed"] and st.get("final") is not None:
                 died.update(armed=False, fired=True)
-                raise Died("the driver dies after the final is persisted, before the attempt is charged")
-        real_charge = ledger.charge
-
-        def charge(sec, key=None):
-            if died["fired"] and not died.get("charged_after"):
-                died["charged_after"] = True
-                raise Died("still dying: the attempt is never charged in this process")
-            return real_charge(sec, key=key)
+                raise Died("the driver dies after the final is persisted, before its try is settled")
 
         def runner(ad, lg, j):
+            tries = Tries(lg, owner, "s1")
+            real_settle = tries.settle
+
+            def settle(end=None):
+                if died["fired"] and not died.get("settled_after"):
+                    died["settled_after"] = True
+                    raise Died("still dying: the try is never settled in this process")
+                return real_settle(end)
+            tries.settle = settle
             r = Segment1Runner(invoke=timed_invoke, verify=verifier or (lambda n: verify(n, tag).ok),
                                delete=lambda n: False, gate=gate,
                                pause=lambda why: (_ for _ in ()).throw(chain.StopRun(why)), clock=clock,
-                               charge=charge, remaining_s=lg.remaining_s, scan=ad.scan,
-                               journal=j, reconcile=ad.reconcile,
+                               tries=tries, bind_try=lambda k: setattr(live["adapter"], "try_key", k),
+                               scan=ad.scan, journal=j, reconcile=ad.reconcile,
                                close_attempt=ad.close_attempt, current_attempt=ad.current_attempt,
-                               keyed_charge=True, select_endpoint=ad.select_endpoint)
+                               select_endpoint=ad.select_endpoint)
+            tries.save = r._save
             return load_state(ad.root, r)
         leg = {"tag": tag, "root": adapter.root, "enzo_s": enzo_s, "launches": launches}
         legs[tag] = leg
@@ -891,38 +904,47 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
         finally:
             leg.update(seconds=clock() - t, invocations=r.invocations, resume=r.resume, lineage=list(r.lineage),
                        evidence=list(r.evidence), held=list(r.held), budgets=list(adapter.budgets),
-                       ledger_keys=list(ledger.keys), ledger_used_s=ledger.used_s,
+                       ledger_keys=keys(ledger), ledger_used_s=ledger.used_s(),
                        bytes=allocated_bytes(adapter.root))
+            budget_s = ledger.budget_s
+            ledger.close()                           # this driver's process ends here
         if died["fired"]:
-            leg["first_process_keys"] = list(ledger.keys)
+            leg["first_process_keys"] = leg["ledger_keys"]
 
             def reopen():
                 """A restarted driver: a fresh adapter, ledger and runner over the same directory,
-                from the journal on disk and any attempt record left open. Records the persisted
-                ledger before and after, and the open attempt with its start, before the write."""
-                nonlocal real_charge
+                from the journal on disk, the ledger and any attempt record left open. Records the
+                persisted intervals before and after, the open try and the open attempt with the
+                try its record names, before the write."""
                 ad, enzo2 = new_adapter(tag, pinned)
                 live["adapter"] = ad
-                lg = ledger_of(ad.root, ledger.budget_s)
-                real_charge = lg.charge
-                rec = {"keys_before": list(lg.keys), "used_s_before": lg.used_s,
-                       "open_attempt": ad.current_attempt(), "open_started": None}
+                lg = ledger_of(ad.root, budget_s)
+                rec = {"keys_before": keys(lg), "intervals_before": intervals(lg), "used_s_before": lg.used_s(),
+                       "open_attempt": ad.current_attempt(), "open_try": None, "t_reopen": clock()}
                 if rec["open_attempt"] is not None:
                     with open(ad._inflight_path()) as f:
-                        rec["open_started"] = float(json.load(f)["started"])
+                        rec["open_try"] = json.load(f).get("try")
                 n_before = len(launches)
                 r2 = runner(ad, lg, journal_of(ad.root))
                 rec["final_from_journal"] = r2.final
+                rec["journal_open_try"] = r2.tries.key
                 try:
                     rec["final"] = r2.write()
                 except (chain.Failure, chain.StopRun) as e:
                     rec["stopped"] = f"{type(e).__name__}: {e}"
                     if halt:
+                        lg.close()
                         raise halt["error"]
-                persisted = ledger_of(ad.root, ledger.budget_s)    # read back from disk
-                rec.update(new_invocations=len(launches) - n_before, keys_after=list(persisted.keys),
-                           used_s_after=persisted.used_s, interrupted=list(r2.interrupted),
-                           inflight_left=ad.current_attempt(), enzo_s=list(enzo2))
+                rec["t_done"] = clock()
+                lg.close()
+                persisted = ledger_of(ad.root, budget_s)    # read back from disk
+                try:
+                    rec.update(new_invocations=len(launches) - n_before, keys_after=keys(persisted),
+                               intervals_after=intervals(persisted), used_s_after=persisted.used_s(),
+                               interrupted=list(r2.interrupted), inflight_left=ad.current_attempt(),
+                               enzo_s=list(enzo2))
+                finally:
+                    persisted.close()
                 return rec
             leg["reopen"] = reopen()
             leg["reopen_again"] = reopen()           # over the completed state: nothing changes
@@ -948,34 +970,36 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
         return True, None
 
     def reopened_once(d):
-        """The interrupted leg's evidence by identity: the open attempt named before the reopen
-        and absent from the persisted keys, which equal the first process's own; after it, the
-        persisted keys are exactly those plus that attempt, its one reconciliation names it and
-        charges its start-to-reconcile time, which is what the ledger grew by; no Enzo run and
-        no attempt left open; the journaled final kept. A second reopen changes nothing: no open
-        attempt, no launch, the same keys, charge and (journaled) reconciliation record."""
+        """The interrupted leg's evidence by identity, on the version-3 ledger: before the reopen
+        the open attempt's record names the journal's open try, which the persisted ledger holds
+        open (its start fixed) among exactly the first process's keys; after it, the same keys
+        and no new one, every other interval unchanged, that try settled once with its own start
+        and an end inside the reopen (proved gone, then settled); its one reconciliation names
+        the attempt and the try; no Enzo run and no attempt left open; the journaled final kept.
+        A second reopen changes nothing: no open attempt or try, no launch, the same intervals."""
         reo, again = d.get("reopen"), d.get("reopen_again")
         if not reo or not again:
             return False
-        oid = reo["open_attempt"]
+        oid, key = reo["open_attempt"], reo["open_try"]
         before, after = reo["keys_before"], reo["keys_after"]
+        ib, ia = reo["intervals_before"], reo["intervals_after"]
         recs = reo["interrupted"]
-        if not (oid is not None and oid not in before and before == d.get("first_process_keys")
-                and len(after) == len(set(after)) == len(before) + 1 and set(after) == set(before) | {oid}
+        if not (oid is not None and key is not None and key == reo["journal_open_try"] and key in before
+                and before == d.get("first_process_keys") and after == before
                 and len(after) == len(d["launches"])):
             return False
-        if not (len(recs) == 1 and recs[0]["attempt"] == oid and reo["open_started"] is not None):
+        if not (ib[key]["end"] is None and ia[key]["end"] is not None and ia[key]["start"] == ib[key]["start"]
+                and reo["t_reopen"] <= ia[key]["end"] <= reo["t_done"]
+                and all(ia[k] == ib[k] for k in before if k != key)):
             return False
-        grew = reo["used_s_after"] - reo["used_s_before"]
-        if abs(grew - recs[0]["charge_s"]) > 1e-6 or recs[0]["charge_s"] < 0:
+        if not (len(recs) == 1 and recs[0]["attempt"] == oid and recs[0].get("try") == key):
             return False
         if not (reo.get("final") == reo["final_from_journal"] is not None and reo["new_invocations"] == 0
                 and reo["inflight_left"] is None):
             return False
         return bool(again.get("final") == reo["final"] and again["open_attempt"] is None
-                    and again["new_invocations"] == 0 and again["keys_after"] == after
-                    and again["used_s_after"] == reo["used_s_after"]
-                    and again["interrupted"] == reo["interrupted"])
+                    and again["journal_open_try"] is None and again["new_invocations"] == 0
+                    and again["intervals_after"] == ia and again["interrupted"] == reo["interrupted"])
 
     def at_end(n):
         return abs(state(n)["z"] - z_end) <= 1e-9 * z_end
@@ -1023,7 +1047,7 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
             vrec = [v for v in verifications if v["leg"] == "fault" and v["dump"] == terminal]
             tied = bool(vrec) and all(not v["ok"] for v in vrec) and \
                 any(intended("payload", x, (f, ds)) for v in vrec for x in v["problems"])
-        # the interrupted leg: the driver dies after the final is persisted, before the charge
+        # the interrupted leg: the driver dies after the final is persisted, before the settle
         d = run_leg("interrupted", split_stop, die_after_final=True)
         reo = d.get("reopen") or {}
         cap = {

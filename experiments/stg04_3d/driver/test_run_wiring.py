@@ -254,6 +254,69 @@ class T3Order(unittest.TestCase):
         R.close_run(ctx)
 
 
+class T3Ledger(T3Order):
+    """The T3 builder on the version-3 ledger (overlap step 2b-2 part 2 W2a)."""
+    for _n in [n for n in dir(T3Order) if n.startswith("test_")]:
+        locals()[_n] = None
+    del _n
+
+    def test_each_try_is_one_journaled_interval_of_the_runs_ledger(self):
+        from experiments.stg04_3d.driver import ledger as lg
+        runner, ctx = self.build()
+        with self.assertRaises(chain.Failure):              # the fixture's launch exits 1
+            runner.write()
+        led = ctx["ledger"]
+        iv = led.interval("s1/try-0")
+        self.assertEqual(iv["owner"], f"T3:{ctx['run'].nonce}")
+        self.assertIsNotNone(iv["end"])                     # settled once, the failure included
+        j = json.load(open(os.path.join(self.out, "segment1", ec.JOURNAL)))
+        self.assertEqual(j["tries"], {"next": 1, "open": None})
+        rec = json.load(open(os.path.join(self.out, "segment1", "attempt-001", "attempt.json")))
+        self.assertEqual(rec["try"], "s1/try-0")            # the attempt names its try
+        self.assertEqual(led.st["run"], {"nonce": ctx["run"].nonce, "role": "T3"})
+        self.assertEqual(led.budget_s, 2 * 3600.0)          # the manifest's budget
+        self.assertEqual(len(self.calls), 1)
+        R.close_run(ctx)
+        again = lg.Ledger(os.path.join(self.out, R.LEDGER), 2 * 3600.0,
+                          run={"nonce": ctx["run"].nonce, "role": "T3"})   # its lock went with the run
+        again.close()
+
+    def test_an_earlier_ledger_stops_before_any_effect_and_releases_the_run(self):
+        runner, ctx = self.build()
+        R.close_run(ctx)
+        p = os.path.join(self.out, R.LEDGER)
+        with open(p, "w") as f:                              # a version-2 ledger in its place
+            json.dump({"version": 2, "budget_h": 2.0, "identity": "T3", "keys": {}, "unkeyed_s": 0.0,
+                       "legacy_keys": []}, f)
+        before = sorted(os.listdir(self.out))
+        with self.assertRaises(chain.StopRun) as e:
+            self.build()
+        self.assertIn("ledger", str(e.exception))
+        self.assertEqual(sorted(os.listdir(self.out)), before)   # nothing made
+        self.assertEqual(R._ADMITTED, [])                        # and the run released
+        run_id.RunLock(self.out).close()
+
+    def test_a_builder_failure_after_the_ledger_releases_its_lock(self):
+        real = ec.Segment1Enzo
+
+        def broken(*a, **k):
+            raise RuntimeError("the adapter could not be made")
+        ec.Segment1Enzo = broken
+        try:
+            with self.assertRaises(RuntimeError):
+                self.build()
+        finally:
+            ec.Segment1Enzo = real
+        runner, ctx = self.build()                               # the ledger's lock is free again
+        R.close_run(ctx)
+
+    def test_a_production_run_takes_no_other_clock(self):
+        class FakeRun:
+            out, nonce, manifest = self.top, "c" * 32, {"plan": {"budget_s": 10.0}}
+        with self.assertRaises(ValueError):
+            R.run_ledger(FakeRun, "T3", lambda: 5.0, fixture=False)
+
+
 class Segment2Admission(tv.Segment2Wiring):
     def test_a_production_t2_without_its_segment1_manifest_is_refused_and_makes_nothing(self):
         from experiments.stg04_3d.params import generator as g
@@ -569,9 +632,10 @@ class LaunchEnvironment(unittest.TestCase):
 def load_tests(loader, tests, pattern):
     """Only the tests defined here, not those the fixture classes inherit."""
     suite = unittest.TestSuite()
-    for cls in (T3Order, Segment2Admission, T2bAdmission, LaunchEnvironment):
+    for cls in (T3Order, T3Ledger, Segment2Admission, T2bAdmission, T2bProductionShape,
+                T2bIncompleteProduction, LaunchEnvironment):
         for name in sorted(vars(cls)):
-            if name.startswith("test_"):
+            if name.startswith("test_") and callable(vars(cls)[name]):
                 suite.addTest(cls(name))
     return suite
 

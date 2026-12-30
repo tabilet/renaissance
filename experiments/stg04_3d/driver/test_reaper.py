@@ -800,25 +800,28 @@ class DeferredCharge(unittest.TestCase):
 
         def pause(why):
             raise chain.StopRun(why)
+        from experiments.stg04_3d.driver import fixture_tries as ft
+        tries = ft.make(lambda: t[0], 36 * 3600.0, charges=charges)
         run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True, gate=lambda: None,
-                             pause=pause, clock=lambda: t[0], charge=lambda s, key=None: charges.append((key, s)),
-                             remaining_s=lambda: 36 * 3600.0, scan=a.scan, close_attempt=close,
+                             pause=pause, clock=lambda: t[0], tries=tries,
+                             bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan, close_attempt=close,
                              reconcile=a.reconcile, select_endpoint=a.select_endpoint,
-                             current_attempt=a.current_attempt, defer_charge=a.defer_charge, keyed_charge=True)
+                             current_attempt=a.current_attempt)
         with self.assertRaises(chain.CleanupIncomplete):
             run.write()
-        self.assertEqual((charges, closes), ([], []))      # nothing charged or closed at the pause
+        self.assertEqual((charges, closes), ([], []))      # nothing settled or closed at the pause
         rec = a._inflight()
-        self.assertEqual((rec["state"], rec["charge_from"]), ("unsettled", 100.0))
+        self.assertEqual((rec["state"], rec["try"]), ("unsettled", "s1/try-0"))
+        self.assertEqual(tries.ledger.interval("s1/try-0")["end"], None)   # open, with its own start
         t[0] = 900.0                                       # later: the launch is proved gone
         marks.clear()
         try:
             run.write()
         except chain.StopRun:
             pass
-        att = os.path.join(root, "attempt-001")
-        keyed = [(k, s) for k, s in charges if k == att]
-        self.assertEqual(keyed, [(att, 800.0)])            # the whole interval, from the runner's start, once
+        iv = tries.ledger.interval("s1/try-0")
+        self.assertEqual((iv["start"], iv["end"]), (100.0, 900.0))   # the whole interval, from the try's start
+        self.assertEqual(charges[0], 800.0)                # settled once, by reconcile
 
     def test_segment2_defers_a_pause_raised_under_its_verifier(self):
         from experiments.stg04_3d.driver import chain, enzo_chunk as ec
@@ -1025,8 +1028,11 @@ class FailedRecordWrite(unittest.TestCase):
         charges, closes = [], []
         att = [None]
 
+        launched = [False]
+
         def invoke(resume, interval):
             att[0] = "/x/attempt-001"                          # the launch made its record
+            launched[0] = True
             raise chain.CleanupIncomplete("the chunk could not be proved gone")
 
         def scan():
@@ -1035,26 +1041,24 @@ class FailedRecordWrite(unittest.TestCase):
 
         def journal(rec):
             journal_calls.append(1)
-            if len(journal_calls) > 1:
+            if launched[0]:                                    # every note after the pause fails
                 raise OSError("the journal could not be written")
 
         def pause(why):
             raise chain.StopRun(why)
         for broken in ("partials", "deferral"):
             with self.subTest(broken):
+                from experiments.stg04_3d.driver import fixture_tries as ft
                 journal_calls.clear()
-                att[0] = None
+                att[0], launched[0] = None, False
                 run = Segment1Runner(invoke=invoke, verify=lambda n: True, delete=lambda n: True,
                                      gate=lambda: None, pause=pause, clock=lambda: 100.0,
-                                     charge=lambda s, key=None: charges.append((key, s)),
-                                     remaining_s=lambda: 36 * 3600.0,
+                                     tries=ft.make(lambda: 100.0, 36 * 3600.0, charges=charges),
                                      scan=scan if broken == "partials" else (lambda: []),
                                      close_attempt=lambda: closes.append(1) or True,
                                      reconcile=lambda: None, select_endpoint=lambda *a: None,
-                                     current_attempt=lambda: att[0],
-                                     defer_charge=(None if broken == "partials" else
-                                                   (lambda t0: (_ for _ in ()).throw(OSError("no write")))),
-                                     keyed_charge=True, journal=journal)
+                                     current_attempt=lambda: att[0], journal=journal)
+                run.tries.save = run._save
                 with self.assertRaises(chain.CleanupIncomplete) as e:
                     run.write()
                 self.assertIn("could not be recorded", str(e.exception))
@@ -1190,16 +1194,16 @@ class HoldOverMissingRecord(unittest.TestCase):
 
         def pause(why):
             raise chain.StopRun(why)
+        from experiments.stg04_3d.driver import fixture_tries as ft
+        tries = ft.make(lambda: 100.0, 36 * 3600.0, charges=charges)
         run = Segment1Runner(invoke=invoke, verify=lambda n: True, delete=lambda n: True, gate=lambda: None,
-                             pause=pause, clock=lambda: 100.0,
-                             charge=lambda s, key=None: charges.append((key, s)),
-                             remaining_s=lambda: 36 * 3600.0, scan=lambda: [],
+                             pause=pause, clock=lambda: 100.0, tries=tries, scan=lambda: [],
                              close_attempt=lambda: closes.append(1) or True, reconcile=lambda: None,
-                             select_endpoint=lambda *a: None, current_attempt=lambda: None,
-                             defer_charge=lambda t0: None, keyed_charge=True)
+                             select_endpoint=lambda *a: None, current_attempt=lambda: None)
         with self.assertRaises(chain.CleanupIncomplete):
             run.write()
-        self.assertEqual((charges, closes, run.final), ([], [], None))   # no unkeyed debit, no success
+        self.assertEqual((charges, closes, run.final), ([], [], None))   # nothing settled, no success
+        self.assertEqual(tries.ledger.interval("s1/try-0")["end"], None)  # the try stays open
 
 
 class _nothing:

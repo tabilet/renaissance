@@ -8,6 +8,7 @@ import unittest
 from experiments.stg04_3d.driver import chain
 from experiments.stg04_3d.driver import dump_seal as ds
 from experiments.stg04_3d.driver import enzo_chunk as ec
+from experiments.stg04_3d.driver import fixture_tries as ft
 from experiments.stg04_3d.driver.segment1 import Segment1Runner
 from experiments.stg04_3d.driver.test_enzo_chunk import FakeEnzo, PH, seg1_text, write_dump
 
@@ -150,8 +151,8 @@ def runner(a, root, deleted=None):
     return Segment1Runner(invoke=a.invoke, close_attempt=a.close_attempt, current_attempt=a.current_attempt,
                           verify=lambda n: True,
                           delete=lambda n: (deleted.append(n) if deleted is not None else None) or True,
-                          gate=lambda: None, pause=pause, clock=clock, charge=lambda s: None,
-                          remaining_s=lambda: 36 * 3600.0, scan=a.scan,
+                          gate=lambda: None, pause=pause, clock=clock, tries=ft.make(clock, 36 * 3600.0),
+                          bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
                           journal=ec.journal_writer(root), seal=lambda n: a.seal(n, ec.hashes(n)),
                           check_seal=a.check_seal)
 

@@ -3,6 +3,7 @@ import unittest
 
 from experiments.stg04_3d.driver import chain
 from experiments.stg04_3d.driver import segment1 as s1
+from experiments.stg04_3d.driver import fixture_tries as ft
 
 
 
@@ -26,16 +27,13 @@ class Fake:
         self.vol, self.chunks, self.need = vol, chunks, need
         self.cpu, self.crash_at, self.bad, self.undeletable = cpu_per_chunk, set(crash_at), set(bad), set(undeletable)
         self.calls, self.gates, self.t, self.hours = [], 0, 0.0, hours
-        self.done, self.cap_s, self.spent, self.intervals = 0, cap_h * 3600, 0.0, []
+        self.done, self.cap_s, self.intervals = 0, cap_h * 3600, []
         self.end_as, self.end_bad = end_as, end_bad
+        self.tries = ft.make(lambda: self.t, self.cap_s)
 
-    def charge(self, s):
-        self.spent += s
-        if self.spent > self.cap_s:
-            raise chain.StopRun("7 days elapsed")
-
-    def remaining(self):
-        return self.cap_s - self.spent
+    @property
+    def spent(self):
+        return self.tries.ledger.used_s()
 
     def scan(self):
         return set(self.vol.files)
@@ -86,7 +84,7 @@ class Fake:
 
     def runner(self):
         return s1.Segment1Runner(self.invoke, self.verify, self.delete, self.gate, self.pause,
-                                 lambda: self.t, self.charge, self.remaining, self.scan)
+                                 lambda: self.t, self.tries, self.scan)
 
 
 class Segment1(unittest.TestCase):
@@ -194,7 +192,8 @@ class Segment1(unittest.TestCase):
         r = f.runner()
         with self.assertRaises(chain.StopRun) as e:
             r.write()
-        self.assertEqual(str(e.exception), "7 days elapsed")
+        # the third try's fixed bound is the 10 h left of the cap: its 20 h chunk overruns it
+        self.assertIn("over the 10.00 h interval", str(e.exception))
         self.assertEqual(f.intervals, [86400.0, 86400.0, 36000.0])
         self.assertEqual(r.charged_s, 60 * 3600.0)
         # a failed attempt is charged once too, and no time left means no invocation
@@ -218,11 +217,14 @@ class Segment1(unittest.TestCase):
     def test_a_crash_that_crosses_the_cap_keeps_its_partial_file(self):
         f = Fake(Volume(100.0), crash_at={0}, cap_h=10.0)
         r = f.runner()
-        with self.assertRaises(chain.StopRun) as e:
-            r.write()                       # the charge stops the run after the bookkeeping
-        self.assertEqual(str(e.exception), "7 days elapsed")
+        with self.assertRaises(chain.Failure):
+            r.write()                       # the crash is a failure, settled after the bookkeeping
         self.assertEqual(r.evidence, ["partial0"])
         self.assertEqual(f.spent, 20 * 3600.0)
+        with self.assertRaises(chain.StopRun) as e:
+            r.write()                       # and nothing is left for another try
+        self.assertIn("no time left", str(e.exception))
+        self.assertEqual(len(f.calls), 1)
 
     def test_a_verifier_that_raises_has_failed_that_check(self):
         f = Fake(Volume(100.0))
@@ -381,8 +383,7 @@ class Segment1(unittest.TestCase):
 
             runner = s1.Segment1Runner(invoke, lambda n: True, lambda n: True, gate,
                                        lambda why: holder["d"].pause_for_peter(why), lambda: 0.0,
-                                       lambda s: holder["d"]._elapse(s / 3600),
-                                       lambda: holder["d"]._budget_h() * 3600)
+                                       ft.make(lambda: 0.0, 36 * 3600.0))
 
             def write(save, finish=True):
                 runner.write(save)
@@ -421,8 +422,7 @@ class CoincidentBeforeResume(unittest.TestCase):
             raise chain.StopRun(why)
         r = s1.Segment1Runner(invoke=lambda resume, iv: outs.pop(0), verify=lambda n: True,
                               delete=lambda n: True, gate=lambda: None, pause=pause,
-                              clock=lambda: 0.0, charge=lambda s: None,
-                              remaining_s=lambda: 36 * 3600.0, scan=lambda: set(),
+                              clock=lambda: 0.0, tries=ft.make(lambda: 0.0, 36 * 3600.0), scan=lambda: set(),
                               one_chunk=one_chunk, select_endpoint=select)
         r.resume = "DD0"
         return r
@@ -453,8 +453,7 @@ class SinglePromotion(unittest.TestCase):
             raise chain.StopRun(why)
         return s1.Segment1Runner(invoke=lambda resume, iv: outs.pop(0), verify=verify,
                                  delete=lambda n: True, gate=lambda: None, pause=pause,
-                                 clock=clock, charge=lambda s: spent.append(s),
-                                 remaining_s=lambda: 100.0, scan=lambda: set(),
+                                 clock=clock, tries=ft.make(clock, 100.0, charges=spent), scan=lambda: set(),
                                  one_chunk=False, journal=journal)
 
     def test_a_corrupt_terminal_dump_beside_a_verified_sibling_moves_nothing(self):
@@ -484,8 +483,8 @@ class SinglePromotion(unittest.TestCase):
             raise chain.StopRun(why)
         r = s1.Segment1Runner(invoke=lambda resume, iv: outs.pop(0), verify=lambda n: True,
                               delete=lambda n: True, gate=lambda: None, pause=pause,
-                              clock=lambda: 0.0, charge=lambda s: spent.append(s),
-                              remaining_s=lambda: 100.0, scan=lambda: set(), one_chunk=False)
+                              clock=lambda: 0.0, tries=ft.make(lambda: 0.0, 100.0, charges=spent),
+                              scan=lambda: set(), one_chunk=False)
         r.resume = "DD0"
         with self.assertRaises(chain.Failure) as e:
             r.write()
@@ -514,7 +513,7 @@ class CommitAfterEveryComparison(unittest.TestCase):
     and resume, lineage and final are persisted together, so a crash at that write never
     leaves a partly promoted state or relaunches a finished segment."""
 
-    def _make(self, outs, t, select, journal, charges, one_chunk=False, state=None, invokes=None):
+    def _make(self, outs, t, select, journal, charges, one_chunk=False, state=None, invokes=None, tries=None):
         def invoke(resume, iv):
             invokes.append(resume)
             return outs.pop(0)
@@ -524,7 +523,7 @@ class CommitAfterEveryComparison(unittest.TestCase):
         kw = dict(state or {})
         return s1.Segment1Runner(invoke=invoke, verify=lambda n: True, delete=lambda n: True,
                                  gate=lambda: None, pause=pause, clock=lambda: t[0],
-                                 charge=lambda sec: charges.append(sec), remaining_s=lambda: 100.0,
+                                 tries=tries if tries is not None else ft.make(lambda: t[0], 100.0, charges=charges),
                                  scan=lambda: set(), one_chunk=one_chunk, select_endpoint=select,
                                  journal=journal, **kw)
 
@@ -595,8 +594,7 @@ class DeadlineAfterComparison(unittest.TestCase):
             raise chain.StopRun(why)
         r = s1.Segment1Runner(invoke=lambda resume, iv: outs.pop(0), verify=lambda n: True,
                               delete=lambda n: True, gate=lambda: None, pause=pause,
-                              clock=lambda: t[0], charge=lambda s: None,
-                              remaining_s=lambda: 100.0, scan=lambda: set(),
+                              clock=lambda: t[0], tries=ft.make(lambda: t[0], 100.0), scan=lambda: set(),
                               one_chunk=True, select_endpoint=select)
         with self.assertRaises(chain.StopRun) as e:
             r.write()

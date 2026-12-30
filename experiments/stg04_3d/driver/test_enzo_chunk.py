@@ -11,6 +11,7 @@ import unittest
 
 from experiments.stg04_3d.driver import chain
 from experiments.stg04_3d.driver import enzo_chunk as ec
+from experiments.stg04_3d.driver import fixture_tries as ft
 from experiments.stg04_3d.driver import enzo_output as eo
 from experiments.stg04_3d.driver.segment1 import Segment1Runner
 from experiments.stg04_3d.params import generator as g
@@ -530,7 +531,8 @@ class JournalAndRunner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             w = ec.journal_writer(root)
             st = {"resume": "a", "lineage": ["a"], "held": ["a"], "evidence": ["x"], "pending": [],
-                  "rescan": False, "final": None, "interrupted": [], "seals": {"DD0001/DD0001": "a" * 64}}
+                  "rescan": False, "final": None, "interrupted": [], "seals": {"DD0001/DD0001": "a" * 64},
+                  "tries": {"next": 2, "open": None}}
             w(st)
             self.assertFalse(os.path.exists(os.path.join(root, ec.JOURNAL + ".new")))
             r = ec.load_state(root, Segment1Runner(*[None] * 8))
@@ -555,8 +557,8 @@ class JournalAndRunner(unittest.TestCase):
             run = Segment1Runner(invoke=a.invoke, close_attempt=a.close_attempt,
                                  current_attempt=a.current_attempt, verify=lambda n: True,
                                  delete=lambda n: deleted.append(n) or True, gate=lambda: None,
-                                 pause=pause, clock=clock, charge=lambda s: None,
-                                 remaining_s=lambda: 36 * 3600.0, scan=a.scan,
+                                 pause=pause, clock=clock, tries=ft.make(clock, 36 * 3600.0),
+                                 bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
                                  journal=ec.journal_writer(root))
             final = run.write()
             self.assertTrue(final.endswith("DD0002"))
@@ -580,8 +582,8 @@ class JournalAndRunner(unittest.TestCase):
                 run = Segment1Runner(invoke=a.invoke, close_attempt=a.close_attempt,
                                      current_attempt=a.current_attempt, verify=lambda n: True,
                                      delete=lambda n: deleted.append(n) or True, gate=lambda: None,
-                                     pause=pause, clock=lambda: 0.0, charge=lambda s: None,
-                                     remaining_s=lambda: 36 * 3600.0, scan=a.scan,
+                                     pause=pause, clock=lambda: 0.0, tries=ft.make(lambda: 0.0, 36 * 3600.0),
+                                     bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
                                      journal=ec.journal_writer(root), select_endpoint=a.select_endpoint)
                 with self.assertRaises(chain.Failure) as cm:
                     run.write()
@@ -607,8 +609,8 @@ class JournalAndRunner(unittest.TestCase):
         run = Segment1Runner(invoke=a.invoke, close_attempt=a.close_attempt,
                              current_attempt=a.current_attempt, verify=verify,
                              delete=lambda n: deleted.append(n) or True, gate=lambda: None,
-                             pause=pause, clock=lambda: 0.0, charge=lambda s: None,
-                             remaining_s=lambda: 36 * 3600.0, scan=a.scan,
+                             pause=pause, clock=lambda: 0.0, tries=ft.make(lambda: 0.0, 36 * 3600.0),
+                             bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
                              journal=ec.journal_writer(root), select_endpoint=a.select_endpoint)
         return run, deleted
 
@@ -651,6 +653,8 @@ class JournalAndRunner(unittest.TestCase):
                 self._kept_earlier(root, run, deleted, sorted(names))
 
     def test_interrupted_attempt_charged_and_rescanned(self):
+        # a cut after the attempt's in-flight record named its begun try: reconcile proves the
+        # launch gone, and that same try is settled once (W2, Dots Dec 30 19:24 UTC)
         with tempfile.TemporaryDirectory() as root:
             t = [10000.0]
 
@@ -662,65 +666,70 @@ class JournalAndRunner(unittest.TestCase):
                                 clock=clock, alive=lambda pid, b: False,
                                 file_time=lambda d, s: s + 1200.0,
                                 group_alive=lambda pid: False, marked=lambda m: [])
-            # a crash of the driver left attempt-001 open, with an HDF5-only partial
+            charged = []
+            tries = ft.make(clock, 36 * 3600.0, charges=charged)
+            key = tries.reserve()
+            iv = tries.begin(eo.DAY_S)
             d1 = os.path.join(root, "attempt-001", "DD0001")
             os.makedirs(d1)
             open(os.path.join(d1, "DD0001.cpu0000"), "w").close()
-            a._inflight(attempt=os.path.dirname(d1), state="running", started=5000.0,
-                        deadline=90000.0, pid=99)
-            charged = []
+            a._inflight(attempt=os.path.dirname(d1), state="running", started=iv["start"],
+                        deadline=iv["deadline"], pid=99, **{"try": key})
 
             def pause(why):
                 raise chain.StopRun(why)
             run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
-                                 gate=lambda: None, pause=pause, clock=clock,
-                                 charge=charged.append, remaining_s=lambda: 36 * 3600.0,
+                                 gate=lambda: None, pause=pause, clock=clock, tries=tries,
+                                 bind_try=lambda k: setattr(a, "try_key", k),
                                  scan=a.scan, journal=ec.journal_writer(root),
                                  reconcile=a.reconcile, close_attempt=a.close_attempt,
                                  select_endpoint=a.select_endpoint)
             final = run.write()
             self.assertTrue(final.endswith("DD0002"))
-            self.assertAlmostEqual(charged[0], 10060.0 - 5000.0)   # run time and downtime
+            self.assertEqual(tries.ledger.interval(key)["start"], iv["start"])   # its own start
+            self.assertIsNotNone(tries.ledger.interval(key)["end"])              # settled once
+            self.assertEqual(len(charged), 2)                     # that try, then the new one
             self.assertEqual(run.interrupted[0]["ran_s"], 1200.0)
             self.assertTrue(any(e.endswith("DD0001/DD0001") for e in run.evidence))
             self.assertFalse(os.path.exists(os.path.join(root, ec.INFLIGHT)))
 
     def test_crash_between_charge_and_close_charges_once(self):
-        from experiments.stg04_3d.driver import run as R
+        # settled in the ledger and the journal, then the driver died before the close: the
+        # record still names the try, whose stored end is reused; nothing is settled again
         with tempfile.TemporaryDirectory() as root:
             t = [10000.0]
 
             def clock():
                 t[0] += 60.0
                 return t[0]
-            led = R.Ledger(os.path.join(root, "ledger.json"), 36.0)
+            charged = []
+            tries = ft.make(clock, 36 * 3600.0, charges=charged)
+            key = tries.reserve()
+            iv = tries.begin(eo.DAY_S)
             att = os.path.join(root, "attempt-001")
             os.makedirs(att)
-
-            def make():
-                return ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
-                                       execute=FakeEnzo([[(2, 90, 30.0, "data")]]), clock=clock,
-                                       alive=lambda pid, b: False, group_alive=lambda pid: False,
-                                       marked=lambda m: [], file_time=lambda d, s: s)
-            a = make()
-            a._inflight(attempt=att, state="exited", started=5000.0, deadline=90000.0, pid=99)
-            led.charge(5000.0, key=att)                       # charged, then the driver died
-            used = led.used_s
+            a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
+                                execute=FakeEnzo([[(2, 90, 30.0, "data")]]), clock=clock,
+                                alive=lambda pid, b: False, group_alive=lambda pid: False,
+                                marked=lambda m: [], file_time=lambda d, s: s)
+            a._inflight(attempt=att, state="exited", started=iv["start"], deadline=iv["deadline"],
+                        pid=99, **{"try": key})
+            settled = tries.settle()                          # settled, then the driver died
+            charged.clear()
 
             def pause(why):
                 raise chain.StopRun(why)
             run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
-                                 gate=lambda: None, pause=pause, clock=clock, charge=led.charge,
-                                 remaining_s=led.remaining_s, scan=a.scan,
+                                 gate=lambda: None, pause=pause, clock=clock, tries=tries,
+                                 bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
                                  journal=ec.journal_writer(root), reconcile=a.reconcile,
                                  close_attempt=a.close_attempt, current_attempt=a.current_attempt,
-                                 keyed_charge=True, select_endpoint=a.select_endpoint)
+                                 select_endpoint=a.select_endpoint)
             run.write()
             self.assertEqual(len(run.interrupted), 1)
-            self.assertIn(att, led.keys)
-            self.assertEqual(led.keys.count(att), 1)          # not charged a second time
-            self.assertEqual(len(led.keys), 2)                # the new attempt, keyed too
-            self.assertLess(led.used_s - used, 600.0)         # only the new attempt was added
+            self.assertEqual(tries.ledger.interval(key), settled)   # its stored end, reused
+            self.assertEqual(sorted(tries.ledger.st["intervals"]), [key, "s1/try-1"])
+            self.assertEqual(len(charged), 1)                 # only the new try was settled
 
 
 class LaunchAndOwnership(unittest.TestCase):
@@ -803,34 +812,39 @@ class LaunchAndOwnership(unittest.TestCase):
                 a.reconcile()
 
     def test_journaled_final_is_reconciled_before_it_is_returned(self):
-        from experiments.stg04_3d.driver import run as R
+        # the final result journaled, the try still open (a cut before its settle): reconcile
+        # proves the launch gone and settles that try once; nothing relaunches
         with tempfile.TemporaryDirectory() as root:
-            led = R.Ledger(os.path.join(root, "ledger.json"), 36.0)
+            charged = []
+            tries = ft.make(lambda: 9000.0, 36 * 3600.0, charges=charged)
+            key = tries.reserve()
+            iv = tries.begin(eo.DAY_S)
             att = os.path.join(root, "attempt-001")
             os.makedirs(att)
             a = ec.Segment1Enzo(root, "/opt/enzo", 8, seg1_text(), PH, final_z=30.0,
                                 execute=FakeEnzo([]), clock=lambda: 9000.0,
                                 alive=lambda pid, b: False, group_alive=lambda pid: False,
                                 marked=lambda m: [], file_time=lambda d, s: s)
-            a._inflight(attempt=att, state="exited", started=5000.0, deadline=90000.0, pid=99)
+            a._inflight(attempt=att, state="exited", started=iv["start"], deadline=iv["deadline"],
+                        pid=99, **{"try": key})
             ec.journal_writer(root)({"resume": "x", "lineage": ["x"], "held": ["x"],
                                      "evidence": [], "pending": [], "rescan": False,
-                                     "final": "x", "interrupted": [], "seals": {}})
+                                     "final": "x", "interrupted": [], "seals": {},
+                                     "tries": dict(tries.state)})
             calls = []
             run = Segment1Runner(invoke=lambda *a_: calls.append(a_), verify=lambda n: True,
                                  delete=lambda n: True, gate=lambda: None, pause=None,
-                                 clock=lambda: 9000.0, charge=led.charge,
-                                 remaining_s=led.remaining_s, scan=a.scan,
+                                 clock=lambda: 9000.0, tries=tries, scan=a.scan,
                                  journal=ec.journal_writer(root), reconcile=a.reconcile,
-                                 close_attempt=a.close_attempt, current_attempt=a.current_attempt,
-                                 keyed_charge=True)
+                                 close_attempt=a.close_attempt, current_attempt=a.current_attempt)
+            tries.save = run._save
             ec.load_state(root, run)
             self.assertEqual(run.write(), "x")
             self.assertEqual(calls, [])                               # no relaunch
-            self.assertEqual(led.used_s, 4000.0)                      # charged once
+            self.assertEqual(len(charged), 1)                         # settled once
             self.assertFalse(os.path.exists(os.path.join(root, ec.INFLIGHT)))
             self.assertEqual(run.write(), "x")
-            self.assertEqual(led.used_s, 4000.0)
+            self.assertEqual(len(charged), 1)
 
 
 class AfterRelease(unittest.TestCase):
@@ -912,7 +926,7 @@ class StrayWorkers(unittest.TestCase):
                 raise chain.StopRun(why)
             run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
                                  gate=lambda: None, pause=pause, clock=lambda: 100.0,
-                                 charge=lambda s: None, remaining_s=lambda: 36 * 3600.0,
+                                 tries=ft.make(lambda: 100.0, 36 * 3600.0), bind_try=lambda k: setattr(a, "try_key", k),
                                  scan=a.scan, close_attempt=a.close_attempt,
                                  reconcile=a.reconcile, select_endpoint=a.select_endpoint)
             with self.assertRaises(chain.StopRun):              # containment: a pause, not a failure
@@ -963,21 +977,28 @@ class Ownership(unittest.TestCase):
                     refuse[0] -= 1
                     return False                     # e.g. a worker still listed: the marker stays
                 return a.close_attempt()
-        return Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
-                              gate=lambda: None, pause=pause, clock=clock,
-                              charge=led.charge, keyed_charge=True, remaining_s=led.remaining_s,
-                              scan=a.scan, journal=ec.journal_writer(root), reconcile=a.reconcile,
-                              close_attempt=close, current_attempt=a.current_attempt,
-                              select_endpoint=a.select_endpoint)
+        from experiments.stg04_3d.driver.tries import Tries
+        tries = Tries(led, "T2:test", "s1")      # a controller's own view of the one ledger
+        run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
+                             gate=lambda: None, pause=pause, clock=clock, tries=tries,
+                             bind_try=lambda k: setattr(a, "try_key", k),
+                             scan=a.scan, journal=ec.journal_writer(root), reconcile=a.reconcile,
+                             close_attempt=close, current_attempt=a.current_attempt,
+                             select_endpoint=a.select_endpoint)
+        tries.save = run._save
+        return run
 
     def setUp(self):
-        from experiments.stg04_3d.driver import run as R
         self.root = tempfile.mkdtemp()
         self.t = [10000.0]
-        self.led = R.Ledger(os.path.join(self.root, "ledger.json"), 36.0)
+        self.led = ft.make(self.clock, 36 * 3600.0, path=os.path.join(self.root, "ledger.json")).ledger
+
+    def keys(self):
+        return sorted(self.led.st["intervals"])
 
     def tearDown(self):
         import shutil
+        self.led.close()
         shutil.rmtree(self.root)
 
     def clock(self):
@@ -1020,18 +1041,19 @@ class Ownership(unittest.TestCase):
                     run.write()
                 self.assertIn("still open", str(e.exception))
                 self.assertEqual(asked, [])                              # no preflight
-                self.assertEqual((self.led.used_s, self.led.keys), (0.0, []))
+                self.assertEqual((self.led.used_s(), self.keys()), (0.0, []))   # no try reserved
                 self.assertEqual(open(os.path.join(self.root, ec.INFLIGHT)).read(), before)
                 self.assertEqual(self.attempts(), ["attempt-001"])
 
-    def test_a_preflight_refusal_with_no_record_is_charged_unkeyed(self):
+    def test_a_preflight_refusal_with_no_record_is_settled_under_its_try(self):
         a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
         run = self.runner(self.root, a, self.led, self.clock)
         run.gate = lambda: (_ for _ in ()).throw(chain.StopRun("no space"))
         with self.assertRaises(chain.StopRun):
             run.write()
-        self.assertGreater(self.led.used_s, 0.0)                         # the preflight's own time
-        self.assertEqual(self.led.keys, [])                              # under no attempt's key
+        self.assertGreater(self.led.used_s(), 0.0)                       # the preflight's own time
+        self.assertEqual(self.keys(), ["s1/try-0"])                      # under its reserved try
+        self.assertIsNotNone(self.led.interval("s1/try-0")["end"])       # settled, zero launches
         self.assertEqual(self.attempts(), [])
 
     def test_a_failed_launch_whose_close_is_refused_keeps_both(self):
@@ -1045,17 +1067,17 @@ class Ownership(unittest.TestCase):
         cut = a.current_attempt()
         self.assertTrue(cut.endswith("attempt-001"))
         self.assertTrue(any("DD9999" in x for x in run.evidence))        # its evidence kept
-        self.assertEqual(self.led.keys, [cut])
-        used = self.led.used_s
+        self.assertEqual(self.keys(), ["s1/try-0"])
+        used = self.led.used_s()
         with self.assertRaises(chain.StopRun) as e:                      # recovery, still refused
             run.write()
         self.assertIn("could not be closed", str(e.exception))
         self.assertEqual(self.attempts(), ["attempt-001"])               # no launch over it
-        self.assertEqual(self.led.used_s, used)                          # no second debit
+        self.assertEqual(self.led.used_s(), used)                        # no second debit
         final = run.write()                                              # the close now confirms
         self.assertTrue(final.endswith("DD0002"))
         self.assertEqual(self.attempts(), ["attempt-001", "attempt-002"])
-        self.assertEqual(self.led.keys.count(cut), 1)
+        self.assertEqual(self.keys(), ["s1/try-0", "s1/try-1"])
 
     def test_a_refused_close_after_a_launch_pauses_and_hands_on_nothing(self):
         a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
@@ -1065,14 +1087,14 @@ class Ownership(unittest.TestCase):
             run.write()                                            # the endpoint is promoted, then
         self.assertIn("could not be closed", str(e.exception))     # its close does not confirm
         self.assertIsNotNone(a.current_attempt())
-        used = self.led.used_s
+        used = self.led.used_s()
         self.assertGreater(used, 0.0)
         again = ec.load_state(self.root, self.runner(self.root, self.make(self.root, [], self.clock),
                                                      self.led, self.clock))
         final = again.write()                                      # reconciled, charged once, closed
         self.assertTrue(final.endswith("DD0002"))
         self.assertIsNone(a.current_attempt())
-        self.assertEqual(self.led.used_s, used)                    # no second debit under its key
+        self.assertEqual(self.led.used_s(), used)                  # no second debit under its key
         self.assertEqual(self.attempts(), ["attempt-001"])         # no new launch
 
     def test_a_refused_close_on_recovery_pauses_before_any_launch(self):
@@ -1081,16 +1103,20 @@ class Ownership(unittest.TestCase):
         d1 = os.path.join(att, "DD0001")
         os.makedirs(d1)
         open(os.path.join(d1, "DD0001.cpu0000"), "w").close()
-        a._inflight(attempt=att, state="running", started=5000.0, deadline=90000.0, pid=99)
         run = self.runner(self.root, a, self.led, self.clock, refuse=[1])
+        key = run.tries.reserve()                  # a cut after the record named its begun try
+        iv = run.tries.begin(eo.DAY_S)
+        a._inflight(attempt=att, state="running", started=iv["start"], deadline=iv["deadline"],
+                    pid=99, **{"try": key})
         with self.assertRaises(chain.StopRun) as e:
             run.write()
         self.assertIn("could not be closed", str(e.exception))
         self.assertEqual(self.attempts(), ["attempt-001"])         # nothing launched over it
         self.assertEqual(a.current_attempt(), att)
-        used = self.led.used_s
+        self.assertIsNotNone(self.led.interval(key)["end"])        # settled once its launch was proved gone
+        settled = self.led.interval(key)
         final = ec.load_state(self.root, self.runner(self.root, a, self.led, self.clock)).write()
         self.assertTrue(final.endswith("DD0002"))
         self.assertEqual(self.attempts(), ["attempt-001", "attempt-002"])
-        self.assertGreater(self.led.used_s, used)                  # only the new attempt's time
-        self.assertEqual(len([k for k in self.led.keys if k.endswith("attempt-001")]), 1)
+        self.assertEqual(self.led.interval(key), settled)          # its stored end, reused
+        self.assertEqual(self.keys(), ["s1/try-0", "s1/try-1"])    # and only the new try added

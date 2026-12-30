@@ -895,3 +895,52 @@ backdating, no fresh caps after work starts, no migration. Production stays clos
   and the controller agreeing on the deadline, and a new boot without a trusted wall refused;
 - `admit` refusing a settled, foreign or expired key before any process; a v2 ledger refused
   before any effect; the ledger lock released on builder exceptions and on teardown.
+
+## W2a as built: segment 1 on ledger v3 (after Dots' 19:24 UTC acceptance of the revised W2 design)
+
+W2 is built in two halves, each reviewed on its own: W2a, segment 1 (every role's segment-1
+runner, the T3 builder and T1's chunk checks); W2b, segment 2, the worker and the in-process
+analysis tries. Until W2b, `_segment2` still uses the amount ledger; production stays closed.
+
+- **`driver/tries.py` (new).** `Tries(ledger, owner, prefix, state, save)`: `reserve` (the sequence
+  advances and the key is journaled before anything else), `begin(cap)` (the ledger's begin, no
+  `start`; its returned start and deadline journaled), `left`, `admit`, `settle`, and `recover(record
+  key, record)` with the states of the revised design: reserved with no interval is voided;
+  reserved with an interval is copied in; begun with no record is settled (never launched); a
+  record naming the open try is `owned` (the caller settles it after reconcile's proof); a record
+  naming a try the journal has already settled reuses its stored end; a record with no key, another
+  key, an unknown key, another owner, a journaled start or deadline other than the ledger's, or a
+  malformed sequence is a `StopRun`. Every `LedgerError` becomes a `StopRun`.
+- **`ledger.projection()` and `ledger.project(anchor)` (new).** The controller's current anchor,
+  read only, and a child's reading from it (`wall0 + BOOTTIME - boot0`); another boot, a bad
+  anchor or a boot clock behind it is a `LedgerError`. The worker gate's use of it is W2b.
+- **Segment 1.** `Segment1Runner` takes `tries` (and `bind_try`) in place of `charge`,
+  `remaining_s`, `keyed_charge` and `defer_charge`. Each loop reserves and begins one try before
+  its preflight; the attempt deadline is the interval's; `_attempt` uses `left()` and admits before
+  `invoke`; the legacy `remaining_s() - (clock() - t0)` is gone. Every outcome but a containment
+  pause settles the try once (a refusal before launch included); a containment pause leaves it
+  open. `_reconcile` reconciles the actual in-flight record first, then `recover`s against it. The
+  journal carries `tries`; the adapter writes `try` into each in-flight record and reconcile
+  returns it.
+- **The T3 builder.** `run_ledger` makes the v3 ledger after admission (run = {nonce, role}, the
+  manifest's budget), closed with the run by `Run.close`; a production run refuses any clock but
+  the host's, a fixture's clock drives both ledger clocks. The runner, adapter and verifier clock
+  is `ledger.now`. Every launch and reload goes through `admitted`, which caps its timeout by
+  `admit`.
+- **T1's chunk checks** (`t1/real_dump.py`): the same runner wiring, one ledger per driver process
+  (closed before its reopen), the interrupted leg dying before its settle; `reopened_once` now
+  checks that the record and the journal name the same open try, the reopen adds no key, that try
+  is settled once with its own start and an end inside the reopen, and a second reopen changes no
+  interval.
+
+Tests: `test_tries.py` (sequence, admit refusals, a synthetic overlap counted once, every recovery
+state, the projection under a same-boot wall jump both ways, a child on another boot, a new boot
+with no trusted wall); `test_run_wiring.T3Ledger` (each try one journaled interval named by its
+attempt record, the manifest's run and budget, the ledger's lock released with the run, a
+version-2 ledger refused before any effect, the lock released when the builder fails, a
+production clock refused); every segment-1 test moved to real ledgers (`fixture_tries.make`), the
+recovery tests rewritten as cuts after the in-flight record, after a settle and after a journaled
+final; T1's interrupted, wrong-key, wrong-time and non-durable cases rewritten on v3.
+
+Also: `test_run_wiring`'s `load_tests` listed only four classes, so the production-shaped T2b
+tests you accepted at 19:14 UTC were not collected by discovery until now. They are now, and pass.

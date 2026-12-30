@@ -130,51 +130,62 @@ class Chunks(Fixture):
         d = out["legs"]["interrupted"]
         self.assertTrue(d["stopped"].startswith("Died"))
         reo, again = d["reopen"], d["reopen_again"]
-        oid = reo["open_attempt"]
-        self.assertTrue(oid and oid.endswith("attempt-002"))          # the second launch, never charged
+        oid, key = reo["open_attempt"], reo["open_try"]
+        self.assertTrue(oid and oid.endswith("attempt-002"))          # the second launch, never settled
+        self.assertEqual(key, "s1/try-1")                              # its record names its try
+        self.assertEqual(reo["journal_open_try"], key)                 # which the journal holds open
         self.assertEqual(reo["keys_before"], d["first_process_keys"])
-        self.assertEqual(len(reo["keys_before"]), 1)
-        self.assertNotIn(oid, reo["keys_before"])
-        self.assertEqual(reo["keys_after"], reo["keys_before"] + [oid])
-        self.assertEqual([i["attempt"] for i in reo["interrupted"]], [oid])
-        self.assertAlmostEqual(reo["used_s_after"] - reo["used_s_before"], reo["interrupted"][0]["charge_s"])
+        self.assertEqual(reo["keys_before"], ["s1/try-0", "s1/try-1"])
+        self.assertIsNone(reo["intervals_before"][key]["end"])         # open in the ledger, its start fixed
+        self.assertEqual(reo["keys_after"], reo["keys_before"])        # no new try
+        iv = reo["intervals_after"][key]
+        self.assertEqual(iv["start"], reo["intervals_before"][key]["start"])
+        self.assertTrue(reo["t_reopen"] <= iv["end"] <= reo["t_done"])  # settled once, on the reopen
+        self.assertEqual([(i["attempt"], i["try"]) for i in reo["interrupted"]], [(oid, key)])
         self.assertIsNotNone(reo["final_from_journal"])
         self.assertEqual(reo["final"], reo["final_from_journal"])
         self.assertEqual((reo["new_invocations"], reo["enzo_s"], reo["inflight_left"]), (0, [], None))
         # a second reopen over the completed ledger changes nothing
-        self.assertEqual((again["open_attempt"], again["interrupted"], again["new_invocations"]),
-                         (None, reo["interrupted"], 0))
-        self.assertEqual((again["keys_after"], again["used_s_after"]), (reo["keys_after"], reo["used_s_after"]))
+        self.assertEqual((again["open_attempt"], again["journal_open_try"], again["interrupted"],
+                          again["new_invocations"]), (None, None, reo["interrupted"], 0))
+        self.assertEqual(again["intervals_after"], reo["intervals_after"])
         self.assertTrue(out["cap"]["interrupted_charged_once_and_not_relaunched"])
 
-    def test_a_reconciliation_charged_under_another_key_fails_though_the_count_matches(self):
-        from experiments.stg04_3d.driver import run as drun
+    def _faulty(self, settle):
+        """A ledger whose settle of the interrupted leg's open try (s1/try-1) is replaced."""
+        from experiments.stg04_3d.driver import ledger as lg
 
-        class Rekeyed(drun.Ledger):
-            def charge(self, s, key=None):
-                if key is not None and key.endswith("attempt-002"):
-                    key = key + "-wrong"
-                return super().charge(s, key=key)
-        out = self.checks(ledger_of=lambda root, budget_s: Rekeyed(os.path.join(root, "ledger.json"),
-                                                                     budget_s / 3600.0))
-        reo = out["legs"]["interrupted"]["reopen"]
-        self.assertEqual(len(reo["keys_after"]), len(out["legs"]["interrupted"]["launches"]))   # same count
+        class Faulty(lg.Ledger):
+            def settle(self, key, owner, end=None):
+                if key == "s1/try-1" and os.path.basename(os.path.dirname(self.path)).startswith("interrupted"):
+                    return settle(self, super(), key, owner, end)
+                return super().settle(key, owner, end)
+        return lambda root, budget_s: Faulty(os.path.join(root, "ledger.json"), budget_s,
+                                             run={"nonce": "c" * 32, "role": "T1"}, wall=lambda: self.t[0],
+                                             boottime=lambda: self.t[0], boot_id=lambda: "t1-clock")
+
+    def test_a_reconciliation_charged_under_another_key_fails_though_the_count_matches(self):
+        # another key is settled in the open try's place: the try the record names stays open
+        def rekeyed(led, base, key, owner, end):
+            base.begin(key + "-wrong", owner, 1.0)
+            return base.settle(key + "-wrong", owner, end)
+        out = self.checks(ledger_of=self._faulty(rekeyed))
         self.assertFalse(out["cap"]["interrupted_charged_once_and_not_relaunched"])
         self.assertFalse(out["cap"]["verdict"])
 
     def test_a_reconciliation_charging_the_wrong_time_fails(self):
-        from experiments.stg04_3d.driver import run as drun
-
-        class Short(drun.Ledger):
-            def charge(self, s, key=None):
-                return super().charge(s / 2 if key and key.endswith("attempt-002") else s, key=key)
-        out = self.checks(ledger_of=lambda root, budget_s: Short(os.path.join(root, "ledger.json"), budget_s / 3600.0))
+        # settled at its own start (no time), not at the reopen that proved it gone
+        def short(led, base, key, owner, end):
+            return base.settle(key, owner, led.st["intervals"][key]["start"])
+        out = self.checks(ledger_of=self._faulty(short))
         self.assertFalse(out["cap"]["interrupted_charged_once_and_not_relaunched"])
 
     def test_without_a_durable_ledger_the_cap_check_fails(self):
-        out = self.checks(ledger_of=lambda root, budget_s: __import__(
-            "experiments.stg04_3d.driver.run", fromlist=["Ledger"]).Ledger(
-                os.path.join(root, f"ledger-{len(os.listdir(root))}.json"), budget_s / 3600.0))
+        from experiments.stg04_3d.driver import ledger as lg
+        out = self.checks(ledger_of=lambda root, budget_s: lg.Ledger(
+            os.path.join(root, f"ledger-{len(os.listdir(root))}.json"), budget_s,
+            run={"nonce": "c" * 32, "role": "T1"}, wall=lambda: self.t[0], boottime=lambda: self.t[0],
+            boot_id=lambda: "t1-clock"))
         self.assertFalse(out["cap"]["interrupted_charged_once_and_not_relaunched"])
         self.assertFalse(out["cap"]["verdict"])
 

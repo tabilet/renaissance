@@ -11,7 +11,9 @@ Before every chunk invocation, the first, each scheduled restart and each retry 
 - the driver's segment-1 write gate compares measured free space with the next write at its
   frozen size, every later reserve, the stops' reserve and 20 GB. Files still on the volume count
   as used: a deletion that is not confirmed keeps its file held, and nothing is credited as freed.
-Every invocation's wall time, a failed one's included, is charged once to that ledger.
+Every invocation is one try of the run's version-3 ledger (driver/tries.py): reserved and begun
+before its preflight, its fixed deadline the attempt's only bound, admitted before the launch and
+settled once in every path, a failed one's included.
 
 After each chunk every dump is verified, with one retry (the plan's check rule, §3). A dump that
 fails twice is evidence: it is kept, never released, and the chunk counts as a failure. A chunk
@@ -40,6 +42,11 @@ from dataclasses import dataclass, field
 
 from experiments.stg04_3d.driver import chain
 from experiments.stg04_3d.driver import enzo_output as eo
+
+
+def json_state(x):
+    import json
+    return json.loads(json.dumps(x))
 
 
 class OpenAttempt(chain.StopRun):
@@ -74,17 +81,14 @@ class Segment1Runner:
     delete: object             # name -> bool, True only when the deletion is confirmed
     gate: object               # () -> None, raises chain.StopRun when space is short
     pause: object              # (why) -> raises chain.StopRun after recording why
-    clock: object              # () -> wall seconds
-    charge: object             # (seconds) -> None, the driver's elapsed-time ledger; may stop
-    remaining_s: object        # () -> seconds left on that ledger
+    clock: object              # () -> the ledger's coordinate (its controller's now)
+    tries: object              # tries.Tries over the run's ledger: one keyed interval per try
     scan: object = None        # () -> names of segment-1 files on the volume (after a crash)
     journal: object = None     # (state dict) -> None, persists the bookkeeping on disk
-    reconcile: object = None   # () -> None or {"charge_s", ...}: an attempt left open by a crash
+    reconcile: object = None   # () -> None or {"attempt", "try", ...}: an attempt left open by a crash
     close_attempt: object = None   # () -> None, once an attempt is recorded and charged
     current_attempt: object = None  # () -> the open attempt's id, the key of its charge
-    defer_charge: object = None    # (t0) -> None: keep the runner's start on the open record when
-                                   # a containment pause defers the charge to reconcile
-    keyed_charge: bool = False     # charge(seconds, key=...) -> False when that key was charged
+    bind_try: object = None    # (key) -> None: the adapter names the try in its in-flight record
     select_endpoint: object = None  # (verified names at the final z) -> the canonical one
     seal: object = None        # (name) -> the dump's immutable seal digest (driver/dump_seal)
     check_seal: object = None  # (name, digest) -> problems restarting from it now; [] is fine
@@ -114,13 +118,18 @@ class Segment1Runner:
             if not self._close_confirmed():
                 self.pause("an earlier segment-1 attempt's in-flight record is still open; it must be "
                            "reconciled and closed before another attempt starts")
-            t0 = self.clock()                             # the attempt starts at preflight
-            self.deadline = t0 + max(0.0, self.remaining_s())   # setup, Enzo, every reload
+            # one try: reserved and begun before its preflight; its fixed deadline bounds setup,
+            # Enzo and every reload, and is never recomputed after work starts (W2)
+            key = self.tries.reserve()
+            iv = self.tries.begin(self.limit_s)
+            self.deadline = iv["deadline"]
+            if self.bind_try is not None:
+                self.bind_try(key)
             err = None
             try:
-                self._attempt(t0)
-            except OpenAttempt:
-                raise                                     # refused before launch: no charge, no close
+                if iv["cap_s"] <= 0:
+                    self.pause("no time left on the run's budget for another segment-1 chunk")
+                self._attempt(iv)
             except BaseException as e:                    # a failure, a stop or a crash: settled below
                 err = e
             # this attempt's own record, if it got as far as making one (none was open before it)
@@ -128,24 +137,19 @@ class Segment1Runner:
             try:
                 owned = self.current_attempt() if self.current_attempt is not None else None
             except Exception as w:
-                if pause:                                 # the pause stands: nothing charged or closed
+                if pause:                                 # the pause stands: nothing settled or closed
                     raise chain.CleanupIncomplete(f"{err} (its attempt could not be read: {w})") from err
                 raise
             if pause:
-                # containment: nothing is charged or closed now; the record keeps this attempt's
-                # start, and reconcile, once it proves the launch gone, charges the whole interval
-                # once under the attempt's key (Dots, Dec 27 08:12 UTC, item 2). A failed write
-                # here leaves the pause standing, uncharged (Dots, 08:57 UTC)
-                # The typed pause alone prohibits a debit or close: with no attempt found, nothing
-                # is charged unkeyed either (Dots, 09:17 UTC)
+                # containment: the try stays open in the ledger with its own start; reconcile,
+                # once it proves the launch gone, settles it once (Dots, Dec 27 08:12 UTC, item 2).
+                # With no attempt found, the typed pause alone still settles nothing (09:17 UTC)
                 try:
-                    if self.defer_charge is not None and owned is not None:
-                        self.defer_charge(t0)
                     self._save()
                 except Exception as w:
-                    raise chain.CleanupIncomplete(f"{err} (its deferral could not be recorded: {w})") from err
+                    raise chain.CleanupIncomplete(f"{err} (its notes could not be recorded: {w})") from err
                 raise err
-            self._charge(t0, owned)                       # once, in every path; preflight alone unkeyed
+            self._settle()                                # once, in every path, preflight included
             closed = self._close() if (owned is not None or self.current_attempt is None) else True
             if not closed:
                 why = (f"the segment-1 attempt {owned} could not be closed: its processes may still "
@@ -172,32 +176,33 @@ class Segment1Runner:
         return self.current_attempt is None or self.current_attempt() is None
 
     def _reconcile(self):
-        """An attempt a crash left open (the driver's own process died with Enzo running or
-        just after): if its process still runs, reconcile raises StopRun; otherwise its run time
-        and the downtime since are charged now, and every file is rescanned before a new chunk."""
-        if self.reconcile is None:
-            return
-        found = self.reconcile()
+        """A try a cut left open. The actual in-flight record is reconciled first (if its process
+        still runs, reconcile raises StopRun); then the journal's open try is brought to a known
+        state against that record and the ledger (tries.Tries.recover): a try the record names is
+        settled now that its launch is proved gone, a begun try with no record was never launched
+        and is settled, a settled one keeps its stored end. Every file is rescanned before a new
+        chunk."""
+        found = self.reconcile() if self.reconcile is not None else None
+        r = self.tries.recover(found.get("try") if found else None, record=bool(found))
         if found:
             if found["attempt"] not in [i.get("attempt") for i in self.interrupted]:
                 self.interrupted.append(found)            # recorded once per attempt id
             self.rescan = True
             self._save()
-            self._pay(found["charge_s"], found["attempt"])
-            self._save()
-            if not self._close():                         # only after it is saved and charged
-                self.pause(f"the attempt {found['attempt']} could not be closed: its processes may "
-                           "still run or cannot all be listed; its record stays open")
+        if r == "owned":
+            self._settle()
+        elif isinstance(r, dict):
+            self.charged_s += r["end"] - r["start"]
+        if found and not self._close():                   # only after it is saved and settled
+            self.pause(f"the attempt {found['attempt']} could not be closed: its processes may "
+                       "still run or cannot all be listed; its record stays open")
 
-    def _attempt(self, t0):
+    def _attempt(self, iv):
         self._recover()
-        if self.remaining_s() <= 0:
-            self.pause("no time left on the run's budget for another segment-1 chunk")
         self.gate()                                       # before every invocation and retry
-        left = self.remaining_s() - (self.clock() - t0)   # preflight counts too
-        if left <= 0:
-            self.pause("no time left on the run's budget after the segment-1 checks")
-        interval = min(self.limit_s, left)
+        interval = min(self.limit_s, self.tries.left())   # what is left of the try's fixed bound
+        if interval <= 0:
+            self.pause("no time left on the try's bound after the segment-1 checks")
         if self.resume is not None and self.check_seal is not None:
             # the dump restarted is the one sealed when it was promoted, byte for byte, with
             # nothing added or removed (the manifest/SEAL item); otherwise nothing launches
@@ -206,6 +211,7 @@ class Segment1Runner:
                 self.pause(f"the resume dump {self.resume} no longer matches its seal: "
                            f"{'; '.join(bad)}")
         known = set(self.held) | set(self.evidence)
+        interval = min(interval, self.tries.admit())      # the ledger's launch gate (W2)
         launch = self.clock()
         self.invocations += 1
         try:
@@ -339,21 +345,11 @@ class Segment1Runner:
                 pass
         return False
 
-    def _pay(self, seconds, key):
-        """One charge to the ledger, counted in charged_s first (the ledger may stop the run).
-        With a keyed ledger a key already charged is not charged again (the attempt was charged
-        before a crash) and is not counted."""
-        if self.keyed_charge and key is not None:
-            if self.charge(seconds, key=key) is not False:
-                self.charged_s += seconds
-            return
-        self.charged_s += seconds
-        self.charge(seconds)
-
-    def _charge(self, t0, key=None):
-        wall = self.clock() - t0
-        self._pay(wall, key)
-        return wall
+    def _settle(self):
+        """The open try settled now, once; its length counted in charged_s."""
+        iv = self.tries.settle()
+        self.charged_s += iv["end"] - iv["start"]
+        return iv
 
     def _recover(self):
         """Bookkeeping an earlier attempt could not finish: anything still pending, and the
@@ -389,7 +385,7 @@ class Segment1Runner:
                           "held": list(self.held), "evidence": list(self.evidence),
                           "pending": list(self.pending), "rescan": self.rescan,
                           "final": self.final, "interrupted": list(self.interrupted),
-                          "seals": dict(self.seals)})
+                          "seals": dict(self.seals), "tries": json_state(self.tries.state)})
 
     def _release(self, keep):
         """Delete every verified held dump but the resume point; one not confirmed stays held.

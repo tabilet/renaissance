@@ -70,7 +70,7 @@ JOURNAL = "journal.json"
 INFLIGHT = "inflight.json"
 ATTEMPT_ENV = "STG04_ATTEMPT"
 STATE_FIELDS = ("resume", "lineage", "held", "evidence", "pending", "rescan", "final", "interrupted",
-                "seals")
+                "seals", "tries")
 Z_RTOL = 1e-6
 TIMEOUT_RC = 124
 STRAY_RC = 86                  # Enzo's leader exited but left processes of its group running
@@ -465,6 +465,7 @@ class Segment1Enzo:
         self.session_members = session_members
         self.run_nonce = None                  # the run's manifest nonce, set by its builder
         self.ic_inventory = None               # {name: SHA-256}: the run's bound initial conditions
+        self.try_key = None                    # the runner's ledger try this attempt runs under (W2)
         self.deadline = deadline      # () -> the attempt's absolute deadline, or None
         # (invocation index) -> a pinned StopCPUTime in seconds, or None for the budget's own;
         # T1's HS-23 split legs only (source notes §34)
@@ -733,7 +734,8 @@ class Segment1Enzo:
                        ran_s=max(0.0, last - started), down_s=max(0.0, now - last),
                        charge_s=max(0.0, now - begun))
             _atomic_json(p, rec)
-        return {k: rec[k] for k in ("attempt", "state_found", "ran_s", "down_s", "charge_s")}
+        return {**{k: rec[k] for k in ("attempt", "state_found", "ran_s", "down_s", "charge_s")},
+                "try": rec.get("try")}
 
     def _fresh_attempt(self):
         n = 1 + max([int(m.group(1)) for d in os.listdir(self.root)
@@ -795,7 +797,8 @@ class Segment1Enzo:
             end = min(end, self.deadline())
         self._inflight(attempt=d, state="starting", started=started,
                        deadline=end, pid=None, resume=resume, interval_s=interval,
-                       **({"run": self.run_nonce} if self.run_nonce else {}))
+                       **({"run": self.run_nonce} if self.run_nonce else {}),
+                       **({"try": self.try_key} if self.try_key else {}))
         links = []
         before = None
         if resume is None:
@@ -1233,5 +1236,12 @@ def load_state(root, runner):
         raise ValueError(f"journal lacks {sorted(missing)}")
     for k in STATE_FIELDS:
         v = st[k]
+        if k == "tries":                  # the runner's try sequence, checked whole (W2)
+            from experiments.stg04_3d.driver.tries import Tries
+            if runner.tries is None:      # a read-only view of the journal: no ledger to act on
+                runner.journaled_tries = Tries._checked(v)
+            else:
+                runner.tries.state = Tries._checked(v)
+            continue
         setattr(runner, k, list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v)
     return runner

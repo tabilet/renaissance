@@ -345,11 +345,45 @@ class Run:
 
     def close(self):
         from experiments.stg04_3d.driver import launch_env
+        led, self.ledger = getattr(self, "ledger", None), None
+        if led is not None:                       # the ledger's lock goes with the run's (W2)
+            led.close()
         if self in _ADMITTED:
             _ADMITTED.remove(self)
             launch_env.unbind()
             enzo_chunk.BOUND_LAUNCHER[:] = []
         self.lock.close()
+
+
+def run_ledger(run, role, clock, fixture):
+    """The run's version-3 ledger (driver/ledger.py), bound to its manifest's nonce, role and
+    budget, its lock closed with the run's. Its coordinate is the run's one clock: a production
+    run takes the host's (wall time anchored to CLOCK_BOOTTIME) and refuses any other; a fixture
+    may give its own clock, which then drives both the ledger's wall and boot readings."""
+    from experiments.stg04_3d.driver import ledger as lg
+    if fixture:
+        kw = {} if clock is time.time else {"wall": clock, "boottime": clock, "boot_id": lambda: "fixture-boot"}
+    elif clock is not time.time:
+        raise ValueError("a production run's clock is its ledger's; no other clock is taken")
+    else:
+        kw = {}
+    try:
+        led = lg.Ledger(os.path.join(run.out, LEDGER), run.manifest["plan"]["budget_s"],
+                        run={"nonce": run.nonce, "role": role}, **kw)
+    except lg.LedgerError as e:
+        raise chain.StopRun(f"the run's ledger: {e}") from e
+    run.ledger = led
+    return led
+
+
+def admitted(tries, execute):
+    """An executor whose every launch is first admitted under the open try (ledger.admit): its
+    timeout is capped by the try's remaining bound, and a refusal is a StopRun before the launch."""
+    def run_(argv, cwd, timeout=None, on_start=None, **k):
+        left = tries.admit()
+        return execute(argv, cwd, timeout=left if timeout is None else min(timeout, left), on_start=on_start, **k)
+    run_.__wrapped__ = getattr(execute, "__wrapped__", execute)
+    return run_
 
 
 class Guarded:
@@ -480,12 +514,15 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
 def _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, enzo_text, measure,
               clock, ic_dir, h5py, write_check, readback_approval, schema_kw, free_bytes, alive,
               binary_sha256, memory_plan):
-    execute = run.guard(execute, launch=True)     # every launch and reload: the run, its executables
-    h5 = h5py or _h5py()
+    from experiments.stg04_3d.driver.tries import Tries
+    ledger = run_ledger(run, role, clock, run.fixture)    # before any directory or journal (W2)
+    clock = ledger.now                            # the one coordinate: every deadline and interval
+    tries = Tries(ledger, f"{role}:{run.nonce}", "s1")
+    execute = admitted(tries, run.guard(execute, launch=True))   # every launch and reload: admitted,
+    h5 = h5py or _h5py()                                         # then the run and its executables
     verdicts = []
     seg = os.path.join(out, "segment1")
     os.makedirs(seg, exist_ok=True)
-    ledger = Ledger(os.path.join(out, LEDGER), BUDGET_H[role], identity=role)
     stops = gates.StopPlan(1, cpu_dumps)
     gate, need = segment1_gate(sizes, stops, measure, out)
     extra = {} if alive is None else {"alive": alive, "group_alive": lambda pid: False,
@@ -555,19 +592,19 @@ def _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, 
     adapter.run_nonce = run.nonce
     g_ = run.guard
     runner = Segment1Runner(invoke=g_(adapter.invoke), verify=g_(verify_and_keep), delete=g_(delete), gate=gate,
-                            pause=pause, clock=clock, charge=g_(ledger.charge),
-                            remaining_s=ledger.remaining_s, scan=adapter.scan,
+                            pause=pause, clock=clock, tries=tries, scan=adapter.scan,
                             journal=g_(enzo_chunk.journal_writer(seg)), limit_s=limit,
                             one_chunk=True, reconcile=g_(adapter.reconcile),
                             close_attempt=g_(adapter.close_attempt),
-                            current_attempt=adapter.current_attempt, defer_charge=g_(adapter.defer_charge),
-                            keyed_charge=True,
+                            current_attempt=adapter.current_attempt,
+                            bind_try=lambda k: setattr(adapter, "try_key", k),
                             select_endpoint=adapter.select_endpoint,
                             seal=g_(lambda n: adapter.seal(n, verified_hashes.get(n))),
                             check_seal=adapter.check_seal)
     holder.append(runner)
+    tries.save = runner._save                     # the try sequence is journaled with the runner
     enzo_chunk.load_state(seg, runner)
-    return runner, {"run": run, "adapter": adapter, "ledger": ledger, "stops": stops, "gate_need_gb": need,
+    return runner, {"run": run, "adapter": adapter, "ledger": ledger, "tries": tries, "stops": stops, "gate_need_gb": need,
                     "pauses": pauses, "verdicts": verdicts, "write_check": write_check,
                     "readback_approval": readback_approval}
 
