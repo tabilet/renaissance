@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 
 from experiments.stg04_3d.driver import chain, enzo_chunk as ec, enzo_output as eo, launch_env as le
@@ -37,7 +38,8 @@ class T3Order(unittest.TestCase):
         args.update(kw)
         out = args.pop("out", self.out)
         text = args.pop("text", self.text)
-        return R.build_runner("T3", out, "/enzo", args.pop("ranks", 8), self.ph, tv.T3.SIZES, 3, crash,
+        binary = args.pop("binary", "/enzo")
+        return R.build_runner("T3", out, binary, args.pop("ranks", 8), self.ph, tv.T3.SIZES, 3, crash,
                               text, **args)
 
     def test_the_lock_and_manifest_come_first_and_the_lock_is_held(self):
@@ -142,6 +144,60 @@ class T3Order(unittest.TestCase):
             f.write("y")
         with self.assertRaises(run_id.RunIdError):
             self.build()
+
+    def test_a_changed_initial_condition_after_admission_stops_before_any_launch(self):
+        for name, spoil in (("added", lambda: open(os.path.join(self.ics, "Extra"), "w").close()),
+                            ("replaced", lambda: open(os.path.join(self.ics, "GridDensity"), "w").write("y"))):
+            with self.subTest(name):
+                R.close_admitted()
+                shutil.rmtree(self.top)
+                self.setUp()
+                runner, ctx = self.build()
+                spoil()
+                with self.assertRaises(chain.StopRun) as e:
+                    runner.write()
+                self.assertNotIsInstance(e.exception, chain.Failure)
+                self.assertIn("initial condition", str(e.exception))
+                self.assertEqual(self.calls, [])                 # nothing launched
+                staged = [os.path.join(dp, f) for dp, _, fs in os.walk(self.out) for f in fs if f == "GridDensity"]
+                self.assertEqual(staged, [])                     # and nothing left staged
+                R.close_run(ctx)
+
+    def test_the_build_is_bound_and_launched_by_its_real_path(self):
+        real = os.path.join(self.top, "enzo.exe")
+        with open(real, "w") as f:
+            f.write("build")
+        os.symlink(real, os.path.join(self.top, "enzo-link"))
+        cwd = os.getcwd()
+        os.chdir(self.top)
+        try:
+            h = ec.sha256(real)
+            runner, ctx = self.build(binary_sha256=h, binary="enzo-link",
+                                     memory_plan=tv.t3_memory(binary_sha256=h))
+        finally:
+            os.chdir(cwd)
+        self.assertEqual(ctx["run"].binary, os.path.realpath(real))
+        R.close_run(ctx)
+
+    def test_the_time_spent_hashing_comes_out_of_the_launch_timeout(self):
+        runner, ctx = self.build()
+        got = []
+        real = ec.sha256
+
+        def slow(p, *a, **k):
+            time.sleep(0.02)
+            return real(p, *a, **k)
+        ec.sha256 = slow
+        try:
+            g = ctx["run"].guard(lambda *a, timeout=None, **k: got.append(timeout), launch=True)
+            g(timeout=100.0)
+            self.assertLess(got[0], 100.0 - 0.02)
+            with self.assertRaises(chain.Failure):              # nothing left: no launch at all
+                g(timeout=0.01)
+            self.assertEqual(len(got), 1)
+        finally:
+            ec.sha256 = real
+        R.close_run(ctx)
 
 
 class Segment2Admission(tv.Segment2Wiring):
@@ -253,6 +309,16 @@ class T2bAdmission(tv.T2bWiring):
             with open(p, "w") as f:
                 json.dump(b, f)
         cases.append(("binding schedule", other_schedule))
+
+        def other_transition():                             # the same nonce and schedule
+            p = os.path.join(self.t2out, "segment2-binding.json")
+            b = json.load(open(p))
+            b["record"]["transition"] = dict(b["record"]["transition"], digest="0" * 64)
+            os.chmod(p, 0o600)
+            with open(p, "w") as f:
+                json.dump(b, f)
+        cases.append(("binding transition", other_transition))
+        cases.append(("journal ranks", lambda: self.write_t2(ranks=4)))
         for name, spoil in cases:
             with self.subTest(name):
                 self.setUp()
@@ -272,6 +338,32 @@ class T2bAdmission(tv.T2bWiring):
             self.t2b()
         self.assertEqual(os.listdir(out), ["stray"])
 
+    def test_a_production_t2b_refuses_a_fixture_t2(self):
+        with self.assertRaises(ValueError) as e:
+            self.t2b(fixture=False, launcher="/usr/bin/env")
+        self.assertIn("fixture", str(e.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1")))
+
+    def test_t2b_cannot_be_built_around_build_t2b(self):
+        # build_t2b's own arguments, captured, then given to build_segment2 directly without (or
+        # with a forged) T2b source record: refused before any effect
+        seen, real = [], R.build_segment2
+        R.build_segment2 = lambda *a, **k: seen.append((a, k)) or (None, {})
+        try:
+            self.t2b()
+        finally:
+            R.build_segment2 = real
+        (a, k), = seen
+        self.end_runs()
+        forged = type("Source", (), {"schedule_digest": k["t2b_source"].schedule_digest,
+                                     "seal_digest": k["t2b_source"].seal_digest, "nonce": None,
+                                     "record": lambda self: {}})()
+        for src in (None, forged):
+            with self.subTest(type(src).__name__):
+                with self.assertRaises(ValueError) as e:
+                    R.build_segment2(*a, **dict(k, t2b_source=src))
+                self.assertIn("build_t2b", str(e.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "t2b", "segment1")))
 
 class LaunchEnvironment(unittest.TestCase):
     def tearDown(self):

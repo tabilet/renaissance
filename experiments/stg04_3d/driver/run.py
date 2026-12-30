@@ -319,9 +319,18 @@ class Run:
             raise chain.StopRun("this controller's interpreter is not the run's bound one")
 
     def guard(self, fn, launch=False):
-        """fn, with the run checked (and, for a launch, its executables hashed) before each call."""
+        """fn, with the run checked (and, for a launch, its executables hashed) before each call; a
+        launch's timeout is shortened by the time the hashing took, so it stays inside the cap."""
         def guarded(*a, **k):
-            (self.launch_check if launch else self.check)()
+            if not launch:
+                self.check()
+                return fn(*a, **k)
+            t0 = time.monotonic()
+            self.launch_check()
+            if k.get("timeout") is not None:
+                k["timeout"] = k["timeout"] - (time.monotonic() - t0)
+                if k["timeout"] <= 0:
+                    raise chain.Failure("the attempt's deadline passed while its executables were checked")
             return fn(*a, **k)
         guarded.__wrapped__ = fn
         return guarded
@@ -441,6 +450,8 @@ def build_runner(role, out, binary, ranks, phases, sizes, cpu_dumps, execute, en
         raise ValueError("production runs are closed until the overlap integration is accepted")
     if not fixture and not launcher:
         raise ValueError("a production run names its approved launcher")
+    if os.path.exists(binary) or not fixture:
+        binary = os.path.realpath(binary)        # the build Enzo is launched as, by its real path
     bsha = binary_sha256 or enzo_chunk.sha256(binary)
     if (os.path.isfile(binary) or not fixture) and enzo_chunk.sha256(binary) != bsha:
         raise ValueError("the executable is not the build named (its SHA-256)")
@@ -485,9 +496,11 @@ def _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, 
                                       deadline=deadline, require_seal=True,
                                       binary_sha256=binary_sha256,    # None: hashed from the file
                                       execute=execute, clock=clock, ic_dir=ic_dir,
-                                      compare=lambda a, b: enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
-                                                                                  scratch=os.path.join(out, "evidence", "compare")),
+                                      compare=run.guard(lambda a, b: enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
+                                                                                  scratch=os.path.join(out, "evidence", "compare"))),
                                       **extra)
+    adapter.run_nonce = run.nonce
+    adapter.ic_inventory = dict(run.manifest["plan"]["initial_source"]["ics"]) if ic_dir else None
     verify = enzo_verify.make_verifier(h5, lambda p: os.path.dirname(os.path.dirname(p)),
                                        binary, ranks, os.path.join(out, "evidence"),
                                        adapter.reload_execute(execute),
@@ -1042,7 +1055,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                    measure=free_gb, clock=time.time, h5py=None, readback_approval=None,
                    schema_kw=None, free_bytes=None, stop_s_for=None, alive=None,
                    wall_cap_s=eo.DAY_S, limits=None, source=None, analysis=None,
-                   launch_sha256=None, ic_digests=None, t2_nonce=None, launcher=None):
+                   launch_sha256=None, ic_digests=None, t2b_source=None, launcher=None):
     """Segment 2 for T2, T2b or the main run, from segment 1's sealed transition dump.
 
     - One run root shared with segment 1 (out/segment1): every seal and attempt in one place.
@@ -1098,6 +1111,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
             and math.isfinite(wall_cap_s) and 0 < wall_cap_s <= eo.DAY_S):
         raise ValueError(f"the wall cap must be finite, positive and at most {eo.DAY_S:g} s")
     cap = float(wall_cap_s)
+    binary = os.path.realpath(binary)            # one canonical build path, for argv and every hash
     if not os.path.isfile(binary) or enzo_chunk.sha256(binary) != binary_sha256:
         raise ValueError("the executable is not the build named (its SHA-256)")
     live = lambda p: {k: v for k, v in p.items() if k not in ("ram_bytes", "others_bytes")}
@@ -1121,10 +1135,15 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
     if not fixture and cap != eo.DAY_S:
         raise ValueError("a production segment 2 uses the approved one-day wall cap")
     if role == "T2b":
-        if not callable(transition):
-            raise ValueError("T2b is built by build_t2b, which stages T2's save only once its run is admitted")
-        init = {"t2": {"schedule_digest": source[0]["digest"], "seal_digest": source[2], "nonce": t2_nonce,
-                       **({"fixture": True} if fixture else {})}}
+        # only through build_t2b: T2's records authenticated there, the staging deferred to here
+        if not (callable(transition) and isinstance(t2b_source, _T2bSource)):
+            raise ValueError("T2b is built by build_t2b, which authenticates T2's records and stages "
+                             "T2's save only once T2b's run is admitted")
+        if (t2b_source.schedule_digest, t2b_source.seal_digest) != (source[0]["digest"], source[2]):
+            raise ValueError("T2b's source records are not the source it is given")
+        if t2b_source.nonce is None and not (fixture and source[3]):
+            raise ValueError("a T2 with no run records is for a fixture T2b only")
+        init = {"t2": {**t2b_source.record(), **({"fixture": True} if fixture else {})}}
     else:
         if not fixture and not ic_digests:
             raise ValueError(f"{role} needs the IC digests its segment-1 run was bound to")
@@ -1255,6 +1274,7 @@ def build_segment2(role, out, binary, ranks, sched, transition, execute, *, writ
                             "hashes": v.hashes, "restart": getattr(v, "restart", None)})
             return dict(v.hashes) if v.ok and v.hashes else None
 
+        @run.guard
         def compare(a, b):
             d = enzo_verify.compare_dumps(h5, a, b, schema_kw=schema_kw or {},
                                           scratch=os.path.join(scratch, "compare"), deadline=deadline(),
@@ -1491,25 +1511,56 @@ def build_t2b(out_t2, out, binary, ranks, t2_cfg, first_e1_myr, execute, *, fixt
         raise ValueError(f"T2's run records: {e}") from e
     if t2m is None and not fixture_t2:
         raise ValueError("T2 has no run manifest")
+    t2src = None
     if t2m is not None:
-        bad = []
-        if t2m["plan"]["role"] != "T2":
+        idt, plan_t2, bad = st.get("identity", {}), t2m["plan"], []
+        if plan_t2["role"] != "T2":
             bad.append("the manifest is another role's")
-        if t2m["plan"]["binary_sha256"] != kw.get("binary_sha256"):
+        if plan_t2["binary_sha256"] != kw.get("binary_sha256"):
             bad.append("the manifest names another build")
-        if st.get("identity", {}).get("run_nonce") != t2m["nonce"]:
+        if idt.get("run_nonce") != t2m["nonce"]:
             bad.append("the journal is not the manifest's run (its nonce)")
-        if t2b_.get("schedule_digest") != t2_sched["digest"]:
-            bad.append("the segment-2 binding is on another schedule")
+        if t2b_.get("schedule_digest") != t2_sched["digest"] or idt.get("schedule_digest") != t2_sched["digest"]:
+            bad.append("the binding or the journal is on another schedule")
+        if t2b_.get("transition") != idt.get("transition") or not idt.get("transition"):
+            bad.append("the binding's transition is not the journal's")
+        for k, want in (("ranks", plan_t2["ranks"]), ("memory_plan_sha256", plan_t2["memory_plan_sha256"])):
+            if (k in idt or not kw.get("fixture")) and idt.get(k) != want:
+                bad.append(f"the journal's {k} is not the manifest's")
+        if not kw.get("fixture"):                  # a production T2b from a production T2 only
+            if plan_t2["policies"].get("fixture") or plan_t2["initial_source"].get("fixture"):
+                bad.append("the T2 manifest is a fixture's")
+            if idt.get("fixture_schedule") is not False:
+                bad.append("the T2 journal does not state a production schedule")
         if bad:
             raise ValueError("T2's run records are not one run: " + "; ".join(bad))
+        t2src = _T2bSource(t2m["nonce"], run_id.digest(t2m), run_id.digest(t2b_), t2_sched["digest"],
+                           idt["transition"], entry["digest"])
+    elif fixture_t2:
+        t2src = _T2bSource(None, None, None, t2_sched["digest"], None, entry["digest"])
 
     def stage():                                   # under T2b's admitted run, before its binding
         os.makedirs(root, exist_ok=True)
         return s2.stage_start(t2_root, entry, kw["binary_sha256"], root)
     return build_segment2("T2b", out, binary, ranks, sched, stage, execute, cfg=g.VARIANTS["T2b"],
-                          source=(t2_sched, t2_cfg, entry["digest"], bool(fixture_t2)),
-                          t2_nonce=None if t2m is None else t2m["nonce"], **kw)
+                          source=(t2_sched, t2_cfg, entry["digest"], bool(fixture_t2)), t2b_source=t2src, **kw)
+
+
+class _T2bSource:
+    """T2's authenticated run records for T2b, made only by build_t2b after it has checked them:
+    T2's nonce, its manifest's and segment-2 binding's digests, its schedule, its transition and
+    the start save's seal digest."""
+    __slots__ = ("nonce", "manifest_sha256", "binding_sha256", "schedule_digest", "transition", "seal_digest")
+
+    def __init__(self, *values):
+        for k, v in zip(self.__slots__, values):
+            object.__setattr__(self, k, v)
+
+    def __setattr__(self, k, v):
+        raise AttributeError("T2's source records are fixed")
+
+    def record(self):
+        return {k: getattr(self, k) for k in self.__slots__}
 
 
 def run_segment2(runner):
@@ -1620,6 +1671,12 @@ def main(argv=None):
                write_check=a.write_check, readback_approved=a.readback_approved,
                schema=a.schema, schema_sha256=t1run.sha256(a.schema), verdicts=ctx["verdicts"])
     path = os.path.join(out, f"record-{a.role}.json")
+    try:
+        ctx["run"].check()                         # the final record too, only under the bound run
+    except chain.StopRun as e:
+        print(f"the run's record is not written: {e}", file=sys.stderr)
+        close_run(ctx)
+        return 1
     with open(path, "w") as f:
         json.dump(rec, f, indent=1)
     print(path, t1run.sha256(path))

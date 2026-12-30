@@ -706,3 +706,24 @@ The wiring is in three steps, each reviewed on its own:
    `segment2-binding.json` (chained to that manifest, on T2's schedule) and its journal
    (`run_nonce`) must agree before anything is staged. A sparse fixture T2 journal is refused
    outside a fixture T2b, and `build_segment2` no longer takes an existing run.
+
+## W1 second revise (Dots, Dec 27 11:52 UTC)
+
+1. **Starting files and the build, at launch.** Before staging, the first chunk requires `ic_dir`'s
+   regular files to be exactly the run's bound inventory, and refuses links; after staging it hashes
+   the staged files against the inventory and removes them on a mismatch. Either is a `StopRun`
+   with nothing launched. Both builders bind and launch the build by its real path. A launch guard
+   takes the time spent hashing out of the attempt's timeout, and raises `Failure` with no launch
+   when nothing is left.
+2. **A run stop is never a failed chunk.** Segment 1 and segment 2 pass `StopRun` up unchanged from
+   invoke and seal, keeping partials and evidence best-effort, and journal no failure for it. The
+   compare paths and the CLI's final record are guarded.
+3. **T2b's source, fully bound.** `build_t2b` builds an immutable `_T2bSource` (T2's nonce, manifest
+   and binding digests, schedule, transition, seal digest) only after checking role, build, journal
+   nonce, schedule, transition (binding against journal), ranks and memory plan, and, for a
+   production T2b, that T2 is no fixture. `build_segment2` refuses a T2b without that source object.
+
+Tests: an IC added or replaced after admission; the build given by a relative link; hashing time
+shortening the timeout; a real step with a changed build and a valid manifest (a `StopRun`, no
+failure journaled); the same nonce and schedule with another transition or ranks; a fixture T2 under
+a production T2b; `build_segment2` called with `build_t2b`'s own arguments but no, or a forged, source.

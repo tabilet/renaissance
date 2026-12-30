@@ -219,6 +219,12 @@ class Segment1Runner:
             except Exception as w:                        # the pause stands if its notes fail
                 raise chain.CleanupIncomplete(f"{e} (its partial dumps could not be recorded: {w})") from e
             raise
+        except chain.StopRun:                             # the run stopped (its identity, its inputs or
+            try:                                          # its executables): never a chunk failure; what
+                self._keep_partials(known)                # the attempt left is kept where it can be
+            except Exception:
+                pass
+            raise
         except Exception as e:                            # a crash or a watcher stop
             self._keep_partials(known)
             raise chain.Failure(f"segment-1 chunk failed: {e}") from e
@@ -273,6 +279,8 @@ class Segment1Runner:
         if self.seal is not None:
             try:
                 seals[resume] = self.seal(resume)         # once, before it can be promoted
+            except chain.StopRun:
+                raise                                     # a run stop, not a sealing failure
             except Exception as e:
                 if resume in self.held:
                     self.held.remove(resume)

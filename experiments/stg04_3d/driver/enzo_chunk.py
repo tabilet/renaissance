@@ -464,6 +464,7 @@ class Segment1Enzo:
             session_members = rp.session_members if marked is _marked else (lambda sid: [])
         self.session_members = session_members
         self.run_nonce = None                  # the run's manifest nonce, set by its builder
+        self.ic_inventory = None               # {name: SHA-256}: the run's bound initial conditions
         self.deadline = deadline      # () -> the attempt's absolute deadline, or None
         # (invocation index) -> a pinned StopCPUTime in seconds, or None for the budget's own;
         # T1's HS-23 split legs only (source notes §34)
@@ -779,12 +780,27 @@ class Segment1Enzo:
             if bad:          # before any initial-condition file is linked
                 raise RuntimeError(f"the first chunk's parameters cannot be launched: {'; '.join(bad)}")
             if self.ic_dir:
-                for f in sorted(os.listdir(self.ic_dir)):
+                have = sorted(f for f in os.listdir(self.ic_dir) if os.path.isfile(os.path.join(self.ic_dir, f)))
+                if self.ic_inventory is not None and have != sorted(self.ic_inventory):
+                    # the bound inventory exactly, before anything is staged (Dots, Dec 27 11:52 UTC)
+                    raise StopRun(f"the initial conditions are not the run's bound set (missing "
+                                  f"{sorted(set(self.ic_inventory) - set(have))}, extra "
+                                  f"{sorted(set(have) - set(self.ic_inventory))})")
+                for f in have:
                     src = os.path.join(self.ic_dir, f)
-                    if os.path.isfile(src):
-                        dst = os.path.join(d, f)
-                        os.link(src, dst)
-                        links.append(dst)
+                    if os.path.islink(src):
+                        raise StopRun(f"the initial condition {f} is a link")
+                    dst = os.path.join(d, f)
+                    os.link(src, dst)
+                    links.append(dst)
+                if self.ic_inventory is not None:
+                    # the staged files themselves, authenticated before Enzo is given them
+                    wrong = [os.path.basename(q) for q in links
+                             if not os.path.isfile(q) or sha256(q) != self.ic_inventory[os.path.basename(q)]]
+                    if wrong:
+                        for q in links:
+                            os.remove(q)
+                        raise StopRun(f"the staged initial conditions {wrong} are not the run's bound files")
             param = os.path.join(d, "segment1.enzo")
             with open(param, "w") as f:
                 f.write(text)

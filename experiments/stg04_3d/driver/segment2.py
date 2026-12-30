@@ -994,6 +994,15 @@ class Segment2Runner:
                 except Exception as w:                # the pause stands if its notes fail (08:57 UTC)
                     raise chain.CleanupIncomplete(f"{e} (its notes could not be recorded: {w})") from e
                 raise
+            except chain.StopRun:                     # the run stopped: never a chunk failure
+                try:
+                    key = a.current_attempt()
+                    known = self._known()
+                    self.evidence += sorted(self._rel(p) for p in a.scan() if self._rel(p) not in known)
+                    self._save()
+                except Exception:
+                    pass
+                raise
             except Exception as e:
                 key = a.current_attempt()
                 known = self._known()
@@ -1037,6 +1046,8 @@ class Segment2Runner:
             x = new["path"]
             try:
                 new["digest"] = a.seal(self._abs(x), self.verified[x])
+            except chain.StopRun:
+                raise                                 # a run stop, not a sealing failure
             except Exception as e:
                 self.verified.pop(x, None)
                 self.evidence.append(x)

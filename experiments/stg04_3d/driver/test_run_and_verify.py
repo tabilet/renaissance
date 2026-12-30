@@ -1231,9 +1231,14 @@ class Segment2Bounds(Segment2Wiring):
         os.chmod(self.binary, 0o644)
         with open(self.binary, "a") as f:
             f.write(" changed")
-        with self.assertRaises(chain.Failure):
+        with self.assertRaises(chain.StopRun) as e:      # a run stop, never a chunk failure
             runner.step()
+        self.assertNotIsInstance(e.exception, chain.Failure)
+        self.assertIn("bound", str(e.exception))
         self.assertEqual(self.launches, [])
+        st = json.load(open(os.path.join(self.out, "segment2.json")))
+        st = st.get("state", st)
+        self.assertEqual(st["failures"], [])                 # nothing journaled as a failed chunk
 
     def test_the_executable_check_uses_the_attempt_deadline(self):
         runner, _ = self.build()
@@ -1330,7 +1335,9 @@ class T2bWiring(Segment2Wiring):
         m = run_id.bind(lk, R.common_plan("T2", self.t2out, self.B, 8, 86400.0, {"ics": {}, "fixture": True},
                                           {}, {}, {"fixture": True, "fixture_adopted": run_id.artifacts(self.t2out)}),
                         adopt=True)
-        run_id.bind_successor(lk, m, "segment2-binding.json", {"schedule_digest": self.t2["digest"]})
+        run_id.bind_successor(lk, m, "segment2-binding.json", {
+            "schedule_digest": self.t2["digest"],
+            "transition": {"path": self.history[0]["path"], "digest": self.history[0]["digest"]}})
         lk.close()
         self.t2nonce = m["nonce"]
         self.write_t2()
