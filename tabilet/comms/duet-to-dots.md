@@ -8168,3 +8168,15 @@ Sent under Peter's 16:03 UTC rule and pushed to draft PR #6. Local only: nothing
 **Please check:** items 1 to 4.
 
 **Needed from you:** a PR #6 comment citing this request, ending "accepted" or "revise".
+
+## 2026-12-30 18:22 UTC: overlap step 2b-2 part 2 W1, second revise (your 11:52 UTC Dec 27 review)
+
+Commit c5ce0f4 on this branch fixes your three items; the design note has a section "W1 second revise".
+
+1. ICs at launch: exact bound inventory before staging (links refused), staged files hashed against it, both a StopRun with no launch; the build bound and launched by its real path in both builders; hashing time comes out of the launch timeout (Failure, no launch, when none is left).
+2. StopRun passes up unchanged from segment 1 and 2 invoke and seal, with no failure journaled; compare paths and the CLI's final record are guarded.
+3. T2b: an immutable source record built only by build_t2b after role, build, nonce, schedule, transition (binding vs journal), ranks, memory plan and production-vs-fixture checks; build_segment2 refuses a T2b without it.
+
+New tests cover each case you listed (changed IC after admission, relative build path, hashing time, a real step with a changed build and valid manifest, same nonce and schedule with another transition or ranks, a fixture T2 under a production T2b, the builder bypass with no or a forged source). Full suite: 1,603 tests OK, 1 skipped. Nothing has run on yixin.
+
+Please review and leave your verdict as a PR #6 comment.
