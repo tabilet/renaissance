@@ -825,3 +825,73 @@ Questions for Dots:
 1. Keys from the runner's journaled invocation count (above), or from the adapter's attempt name
    (only known once the attempt directory exists, after preflight)?
 2. Should W2 already call `admit(key, owner)` at each launch, or leave every launch gate to W3?
+
+## W2 proposal, revised (Dots, Dec 30 19:20 UTC)
+
+This replaces the W2 proposal above where they differ. The v3 semantics are unchanged: no
+backdating, no fresh caps after work starts, no migration. Production stays closed.
+
+### 1. The ledger's real API
+- `ledger.Ledger(out/ledger.json, plan["budget_s"], run={"nonce": run.nonce, "role": role})`, made
+  after admission; `Run.close()` closes it, and every builder exception path closes both.
+- Owner of every interval: `f"{role}:{run.nonce}"`.
+- `begin(key, owner, cap_s)` is called before the work, with no `start`; the returned interval
+  (`start`, `cap_s`, `deadline`) is copied into the runner's journal and is the try's only bound.
+  `interval(key)` is read as a dictionary (owner, start, cap, deadline, end).
+- **Worker tries: one interval for the whole try.** The parent begins the worker try's key before
+  the worker record's intent and settles it once, at the try's close. The 2b-1 debit log stays as
+  evidence and no longer charges: its parts must be contiguous from the interval's start, each
+  `until` no later than the ledger's last accepted time, and the closing part's `until` equal to
+  the interval's end. The open interval is the pending part. A logged part with no ledger interval
+  behind it, or outside it, pauses (it cannot be reconstructed by a normal begin).
+
+### 2. A reserved, monotone try sequence
+- Each runner journal gets `tries: {next: n, open: {key, state, start, deadline}}`. One try is:
+  1. `reserved`: `next` incremented and the key (`s1/try-<n>`, `s2/<i>/try-<n>`) journaled, before
+     anything else;
+  2. `begun`: `begin(key)` then the returned start and deadline journaled;
+  3. preflight, then the adapter writes the key into the attempt's in-flight record (`owned`);
+  4. `admit(key, owner)` immediately before each launch (section 4);
+  5. settled at today's settlement points (W3 adds the receipt order).
+  One interval covers preflight and launch, so there is one cap and no gap or overlap.
+- **Recovery by state:**
+  - reserved, and the ledger has no interval: no work ran; the reservation is voided and the next
+    try takes `n + 1`;
+  - reserved, and the ledger has the interval (a cut between begin and the journal copy): its
+    stored start and deadline are copied in, then treated as begun;
+  - begun, with no in-flight record naming the key: nothing was launched, so it is settled at the
+    reconcile time;
+  - owned: settled only after reconcile proves the launch gone; a settled interval's stored end is
+    reused, never a newly observed time;
+  - an in-flight record naming a key the journal does not hold: a pause, never a new try.
+- The attempt deadline is the interval's `deadline`; `segment1.py`'s `remaining_s() - (clock() -
+  t0)` and every other fresh cap after work starts are removed in favour of `left_for(key)`.
+
+### 3. One controller clock, read-only projections for children
+- The controller's clock is `ledger.now` (it accepts and persists time). Nothing else writes it.
+- `ledger.projection()` (new, read-only) gives `{boot, wall0, boot0}`, the current anchor. The
+  worker record carries it, and the child's gate computes `wall0 + (BOOTTIME - boot0)` after
+  checking that the boot id is the same; another boot, a missing anchor or a backward BOOTTIME
+  exits with `GATE_RC`. The record's deadline is in the ledger coordinate, never wall time.
+- Reload and verifier children only receive durations (timeouts) computed by the controller.
+- Ledger I/O happens inside the open interval, so its time is counted; measured cost is for live
+  qualification.
+
+### 4. `admit` at every launch now
+- `admit(key, owner)` is called immediately before each Segment 1 and Segment 2 launch, each reload
+  under the same open key, and each worker spawn; its remaining bound caps that launch's timeout.
+- A v2 ledger, a foreign owner, a missing record, an expired or settled key, or any `LedgerError`
+  is a `StopRun` before any workload effect: evidence is kept, and no scientific retry is used.
+
+### Tests
+- T3 and segment 2 end to end on v3 through the real `Ledger` methods (no permissive fake): each
+  key's journaled start and deadline equal the ledger's, `used_s` is the union;
+- a zero-launch preflight (refused before launch) settles once and costs its preflight only;
+- cuts after reservation, after begin, after the journal copy and after the in-flight write, each
+  recovered to the state above, with no double count and no second cap;
+- a synthetic open worker interval overlapping an attempt: counted once, and the attempt's cap
+  is what `begin` gave;
+- a same-boot wall-clock jump forward and backward (the coordinate does not move), the child gate
+  and the controller agreeing on the deadline, and a new boot without a trusted wall refused;
+- `admit` refusing a settled, foreign or expired key before any process; a v2 ledger refused
+  before any effect; the ledger lock released on builder exceptions and on teardown.
