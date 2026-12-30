@@ -1085,3 +1085,36 @@ phase-less keys, changed start and deadline, and a dropped try; a new try over a
 there; a failed reservation write (LedgerStop); a refused reload over an inconsistent try (no debit);
 a clock refusal and hashing that uses up the try at the launch boundary (no failure on reopen, one
 launch); a record naming another try (no failure, no launch); a record that does not close.
+
+## W2b-1 second revise (after Dots' 22:11 UTC review)
+
+1. **An in-process try's outcome is decided before its interval is settled.** On the normal path a
+   pass or a failure is journaled as the try's `pending` decision (a pass with its pair and the
+   in-bound time its acceptance was seen, from the fence) before the settle, so a cut between the
+   settle and the outcome is finished as decided, with no new work; a budget pause journals its
+   `pending` disposition first, then sets the records aside and settles, so a cut there keeps the
+   pause. Recovery of a started try (`_recover_named`): decided → finished as decided (a pass only
+   if its committed pair is still exactly the accepted one, read without publishing); undecided,
+   interval still open and inside its fixed deadline → the try goes on under its own interval
+   (publication allowed, under the fence), is decided, then settled, so the publication's time is
+   inside the interval; undecided and settled, or past the deadline → no proof of an in-bound
+   acceptance, so nothing is published or accepted under it: a budget pause, its records retained
+   as evidence, and a fresh try (still "first"). The audit admits `pending` only on a started,
+   begun try, and a pending pass only with its pair and an acceptance time before the deadline.
+2. **A typed refusal after a launch.** A LedgerStop at the end of a chunk's turn (from verification,
+   the clock, the run's identity, or the try's settle), or an unproved end that pauses, is written
+   onto the attempt's own in-flight record (`controller_pause`), which stays, with the try's
+   interval, until reconcile proves the launch gone. A reopen counts no scientific miss for such a
+   record; the try is settled once after the proof; a record with no such mark (a cut) still counts
+   once under its attempt. Where the mark cannot be written, the pause stands and says so, and a
+   reopen then sees what a cut leaves (the limit of a record that cannot be written).
+3. **T2b's ledger first.** `_segment2` validates the destination's v3 ledger right after admission,
+   before T2b's save is staged and before the segment's binding is published.
+
+Tests: recovery inside the bound with a publication that takes time (settled after it, save 0 not
+made again); a pair committed before a cut past the deadline (paused, retained as evidence, a fresh
+"first" try); a settled interval with unpublished candidates (nothing published under it); a cut
+after the settle (the decided pass finished, nothing made again); a cut while an overrun pair is
+set aside (the pause kept); a clock refusal in verification and an identity refusal after a launch,
+authority restored, reopened (no failure, one settled interval each, a second launch); T2b over a
+version-2 or unreadable destination ledger (nothing staged, the binding untouched).

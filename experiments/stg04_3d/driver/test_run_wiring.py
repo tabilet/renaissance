@@ -874,6 +874,160 @@ class Segment2Ledger(tv.AnalysisWiring):
             runner.step()
         self.assertIn("could not be closed", str(e.exception))
 
+    # -- W2b-1 second revise (Dots, Dec 30 22:11 UTC) -----------------------------------------
+    def crash_in_publish(self, runner, after_commit=False):
+        from experiments.stg04_3d.driver import segment2 as s2
+        inner = runner.processor._obj
+        real = inner.publish
+
+        def publish(*a, **k):
+            if after_commit:
+                real(*a, **k)                            # the pair committed, then the cut
+            raise s2.SimulatedCrash("the controller dies in publication")
+        inner.publish = publish
+        with self.assertRaises(s2.SimulatedCrash):
+            R.run_segment2(runner)
+
+    def test_a_recovery_inside_the_bound_publishes_under_the_open_interval(self):
+        runner, ctx = self.analysed()
+        self.crash_in_publish(runner)
+        again, ctx2 = self.analysed()
+        inner, seen = again.processor._obj, []
+        real = inner.publish
+
+        def publish(*a, **k):
+            self.now[0] += 5.0                           # publication takes time, inside the interval
+            seen.append(self.now[0])
+            return real(*a, **k)
+        inner.publish = publish
+        R.run_segment2(again)
+        t = again.checks["0"]["tries"][0]
+        self.assertEqual((len(again.checks["0"]["tries"]), t["state"]), (1, "passed"))
+        iv = ctx2["ledger"].interval("a2/process-0-1-first")
+        self.assertGreaterEqual(iv["end"], seen[0])      # settled after the publication, not before
+        self.assertEqual(self.red.calls, 2)              # saves 1 and 2 only: save 0 was not made again
+
+    def test_a_pair_committed_before_a_cut_past_the_deadline_is_not_accepted(self):
+        runner, ctx = self.analysed()
+        self.crash_in_publish(runner, after_commit=True)
+        self.now[0] += runner.interval_s + 10.0
+        again, ctx2 = self.analysed()
+        R.run_segment2(again)
+        ts = again.checks["0"]["tries"]
+        self.assertEqual([(x["state"], x["attempt"]) for x in ts], [("paused", "first"), ("passed", "first")])
+        self.assertEqual(again.processed[0], json.load(open(self.journal()))["processed"][0])
+        ev = os.listdir(os.path.join(self.out, "records", "reducer", "evidence"))
+        self.assertIn("save0000.process-0-1-first.json", ev)   # retained as evidence, not accepted
+        self.assertEqual(again.failures, [])
+
+    def test_a_settled_interval_with_candidates_publishes_nothing(self):
+        runner, ctx = self.analysed()
+        self.crash_in_publish(runner)
+        ctx["ledger"].settle("a2/process-0-1-first", f"T2:{ctx['run'].nonce}")   # settled, undecided
+        again, ctx2 = self.analysed()
+        inner, keys = again.processor._obj, []
+        real = inner.publish
+
+        def publish(i, path, seal, prev, attempt, **k):
+            keys.append(attempt)
+            return real(i, path, seal, prev, attempt, **k)
+        inner.publish = publish
+        R.run_segment2(again)
+        self.assertNotIn("process-0-1-first", keys)
+        self.assertEqual([x["state"] for x in again.checks["0"]["tries"]], ["paused", "passed"])
+        self.assertEqual(again.failures, [])
+
+    def test_a_cut_after_the_settle_finishes_the_decided_pass_without_new_work(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.analysed()
+        fired = []
+
+        def hook(point):
+            if point == "process-charged" and not fired:
+                fired.append(1)
+                raise s2.SimulatedCrash("the controller dies between the settle and the outcome")
+        runner.hook = hook
+        with self.assertRaises(s2.SimulatedCrash):
+            R.run_segment2(runner)
+        (t,) = json.load(open(self.journal()))["checks"]["0"]["tries"]
+        self.assertEqual((t["state"], t["pending"]["state"]), ("started", "passed"))
+        self.assertLess(t["pending"]["at"], t["deadline"])
+        self.assertIsNotNone(ctx["ledger"].interval("a2/" + t["key"])["end"])
+        again, ctx2 = self.analysed()
+        R.run_segment2(again)
+        self.assertEqual([x["state"] for x in again.checks["0"]["tries"]], ["passed"])
+        self.assertEqual(self.red.calls, 2)              # nothing made again for save 0
+
+    def test_a_cut_while_an_overrun_pair_is_set_aside_keeps_the_pause(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.analysed()
+        inner = runner.processor._obj
+        real_pub, real_aside, fired = inner.publish, inner.set_aside, []
+
+        def publish(*a, **k):
+            out = real_pub(*a, **k)
+            self.now[0] += runner.interval_s + 10.0      # accepted only after the deadline
+            return out
+
+        def set_aside(i, tag):
+            real_aside(i, tag)
+            if not fired:
+                fired.append(1)
+                raise s2.SimulatedCrash("the controller dies after setting the pair aside")
+        inner.publish, inner.set_aside = publish, set_aside
+        with self.assertRaises(s2.SimulatedCrash):
+            R.run_segment2(runner)
+        (t,) = json.load(open(self.journal()))["checks"]["0"]["tries"]
+        self.assertEqual(t["pending"]["state"], "paused")
+        again, ctx2 = self.analysed()
+        R.run_segment2(again)
+        self.assertEqual([x["state"] for x in again.checks["0"]["tries"]], ["paused", "passed"])
+        self.assertEqual(again.failures, [])
+
+    def test_a_typed_refusal_after_a_launch_is_no_scientific_miss_on_reopen(self):
+        from experiments.stg04_3d.driver.tries import LedgerStop
+        for how in ("clock refused in verification", "identity refused"):
+            with self.subTest(how):
+                self.tearDown()
+                self.setUp()
+                p = os.path.join(self.out, run_id.MANIFEST)
+                ex = self.ex
+                if how == "identity refused":
+                    def swapped(argv, cwd, timeout=None, on_start=None):
+                        out = ex(argv, cwd, timeout, on_start)
+                        if "restart-check" not in cwd and not os.path.exists(p + ".old"):
+                            body = open(p).read()
+                            os.rename(p, p + ".old")
+                            with open(p, "w") as f:
+                                f.write(body)
+                        return out
+                    self.ex = swapped
+                runner, ctx = self.build()
+                if how == "clock refused in verification":
+                    real, n = runner.verify, []
+
+                    def verify(path):
+                        n.append(1)
+                        if len(n) == 1:
+                            raise LedgerStop("the run's clock was refused")
+                        return real(path)
+                    runner.verify = verify
+                with self.assertRaises(chain.StopRun):
+                    runner.step()
+                self.assertEqual(len(self.launches), 1)
+                rec = json.load(open(runner.adapter_for(1)._inflight_path()))
+                self.assertTrue(rec["controller_pause"])
+                self.assertIsNotNone(ctx["ledger"].intervals())
+                if how == "identity refused":                    # authority restored before the reopen
+                    os.remove(p)
+                    os.rename(p + ".old", p)
+                    self.ex = ex
+                again, ctx2 = self.build()
+                self.assertEqual(again.step(), 1)
+                self.assertEqual((again.failures, len(self.launches)), ([], 2))
+                led = ctx2["ledger"]
+                self.assertEqual([led.interval(k)["end"] is not None for k in self.keys(led, "s2")], [True, True])
+
 
 class Segment2Admission(tv.Segment2Wiring):
     def test_a_production_t2_without_its_segment1_manifest_is_refused_and_makes_nothing(self):
@@ -958,6 +1112,36 @@ class T2bAdmission(tv.T2bWiring):
         t2 = json.load(open(os.path.join(self.t2out, run_id.MANIFEST)))
         self.assertEqual(m["plan"]["initial_source"]["t2"]["nonce"], t2["nonce"])
         self.assertNotEqual(m["nonce"], t2["nonce"])
+
+    def test_an_unusable_destination_ledger_stages_nothing_and_binds_nothing(self):
+        d = os.path.join(self.out, "t2b")
+        self.t2b()
+        self.end_runs()
+        binding = os.path.join(d, "segment2-binding.json")
+        for kind in ("version 2", "unreadable"):
+            with self.subTest(kind):
+                p = os.path.join(d, R.LEDGER)
+                if os.path.exists(p):
+                    os.remove(p)
+                if kind == "version 2":
+                    with open(p, "w") as f:
+                        json.dump({"version": 2, "budget_h": 36.0, "identity": "T2b", "keys": {},
+                                   "unkeyed_s": 0.0, "legacy_keys": []}, f)
+                else:
+                    with open(p, "w") as f:
+                        f.write("{not json")
+                staged, real = [], R._stage_t2b
+                before = os.stat(binding).st_mtime_ns
+                R._stage_t2b = lambda *a, **k: staged.append(1) or real(*a, **k)
+                try:
+                    with self.assertRaises(chain.StopRun):
+                        self.t2b()
+                finally:
+                    R._stage_t2b = real
+                self.assertEqual(staged, [])                       # no save staged
+                self.assertEqual(os.stat(binding).st_mtime_ns, before)   # no successor published
+                self.assertEqual(R._ADMITTED, [])
+                os.remove(p)
 
     def test_t2b_from_a_run_that_is_not_t2_stages_nothing(self):
         p = os.path.join(self.t2out, run_id.MANIFEST)

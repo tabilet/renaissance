@@ -761,8 +761,17 @@ class Segment1Enzo:
         # a refusal at the launch boundary counts only with the record's own evidence that no
         # process was started (no pid, no reload)
         pre = rec.get("prelaunch") if rec.get("pid") is None and not rec.get("reload_pids") else None
+        paused = rec.get("controller_pause")
         return {**{k: rec[k] for k in ("attempt", "state_found", "ran_s", "down_s", "charge_s")},
-                "try": rec.get("try"), **({"prelaunch": pre} if pre else {})}
+                "try": rec.get("try"), **({"prelaunch": pre} if pre else {}),
+                **({"paused": paused} if isinstance(paused, str) and paused else {})}
+
+    def note_pause(self, why):
+        """The controller's typed pause after a launch (a ledger, clock or identity refusal, or an
+        unproved end), written on the open attempt's record for reconcile; never a new record."""
+        if not os.path.exists(self._inflight_path()):
+            raise RuntimeError("there is no record")
+        self._inflight(controller_pause=why)
 
     def _fresh_attempt(self):
         n = 1 + max([int(m.group(1)) for d in os.listdir(self.root)

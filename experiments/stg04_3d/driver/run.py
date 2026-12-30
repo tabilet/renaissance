@@ -1252,6 +1252,11 @@ def _segment2(role, out, binary, ranks, sched, transition, execute, *, write_che
               binary=binary)
     own = True
     try:
+        from experiments.stg04_3d.driver.tries import Named, Tries
+        # the run's v3 ledger, validated within the destination's admission, before any protected
+        # effect: T2b's staged save and the segment's binding (W2b-1; Dots, 22:11 UTC, item 3)
+        ledger = run_ledger(run, role, clock, fixture)
+        clock = run_clock(run, ledger)            # the one coordinate: every deadline and interval
         if t2src is not None:                     # T2b: T2's save staged only now, under the admitted run
             transition = run.guard(_stage_t2b)(t2src, out, binary_sha256)
         # segment 2's own binding, chained to the manifest, before any of its effects: the
@@ -1278,9 +1283,6 @@ def _segment2(role, out, binary, ranks, sched, transition, execute, *, write_che
                                                     "verify_s", "basis")},
             "source": None if source is None else {"t2_schedule_digest": source[0]["digest"],
                                                    "t2_seal_digest": source[2]}})
-        from experiments.stg04_3d.driver.tries import Named, Tries
-        ledger = run_ledger(run, role, clock, fixture)    # the run's v3 ledger, before any effect (W2b-1)
-        clock = run_clock(run, ledger)            # the one coordinate: every deadline and interval
         owner = f"{role}:{run.nonce}"
         tries = Tries(ledger, owner, "s2", guard=run.check)      # each chunk one interval
         named = Named(ledger, owner, "a2", guard=run.check)      # each in-process analysis try one too

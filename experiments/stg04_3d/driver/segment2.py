@@ -450,6 +450,14 @@ class Segment2Runner:
                 phase, st = t.get("ledger"), t.get("state")
                 if st not in ("started",) + NAMED_DONE:
                     raise chain.StopRun(f"analysis try {key} has no known state")
+                q = t.get("pending")
+                if q is not None and not (
+                        st == "started" and phase == "begun" and isinstance(q, dict)
+                        and q.get("state") in ("passed", "failed", "interrupted", "paused")
+                        and (q["state"] != "passed" or (isinstance(q.get("entry"), dict)
+                                                        and isinstance(q.get("at"), (int, float))
+                                                        and q["at"] < t.get("deadline", -math.inf)))):
+                    raise chain.StopRun(f"analysis try {key}'s journaled decision is not well formed")
                 if phase == "reserved":
                     if st != "started" or t.get("t0") is not None or "deadline" in t:
                         raise chain.StopRun(f"analysis try {key} is journaled as reserved with a start or an outcome")
@@ -486,7 +494,91 @@ class Segment2Runner:
             if not now < t["deadline"]:
                 raise AnalysisBudget(f"analysis try {t['key']} reached its fixed deadline ({t['deadline']!r}; "
                                      f"seen at {now!r}) before its result was accepted")
+            return now
         return fence
+
+    def _settle_open(self, t):
+        iv = self.named.interval(t["key"])
+        if iv is not None and iv["end"] is None:
+            self.named.settle(t["key"])
+
+    def _decide_named(self, t, state, why, entry, at):
+        """A try's outcome decided durably before its interval is settled ("pending"): a pass
+        carries its pair and the time its acceptance was seen inside the bound, so a cut after the
+        settle is finished as decided, never inferred (Dots, 22:11 UTC, item 1)."""
+        if state == "passed" and not (at is not None and at < t["deadline"]):
+            raise AnalysisBudget(f"analysis try {t['key']} has no in-bound acceptance time")
+        t["pending"] = {"state": state, "why": why, "at": at if at is not None else self.clock(),
+                        "entry": json_copy(entry)}
+        self._named_save()
+        self._settle_open(t)
+
+    def _recover_named(self, i, t, x, path, prev):
+        """A started in-process try that a cut left (Dots, 22:11 UTC, item 1). Returns (entry, why)
+        with the try's state set, or None when it was finished as a budget pause (no miss).
+          - decided before the cut ("pending"): finished as decided, with no new work; a pass only
+            when its committed pair is still exactly the one accepted in bound;
+          - still open and inside its fixed deadline: the try goes on under its own interval (a
+            pair not yet published may be published, under the fence), decided, then settled;
+          - settled, or past its deadline, undecided: nothing it made has proof of an in-bound
+            acceptance, so nothing is published or accepted under it; a budget pause, its
+            records set aside, and a fresh try."""
+        iv = self.named.interval(t["key"])
+        if iv is None:
+            self.pause(f"try {t['key']} is journaled as begun but the ledger has no interval for it")
+        if t.get("ledger") == "reserved":
+            t["t0"], t["deadline"], t["ledger"] = iv["start"], iv["deadline"], "begun"
+            self._named_save()
+        elif (t.get("t0"), t.get("deadline")) != (iv["start"], iv["deadline"]):
+            self.pause(f"try {t['key']}'s journaled start or deadline is not the ledger's")
+        q = t.get("pending")
+        if q is not None:
+            if q["state"] == "paused":
+                self._pause_named(i, t, q["why"], q["evidence"])
+                return None
+            entry, state, why = None, q["state"], q.get("why")
+            if state == "passed":                 # the committed records only: authenticate=None
+                got = self.processor.adopt(i, path, x["digest"], prev, t["key"])   # never publishes
+                if got is not None and json_copy(got) == q["entry"]:
+                    entry = got
+                else:
+                    state, why = "interrupted", "its accepted pair no longer holds"
+                    self.processor.set_aside(i, t["key"])
+            else:
+                self.processor.set_aside(i, t["key"])
+            self._settle_open(t)
+            t["state"] = state
+            t.pop("pending")
+            return entry, why
+        now = self.clock()
+        if iv["end"] is not None or not now < t["deadline"]:
+            self._pause_named(i, t, "a cut left it with no proof that its result was accepted within its interval",
+                              {"deadline": t["deadline"], "end": iv["end"], "seen": now})
+            return None
+        fence = self._named_fence(t)
+        entry, why, at = None, None, None
+        try:
+            entry = self.processor.adopt(i, path, x["digest"], prev, t["key"],
+                                         authenticate=lambda: self._live_seal(x), fence=fence)
+            if entry is not None:
+                at = fence()
+            state = "passed" if entry is not None else "interrupted"
+        except AnalysisBudget as e:
+            self._pause_named(i, t, str(e), {"deadline": t["deadline"], "seen": self.clock()})
+            return None
+        except _processing().SourceChanged as e:
+            state, why = "source changed", str(e)
+        except _processing().PredecessorChanged as e:
+            state, why = "predecessor changed", str(e)
+        if state in ("passed", "interrupted"):
+            if state == "interrupted":
+                self.processor.set_aside(i, t["key"])
+            self._decide_named(t, state, why, entry, at)
+            t.pop("pending")
+        else:
+            self._settle_open(t)
+        t["state"] = state
+        return entry, why
 
     def _begin_named(self, t):
         """The try's interval: its intent journaled first (ledger reserved), then begun (never over
@@ -502,14 +594,16 @@ class Segment2Runner:
         return iv
 
     def _pause_named(self, i, t, why, evidence):
-        """A budget refusal of a begun try: its interval settled once, its committed records (if
-        any) set aside so nothing is accepted, and the typed pause journaled with its evidence; no
-        miss is counted."""
+        """A budget refusal of a begun try: the disposition journaled first (so a cut keeps it),
+        then its committed records (if any) set aside so nothing is accepted, its interval settled
+        once, and the typed pause journaled with its evidence; no miss is counted."""
+        if (t.get("pending") or {}).get("state") != "paused":
+            t["pending"] = {"state": "paused", "why": why, "evidence": evidence}
+            self._named_save()
         self.processor.set_aside(i, t["key"])
-        iv = self.named.interval(t["key"])
-        if iv is not None and iv["end"] is None:
-            self.named.settle(t["key"])
+        self._settle_open(t)
         t["state"], t["why"], t["evidence"] = "paused", why, evidence
+        t.pop("pending")
         self._named_save()
 
     def _settle_named(self, t):
@@ -818,25 +912,22 @@ class Segment2Runner:
                         raise Terminal(f"the analysis of save {i} stopped: {why}")
                     replay = replay or state == "predecessor changed"
                     continue
-                if t["state"] == "started" and self.named is not None:
-                    self._settle_named(t)             # its interval settled once (stored end reused)
                 if t["state"] == "started":           # a death left this try open
-                    entry, why = None, None
-                    try:
-                        # a pair not yet committed is published only inside the try's interval
-                        # (settled at the latest just above): past it, a typed pause, no miss
-                        kw = {"fence": self._named_fence(t)} if self.named is not None else {}
-                        entry = self.processor.adopt(i, path, x["digest"], prev, t["key"],
-                                                     authenticate=lambda x=x: self._live_seal(x), **kw)
-                        t["state"] = "passed" if entry else "interrupted"
-                    except AnalysisBudget as e:
-                        self._pause_named(i, t, f"its pair was not committed within its interval: {e}",
-                                          {"deadline": t["deadline"], "end": self.named.interval(t["key"])["end"]})
-                        continue
-                    except _processing().SourceChanged as e:
-                        t["state"], why = "source changed", str(e)
-                    except _processing().PredecessorChanged as e:
-                        t["state"], why = "predecessor changed", str(e)
+                    if self.named is not None:
+                        got = self._recover_named(i, t, x, path, prev)
+                        if got is None:               # finished as a budget pause: no miss
+                            continue
+                        entry, why = got
+                    else:
+                        entry, why = None, None
+                        try:
+                            entry = self.processor.adopt(i, path, x["digest"], prev, t["key"],
+                                                         authenticate=lambda x=x: self._live_seal(x))
+                            t["state"] = "passed" if entry else "interrupted"
+                        except _processing().SourceChanged as e:
+                            t["state"], why = "source changed", str(e)
+                        except _processing().PredecessorChanged as e:
+                            t["state"], why = "predecessor changed", str(e)
                     t["why"] = why or t.get("why")
                     if self.charge is not None and self.named is None:   # charged once, under its key
                         self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
@@ -906,11 +997,12 @@ class Segment2Runner:
                 continue
             changed = None
             kw = {"fence": self._named_fence(t)} if self.named is not None else {}
+            at = None
             try:
                 entry = self.processor.run(i, path, x["digest"], prev, attempt=t["key"],
                                            authenticate=lambda: self._live_seal(x), **kw)
                 if self.named is not None:
-                    kw["fence"]()                     # before the result is accepted
+                    at = kw["fence"]()                # before the result is accepted: its witness
                 why = None
             except AnalysisBudget as e:
                 self._pause_named(i, t, str(e), {"deadline": t["deadline"], "seen": self.clock()})
@@ -924,7 +1016,12 @@ class Segment2Runner:
                 elif isinstance(e, _processing().PredecessorChanged):
                     t["state"], t["why"] = "predecessor changed", why
             if self.named is not None:                # every outcome: its interval settled once
-                self.named.settle(t["key"])
+                if changed is None and t["state"] != "predecessor changed":
+                    # a pass or a failure decided durably, a pass with its in-bound acceptance time,
+                    # before the interval is settled, so no cut erases which it was (22:11 UTC)
+                    self._decide_named(t, "passed" if entry is not None else "failed", why, entry, at)
+                else:
+                    self._settle_open(t)
             elif self.charge is not None:             # every outcome is charged under its key
                 self.charge(max(0.0, self.clock() - t["t0"]), t["key"])
             self._hook("process-charged")
@@ -945,6 +1042,7 @@ class Segment2Runner:
                 self.processed.append(entry)
                 c["pair_of"] = {"try": t["key"], "kind": "in-process"}
             if self.named is not None:
+                t.pop("pending", None)
                 self._named_save()                    # outcome and pair entry together
             else:
                 self._save()
@@ -1078,8 +1176,10 @@ class Segment2Runner:
         if found:
             if found["attempt"] not in [x.get("attempt") for x in self.interrupted]:
                 self.interrupted.append(found)
-            if found.get("prelaunch"):
-                pass        # refused at the launch boundary, no process ever started: not a miss
+            if found.get("prelaunch") or found.get("paused"):
+                # refused at the launch boundary (no process ever started), or a typed pause the
+                # controller recorded after the launch: neither is a scientific miss (22:11 UTC)
+                pass
             elif not self._promoted(found["attempt"]):
                 # a launch the process died in before promoting is the run's failure, counted
                 # once under its attempt id however many times recovery runs (chain.Driver's
@@ -1331,6 +1431,7 @@ class Segment2Runner:
         only on its own record proved gone (this run's, naming the try, no owner left), and only
         then is the record closed; a missing or changed record pauses with the interval open."""
         if isinstance(err, LedgerStop):
+            self._note_pause(a, err)
             return
         o = self.tries.state["open"]
         if o is not None and o["state"] == "owned":
@@ -1346,9 +1447,14 @@ class Segment2Runner:
                     raise chain.Failure(f"{err}; {why}") from err
                 if err is not None and not isinstance(err, Exception):
                     return
+                self._note_pause(a, why)
                 raise chain.StopRun(f"{err}; {why}" if err is not None else why)
         if o is not None:
-            self.tries.settle()
+            try:
+                self.tries.settle()
+            except LedgerStop as e:
+                self._note_pause(a, e)
+                raise
         self._hook("charged")
         if not a.close_attempt():                 # no completed step while its record is open
             why = "the attempt's record could not be closed: its processes may still run or cannot all be listed"
@@ -1357,6 +1463,18 @@ class Segment2Runner:
             if err is not None and not isinstance(err, Exception):
                 return
             raise chain.StopRun(f"{err}; {why}" if err is not None else why)
+
+    def _note_pause(self, a, why):
+        """A typed pause after a launch, recorded on the attempt's own in-flight record (which, with
+        the try's interval, stays until reconcile proves the launch gone), so a reopen counts no
+        scientific miss for it (Dots, 22:11 UTC, item 2). Where it cannot be recorded, the pause
+        stands and says so: a reopen then sees what a cut leaves, and counts it as a cut."""
+        try:
+            if a.current_attempt() is None:
+                return
+            a.note_pause(str(why) or type(why).__name__)
+        except Exception as w:
+            raise LedgerStop(f"{why} (its disposition could not be recorded on the attempt's record: {w})") from w
 
     def _hold_verified(self):
         self.held += [y for y in self.verified if y not in self.held]
