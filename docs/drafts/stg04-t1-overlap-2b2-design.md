@@ -1045,3 +1045,43 @@ lost before its settle (a pause, the interval open); a preflight refusal settled
 worker refused on v3; each in-process try one interval from its journaled start; a cut after and
 before an analysis try's begin, each settled once (or dropped) on reload; an `a2/` interval the
 journal does not hold refused on load.
+
+## W2b-1 revise (after Dots' 21:43 UTC review)
+
+1. **The in-process try's own bound.** Before anything is journaled, `Named.left()` (the run's
+   budget now) must be positive, or the step pauses with `segment2.AnalysisBudget` (a typed
+   StopRun): no try, no processor call, no miss. The try's start *and fixed deadline* are journaled
+   from the ledger's interval; one that began with no time is settled and journaled `paused`. The
+   processor's `run` takes a `fence` (checked before any work, before the commits, after each commit
+   and before the result is returned) and the runner checks it again before accepting the pair; a
+   reconciled try's uncommitted pair is published only under the same fence. A fence refusal sets
+   the try's committed records aside, settles its interval, and journals `paused` with its evidence
+   (deadline and the time seen): never a miss, never a pair, never a release; the next try is still
+   "first". The processor is synchronous and cannot be preempted: this detects an overrun at its
+   effect points, with each commit begun inside the deadline; a hard timeout is the worker's (W2b-2).
+   No production claim.
+2. **Both-way audit.** `_audit_named_checks` runs on `start` (a missing journal), on `load` and on
+   the refused-reload route before any debit, with `tries.audit()` on start and load: keys canonical
+   for their save and unique; a reserved try started with no start or outcome, its interval absent
+   (never begun) or present (a cut before its start was journaled); a begun try with its interval,
+   this owner's, at its journaled start and deadline, settled unless the try is still started; then
+   `Named.audit` (no interval the journal does not explain). A new try never begins over an interval
+   already in the ledger for its key, and its reservation, start and outcome writes are LedgerStop
+   on failure, as for the chunk tries.
+3. **Recovery order.** `_recover` authenticates the actual record against the journal's open try and
+   the ledger (`tries.recover`) before anything is recorded from it. `launch_gate` marks a refusal at
+   the launch boundary (the run's hashes, or `admit`) as not launched; the adapter writes that onto
+   its in-flight record (a failed write is the containment pause), and `reconcile` reports it only
+   with the record's own evidence that nothing started (no pid, no reload pids). Such a record counts
+   no scientific failure on reopen; a genuinely interrupted launch still counts once under its
+   attempt. `_settle_chunk` pauses (or keeps the Failure, with both messages) when the record does
+   not close, so no completed step leaves its record open.
+
+Tests (`Segment2Ledger`, real builder and ledger): an exhausted real budget (no try, no processor
+call); an analysis clock past the deadline (paused, nothing accepted or stored, then a fresh "first"
+try); a cut before publication with the restart past the deadline (paused, not published); a
+deleted or rolled-back journal over this run's ledger; duplicate, renamed, foreign-save and
+phase-less keys, changed start and deadline, and a dropped try; a new try over an interval already
+there; a failed reservation write (LedgerStop); a refused reload over an inconsistent try (no debit);
+a clock refusal and hashing that uses up the try at the launch boundary (no failure on reopen, one
+launch); a record naming another try (no failure, no launch); a record that does not close.

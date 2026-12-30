@@ -230,14 +230,18 @@ class PairProcessor:
                 p.append(f"save {i}: {how} disagree")
         return p
 
-    def run(self, i, path, seal, prev, attempt="first", authenticate=None):
+    def run(self, i, path, seal, prev, attempt="first", authenticate=None, fence=None):
         """Make, commit and check save i's pair; returns the pair entry {i, seal, reducer,
         reference} (the SHA-256 of each committed record's bytes). prev: the pair entry of save
         i - 1, or None for save 0. authenticate() -> problems: the dump's live files against its
         seal, checked before either pass reads it. Each candidate record and the verdict are kept
-        under attempts/ first. Raises PairFailed."""
+        under attempts/ first. Raises PairFailed. fence() -> None or raises: the caller's bound,
+        checked before any work and at each of publish's acceptance points."""
+        if fence is not None:
+            fence()
         manifest = self.make(i, path, seal, prev, attempt=attempt, authenticate=authenticate)
-        return self.publish(i, path, seal, prev, attempt, authenticate=authenticate, manifest=manifest)
+        return self.publish(i, path, seal, prev, attempt, authenticate=authenticate, manifest=manifest,
+                            fence=fence)
 
     # -- the worker's part: candidates only (Dots, Dec 26 16:12 UTC, item (d)) ----------------
     def make(self, i, path, seal, prev, attempt, authenticate=None):

@@ -253,6 +253,10 @@ class Named:
     def settle(self, name, end=None):
         return self._ledger(self.ledger.settle, self.key(name), self.owner, end)[0]
 
+    def left(self):
+        """The run's budget left now (open intervals counted to now)."""
+        return self._ledger(self.ledger.remaining_s)
+
     def interval(self, name):
         iv = self._ledger(self.ledger.interval, self.key(name))
         if iv is not None and iv["owner"] != self.owner:

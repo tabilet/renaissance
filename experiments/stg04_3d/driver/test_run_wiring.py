@@ -612,6 +612,268 @@ class Segment2Ledger(tv.AnalysisWiring):
         with self.assertRaises(chain.StopRun):
             self.build(analysis=self.analysis())
 
+    # -- W2b-1 revise (Dots, Dec 30 21:43 UTC) ------------------------------------------------
+    def journal(self):
+        return os.path.join(self.out, "segment2.json")
+
+    def edit(self, fn):
+        with open(self.journal()) as f:
+            j = json.load(f)
+        fn(j)
+        with open(self.journal(), "w") as f:
+            json.dump(j, f)
+
+    def burn(self, led, leave=0.0):
+        """Use up the run's real ledger budget down to `leave`, in settled intervals of their own."""
+        from experiments.stg04_3d.driver import ledger as lg
+        n = 0
+        while led.remaining_s() > leave + 1e-6:
+            cap = min(led.remaining_s() - leave, lg.DAY_S)
+            led.begin(f"burn/{n}", "burner", cap)
+            self.now[0] += cap
+            led.settle(f"burn/{n}", "burner")
+            n += 1
+
+    def analysed(self):
+        runner, ctx = self.build(analysis=self.analysis())
+        runner.retention = lambda k, kind: (False, "held for this fixture")
+        return runner, ctx
+
+    def test_an_exhausted_budget_starts_no_analysis_try(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.analysed()
+        real = runner.named.left
+
+        def left():
+            self.burn(ctx["ledger"])                     # the real ledger, used up before the try
+            return real()
+        runner.named.left = left
+        with self.assertRaises(s2.AnalysisBudget):
+            R.run_segment2(runner)
+        j = json.load(open(self.journal()))
+        self.assertEqual([t for c in j["checks"].values() for t in c["tries"]], [])   # nothing journaled
+        self.assertEqual((self.red.calls, j["failures"], j["processed"]), (0, [], []))
+        self.assertEqual(self.keys(ctx["ledger"], "a2"), [])
+
+    def test_an_analysis_past_its_deadline_is_a_pause_with_nothing_accepted(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.analysed()
+        inner, fired = runner.processor._obj, []
+        real = inner.make
+
+        def make(*a, **k):
+            if not fired:
+                fired.append(1)
+                self.now[0] += runner.interval_s + 10.0   # the analysis clock passes its deadline
+            return real(*a, **k)
+        inner.make = make
+        with self.assertRaises(s2.AnalysisBudget):
+            R.run_segment2(runner)
+        j = json.load(open(self.journal()))
+        (t,) = [t for c in j["checks"].values() for t in c["tries"]]
+        self.assertEqual((t["key"], t["state"]), ("process-0-1-first", "paused"))
+        self.assertGreaterEqual(t["evidence"]["seen"], t["deadline"])
+        self.assertEqual((j["processed"], j["failures"], j["released"]), ([], [], []))
+        self.assertNotIn("save0000.json", os.listdir(os.path.join(self.out, "records", "reducer")))
+        iv = ctx["ledger"].interval("a2/process-0-1-first")
+        self.assertEqual((iv["start"], iv["deadline"]), (t["t0"], t["deadline"]))
+        self.assertIsNotNone(iv["end"])
+        again, ctx2 = self.analysed()                    # with time: a fresh try, still the "first"
+        R.run_segment2(again)
+        ts = again.checks["0"]["tries"]
+        self.assertEqual([(x["key"], x["state"]) for x in ts],
+                         [("process-0-1-first", "paused"), ("process-0-2-first", "passed")])
+        self.assertEqual(again.failures, [])
+
+    def test_a_cut_before_publication_past_the_deadline_is_not_published(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.analysed()
+        inner = runner.processor._obj
+
+        def publish(*a, **k):
+            raise s2.SimulatedCrash("the controller dies after the candidates, before publication")
+        inner.publish = publish
+        with self.assertRaises(s2.SimulatedCrash):
+            R.run_segment2(runner)
+        self.now[0] += runner.interval_s + 10.0           # the restart comes after the try's deadline
+        again, ctx2 = self.analysed()
+        R.run_segment2(again)
+        ts = again.checks["0"]["tries"]
+        self.assertEqual([x["state"] for x in ts], ["paused", "passed"])
+        self.assertEqual([x["attempt"] for x in ts], ["first", "first"])
+        self.assertEqual(again.failures, [])
+
+    def test_no_journal_over_this_runs_ledger_is_refused(self):
+        runner, ctx = self.analysed()
+        R.run_segment2(runner)
+        self.end_runs()
+        for how in ("deleted", "rolled back"):
+            with self.subTest(how):
+                saved = open(self.journal()).read()
+                if how == "deleted":
+                    os.remove(self.journal())
+                else:
+                    self.edit(lambda j: (j["checks"].clear(), j.update(tries={"next": 0, "open": None})))
+                with self.assertRaises(chain.StopRun):
+                    self.build(analysis=self.analysis())
+                self.assertEqual(R._ADMITTED, [])
+                with open(self.journal(), "w") as f:
+                    f.write(saved)
+
+    def test_the_journals_analysis_tries_are_audited_against_the_ledger(self):
+        runner, ctx = self.analysed()
+        R.run_segment2(runner)
+        self.end_runs()
+        saved = open(self.journal()).read()
+        cases = {
+            "twice": lambda j: j["checks"]["0"]["tries"].append(dict(j["checks"]["0"]["tries"][0])),
+            "has no interval": lambda j: j["checks"]["0"]["tries"][0].update(key="process-0-7-first"),
+            "start or deadline": lambda j: j["checks"]["0"]["tries"][0].update(t0=j["checks"]["0"]["tries"][0]["t0"] + 1),
+            "start or deadline ": lambda j: j["checks"]["0"]["tries"][0].update(
+                deadline=j["checks"]["0"]["tries"][0]["deadline"] - 1),
+            "not one of its own": lambda j: j["checks"]["0"]["tries"][0].update(key="process-1-1-first"),
+            "ledger phase": lambda j: j["checks"]["0"]["tries"][0].pop("ledger"),
+            "journal does not": lambda j: j["checks"]["0"].update(tries=[]),
+        }
+        for why, fn in cases.items():
+            with self.subTest(why):
+                self.edit(fn)
+                with self.assertRaises(chain.StopRun) as e:
+                    self.build(analysis=self.analysis())
+                self.assertIn(why.strip(), str(e.exception))
+                with open(self.journal(), "w") as f:
+                    f.write(saved)
+        self.build(analysis=self.analysis())             # the journal as written still loads
+
+    def test_a_new_analysis_try_never_begins_over_an_interval_already_there(self):
+        runner, ctx = self.analysed()
+        led, owner = ctx["ledger"], f"T2:{ctx['run'].nonce}"
+
+        def hook(point):
+            if point == "process-reserved":
+                led.begin("a2/process-0-1-first", owner, 5.0)
+                led.settle("a2/process-0-1-first", owner)
+        runner.hook = hook
+        with self.assertRaises(chain.StopRun) as e:
+            R.run_segment2(runner)
+        self.assertIn("already holds", str(e.exception))
+        self.assertEqual(self.red.calls, 0)
+
+    def test_a_failed_analysis_journal_write_is_a_ledger_stop(self):
+        from experiments.stg04_3d.driver.tries import LedgerStop
+        runner, ctx = self.analysed()
+        real = runner.journal
+
+        def journal(state):
+            if any(t.get("ledger") == "reserved" for c in state["checks"].values() for t in c["tries"]):
+                raise OSError("the volume is read-only")
+            return real(state)
+        runner.journal = journal
+        with self.assertRaises(LedgerStop):
+            R.run_segment2(runner)
+        self.assertEqual((self.red.calls, self.keys(ctx["ledger"], "a2")), (0, []))
+
+    def test_a_refused_reload_debits_nothing_over_an_inconsistent_analysis_try(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.analysed()
+
+        def hook(point):
+            if point == "process-started":
+                raise s2.SimulatedCrash("the controller dies inside the try")
+        runner.hook = hook
+        with self.assertRaises(s2.SimulatedCrash):
+            R.run_segment2(runner)
+        self.end_runs()
+
+        def damage(j):
+            j["checks"]["0"]["tries"][0]["t0"] += 1                 # not the ledger's start
+            j["resume"]["digest"] = "0" * 64                         # and the reload is refused
+        self.edit(damage)
+        with self.assertRaises(chain.StopRun) as e:
+            self.build(analysis=self.analysis())
+        self.assertIn("start or deadline", str(e.exception))
+        from experiments.stg04_3d.driver import ledger as lg
+        led = lg.Ledger(os.path.join(self.out, R.LEDGER), ctx["run"].manifest["plan"]["budget_s"],
+                        run={"nonce": ctx["run"].nonce, "role": "T2"}, wall=lambda: self.now[0],
+                        boottime=lambda: self.now[0], boot_id=lambda: "fixture-boot")
+        self.assertIsNone(led.intervals()["a2/process-0-1-first"]["end"])   # not debited
+        led.close()
+
+    # -- the chunk's record authenticated before any disposition -------------------------------
+    def test_a_refusal_at_the_launch_boundary_is_no_scientific_miss_on_reopen(self):
+        from experiments.stg04_3d.driver.tries import LedgerStop
+        for how in ("clock refused", "hashing used up the try"):
+            with self.subTest(how):
+                self.tearDown()
+                self.setUp()
+                runner, ctx = self.build()
+                if how == "clock refused":
+                    real, n = runner.tries.admit, []
+
+                    def admit():
+                        n.append(1)
+                        if len(n) == 2:                  # the launch boundary's admission
+                            raise LedgerStop("the run's clock was refused")
+                        return real()
+                    runner.tries.admit = admit
+                else:
+                    run_, real = ctx["run"], ctx["run"].launch_check
+
+                    def launch_check():
+                        self.now[0] += runner.interval_s + 10.0
+                        return real()
+                    run_.launch_check = launch_check
+                with self.assertRaises(chain.StopRun):
+                    runner.step()
+                self.assertEqual(self.launches, [])
+                rec = json.load(open(runner.adapter_for(1)._inflight_path()))
+                self.assertTrue(rec["prelaunch"])
+                self.assertIsNone(rec["pid"])
+                again, ctx2 = self.build()
+                self.assertEqual(again.step(), 1)
+                self.assertEqual((again.failures, len(self.launches)), ([], 1))
+                led = ctx2["ledger"]
+                self.assertEqual([led.interval(k)["end"] is not None for k in self.keys(led, "s2")], [True, True])
+
+    def test_a_record_naming_another_try_records_no_failure_and_launches_nothing(self):
+        from experiments.stg04_3d.driver.tries import LedgerStop
+        runner, ctx = self.build()
+        real, n = runner.tries.admit, []
+
+        def admit():
+            n.append(1)
+            if len(n) == 2:
+                raise LedgerStop("the run's clock was refused")
+            return real()
+        runner.tries.admit = admit
+        with self.assertRaises(chain.StopRun):
+            runner.step()
+        p = runner.adapter_for(1)._inflight_path()
+        rec = json.load(open(p))
+        rec.update(try_="x", **{"try": "s2/try-5"})
+        rec.pop("prelaunch")
+        rec.pop("try_")
+        json.dump(rec, open(p, "w"))
+        again, ctx2 = self.build()
+        with self.assertRaises(chain.StopRun) as e:
+            again.step()
+        self.assertIn("s2/try-5", str(e.exception))
+        self.assertEqual((again.failures, self.launches), ([], []))
+        self.assertEqual(json.load(open(self.journal()))["failures"], [])
+
+    def test_a_completed_chunk_whose_record_does_not_close_is_no_completed_step(self):
+        runner, ctx = self.build()
+        made = runner.adapter_for
+
+        def adapter_for(i):
+            a = made(i)
+            a.close_attempt = lambda: False
+            return a
+        runner.adapter_for = adapter_for
+        with self.assertRaises(chain.StopRun) as e:
+            runner.step()
+        self.assertIn("could not be closed", str(e.exception))
+
 
 class Segment2Admission(tv.Segment2Wiring):
     def test_a_production_t2_without_its_segment1_manifest_is_refused_and_makes_nothing(self):

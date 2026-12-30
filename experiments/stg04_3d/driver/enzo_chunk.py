@@ -758,8 +758,11 @@ class Segment1Enzo:
                        ran_s=max(0.0, last - wall0), down_s=max(0.0, wall_now - last),
                        charge_s=max(0.0, now - begun))
             _atomic_json(p, rec)
+        # a refusal at the launch boundary counts only with the record's own evidence that no
+        # process was started (no pid, no reload)
+        pre = rec.get("prelaunch") if rec.get("pid") is None and not rec.get("reload_pids") else None
         return {**{k: rec[k] for k in ("attempt", "state_found", "ran_s", "down_s", "charge_s")},
-                "try": rec.get("try")}
+                "try": rec.get("try"), **({"prelaunch": pre} if pre else {})}
 
     def _fresh_attempt(self):
         n = 1 + max([int(m.group(1)) for d in os.listdir(self.root)
@@ -941,6 +944,11 @@ class Segment1Enzo:
             self._unsettle(f"the launch's cleanup is unproved: {e}", e)
         except BaseException as e:                     # an ordinary failure: proved below or not
             err = e
+            if getattr(e, "not_launched", False):          # refused before execute: recorded as such
+                try:
+                    self._inflight(prelaunch=str(e) or type(e).__name__)
+                except Exception as w:
+                    self._unsettle("the launch's refusal before any process could not be recorded", w)
         # the owners are proved gone before anything staged is touched (Dots, Dec 27 08:12 UTC)
         try:
             owners = self.owners(self._inflight())

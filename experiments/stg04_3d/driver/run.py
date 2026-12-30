@@ -401,8 +401,17 @@ def launch_gate(run, tries, execute):
     already counted; the launch's timeout is the try's remaining bound, and a refusal is a StopRun
     with no launch (Dots, Dec 30 20:10 UTC, item 2)."""
     def run_(argv, cwd, timeout=None, on_start=None, **k):
-        run.launch_check()
-        left = tries.admit()
+        try:
+            run.launch_check()
+            left = tries.admit()
+        except BaseException as e:
+            # refused at the boundary, before execute: no process was started (the adapter
+            # records this on its in-flight record, so a reopen counts no miss; Dots, 21:43 UTC)
+            try:
+                e.not_launched = True
+            except Exception:
+                pass
+            raise
         return execute(argv, cwd, timeout=left if timeout is None else min(timeout, left), on_start=on_start, **k)
     run_.__wrapped__ = getattr(execute, "__wrapped__", execute)
     return run_
