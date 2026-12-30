@@ -90,7 +90,8 @@ class Segment1Runner:
     close_attempt: object = None   # () -> None, once an attempt is recorded and charged
     current_attempt: object = None  # () -> the open attempt's id, the key of its charge
     bind_try: object = None    # (key) -> None: the adapter names the try in its in-flight record
-    prove_gone: object = None  # () -> True only when the open attempt's processes are proved gone
+    prove_gone: object = None  # (try key) -> True only when the open attempt's record is this run's,
+                               # names that try, and its processes are proved gone
     select_endpoint: object = None  # (verified names at the final z) -> the canonical one
     seal: object = None        # (name) -> the dump's immutable seal digest (driver/dump_seal)
     check_seal: object = None  # (name, digest) -> problems restarting from it now; [] is fine
@@ -156,8 +157,17 @@ class Segment1Runner:
             # an attempt whose processes are not proved gone keeps its try open and its record
             why = (f"the segment-1 attempt {owned} could not be closed: its processes may still "
                    "run or cannot all be listed; its record stays open")
-            if owned is not None and self.prove_gone is not None and not self.prove_gone():
-                self._unproved(err, why)
+            o = self.tries.state["open"]
+            if o is not None and o["state"] == "owned" and self.current_attempt is not None:
+                # an owned try settles only on its own record proved gone, or on positive proof
+                # that nothing launched (the adapter's typed refusal before it allocates); a record
+                # that is missing or names another run or try pauses, the interval left open
+                # (Dots, Dec 30 20:35 UTC, item 1)
+                if owned is None and not isinstance(err, OpenAttempt):
+                    self._unproved(err, f"the owned try {o['key']} has no in-flight record: whether "
+                                        "its launch is gone is unknown; the try stays open")
+                if owned is not None and (self.prove_gone is None or not self.prove_gone(o["key"])):
+                    self._unproved(err, why)
             self._settle()                                # once, in every path, preflight included
             closed = self._close() if (owned is not None or self.current_attempt is None) else True
             if not closed:

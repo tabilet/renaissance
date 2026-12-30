@@ -420,6 +420,67 @@ class T3Ledger(T3Order):
         self.assertEqual(self.calls, [])                    # admitted after hashing: no launch
         R.close_run(ctx)
 
+    def test_an_owned_tries_record_lost_or_changed_before_settlement_pauses(self):
+        # Dots, 20:35 UTC, item 1: after the launch, before the settle, the record is removed or
+        # names another try; the owned try is not settled and its interval stays open
+        for name in ("removed", "another try"):
+            with self.subTest(name):
+                R.close_admitted()
+                shutil.rmtree(self.top)
+                self.setUp()
+                runner, ctx = self.build()
+                a, real = ctx["adapter"], runner.current_attempt
+
+                def current():
+                    p = a._inflight_path()
+                    o = runner.tries.state["open"]
+                    if o and o["state"] == "owned" and os.path.exists(p):   # after the launch
+                        if name == "removed":
+                            os.remove(p)
+                        else:
+                            a._inflight(**{"try": "s1/try-9"})
+                        runner.current_attempt = real
+                    return real()
+                runner.current_attempt = current
+                with self.assertRaises(chain.Failure) as e:      # the launch's failure, and the pause
+                    runner.write()
+                self.assertIn("try" if name == "removed" else "could not be closed", str(e.exception))
+                self.assertIsNone(ctx["ledger"].interval("s1/try-0")["end"])
+                self.assertEqual(len(self.calls), 1)
+                R.close_run(ctx)
+
+    def test_a_manifest_replaced_during_the_proof_leaves_the_try_open(self):
+        runner, ctx = self.build()
+        real = runner.prove_gone
+
+        def proof(key):
+            p = os.path.join(self.out, run_id.MANIFEST)
+            body = open(p).read()
+            os.rename(p, p + ".old")
+            with open(p, "w") as f:
+                f.write(body)
+            return real.__wrapped__(key) if hasattr(real, "__wrapped__") else ctx["adapter"].proved_gone(key)
+        runner.prove_gone = proof
+        with self.assertRaises(chain.StopRun) as e:
+            runner.write()
+        self.assertNotIsInstance(e.exception, chain.Failure)
+        self.assertIsNone(ctx["ledger"].st["intervals"]["s1/try-0"]["end"])   # no debit
+        self.assertTrue(os.path.exists(ctx["adapter"]._inflight_path()))      # no close
+        R.close_run(ctx)
+
+    def test_a_journaled_try_of_another_prefix_is_refused_on_load(self):
+        runner, ctx = self.build()
+        R.close_run(ctx)
+        j = os.path.join(self.out, "segment1", ec.JOURNAL)
+        with open(j, "w") as f:
+            json.dump({"resume": None, "lineage": [], "held": [], "evidence": [], "pending": [],
+                       "rescan": False, "final": None, "interrupted": [], "seals": {},
+                       "tries": {"next": 1, "open": {"key": "s2/try-0", "state": "owned",
+                                                     "start": 100.0, "deadline": 200.0}}}, f)
+        with self.assertRaises(chain.StopRun):
+            self.build()
+        self.assertEqual(self.calls, [])
+
     def test_a_production_run_takes_no_other_clock(self):
         class FakeRun:
             out, nonce, manifest = self.top, "c" * 32, {"plan": {"budget_s": 10.0}}

@@ -539,7 +539,7 @@ def _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, 
     from experiments.stg04_3d.driver.tries import Tries
     ledger = run_ledger(run, role, clock, run.fixture)    # before any directory or journal (W2)
     clock = run_clock(run, ledger)                # the one coordinate: every deadline and interval
-    tries = Tries(ledger, f"{role}:{run.nonce}", "s1")
+    tries = Tries(ledger, f"{role}:{run.nonce}", "s1", guard=run.check)   # every ledger call guarded
     execute = launch_gate(run, tries, execute)    # every launch and reload: hashed, then admitted
     h5 = h5py or _h5py()
     verdicts = []

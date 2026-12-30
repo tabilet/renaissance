@@ -659,24 +659,25 @@ class Segment1Enzo:
         live += [m for x in sessions for m, state, _ in x]    # zombies too: the session is not closed
         return sorted(set(live) | set(marked))
 
-    def proved_gone(self):
-        """True only when the open attempt's processes are proved gone: no hold, a readable record
-        that is not unsettled, and no owner left (its pids, their sessions, its marked workers).
-        Read only: the runner settles its try on this proof, then closes the record."""
+    def proved_gone(self, try_key):
+        """True only when the open attempt of try `try_key` is proved gone: no hold, a readable
+        record that is this run's (its nonce) and names that try, not unsettled, and no owner left
+        (its pids, their sessions, its marked workers). A missing record is no proof. Read only:
+        the runner settles its try on this proof, then closes the record."""
         if self.held_unsettled:
             return False
-        p = self._inflight_path()
-        if not os.path.exists(p):
-            return True
         try:
-            with open(p) as f:
+            with open(self._inflight_path()) as f:
                 rec = json.load(f)
             rec["attempt"]
         except Exception:
             return False
-        if rec.get("state") == "unsettled":
+        if self.run_nonce and rec.get("run") != self.run_nonce:
             return False
-        return self.owners(rec) == []
+        if rec.get("try") != try_key or rec.get("state") == "unsettled":
+            return False
+        left = self.owners(rec)
+        return left is not None and left == []
 
     def close_attempt(self):
         """Called by the runner once the attempt is recorded and charged; an interrupted
@@ -1263,8 +1264,8 @@ def load_state(root, runner):
             from experiments.stg04_3d.driver.tries import Tries
             if runner.tries is None:      # a read-only view of the journal: no ledger to act on
                 runner.journaled_tries = Tries._checked(v)
-            else:
-                runner.tries.state = Tries._checked(v)
+            else:                         # under the runner's own prefix (Dots, 20:35 UTC)
+                runner.tries.state = Tries._checked(v, runner.tries.prefix)
             continue
         setattr(runner, k, list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v)
     return runner

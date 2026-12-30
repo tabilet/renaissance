@@ -217,6 +217,34 @@ class Ownership(Base):
         self.tries(state={"next": 1, "open": {"key": "s1/try-0", "state": "owned", "start": 1.0, "deadline": 2.0}})
 
 
+class Guarded(Base):
+    def test_a_refused_identity_or_journal_write_changes_nothing_in_the_ledger(self):
+        from experiments.stg04_3d.driver.tries import LedgerStop
+        self.t.reserve()
+        self.t.begin(600.0)
+        self.t.own()
+        ok = [True]
+
+        def guard():
+            if not ok[0]:
+                raise chain.StopRun("the run's manifest is not the one this controller bound")
+        self.t.guard = guard
+        ok[0] = False
+        for call in (self.t.settle, self.t.admit, self.t.left, self.t.recover, self.t.audit):
+            with self.subTest(call.__name__), self.assertRaises(LedgerStop):
+                call()
+        self.assertIsNone(self.led.interval("s1/try-0")["end"])     # no debit
+        ok[0] = True
+        self.t.save = lambda: (_ for _ in ()).throw(OSError("disk full"))
+        with self.assertRaises(LedgerStop):
+            self.t.settle()                                      # the ledger settled; the journal refused
+        self.assertIsNotNone(self.led.interval("s1/try-0")["end"])
+        fresh = self.tries(state={"next": 1, "open": {"key": "s1/try-0", "state": "owned",
+                                                      "start": 1000.0, "deadline": 1600.0}})
+        self.assertEqual(fresh.recover("s1/try-0", record=True)["end"],
+                         self.led.interval("s1/try-0")["end"])  # recovery reuses its stored end
+
+
 class Projection(Base):
     def test_a_same_boot_wall_jump_moves_nothing_and_the_child_agrees(self):
         t0 = self.led.now()

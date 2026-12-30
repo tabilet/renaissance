@@ -983,3 +983,28 @@ with and without a record, the record before the marker, each audit refusal, eac
 fields); a verifier raising `LedgerStop` (no retry, nothing settled); and a normal-path proof
 refusal whose try stays open until a later recovery proves the launch gone, then a replay that
 adds nothing.
+
+## W2a second revise (Dots, Dec 30 20:35 UTC)
+
+1. **Ownership at the normal settlement and on load.** An owned try settles in the same turn
+   only on its own record proved gone: `proved_gone(try_key)` now requires a readable record
+   that is this run's (its nonce), names that try, is not unsettled and has no owner left; a
+   missing record is no proof. With no record, the only positive proof that nothing launched is
+   the adapter's typed refusal before it allocates (`OpenAttempt`); anything else pauses with the
+   interval open. (A runner wired with no record-keeping adapter at all, as in the pure runner unit
+   tests, has no records to check; every builder wires one.) `load_state` checks the journal's
+   sequence under the runner's own prefix, and `audit` checks the open entry's number and the
+   owner of its interval.
+2. **Every Tries call under the run's identity.** `Tries(..., guard=run.check)` checks the run
+   before every ledger call and every journal write; a refusal, and any failed journal write, is
+   a `LedgerStop`, so the runner keeps containment and settles or closes nothing more.
+- **T1 stays separate.** `t1/real_dump.chunk_checks` uses the v3 keys and the same runner wiring,
+  but keeps its own wall clock for the runner, adapter and verifier and its own timed executor,
+  not `run_clock` or `launch_gate`. It is not claimed to have one-clock or launch-gate parity;
+  that is a small follow-up to wire and test before any live T1 chunk qualification.
+
+Tests: a real T3 turn whose in-flight record is removed, or rewritten to name another try,
+after the launch and before the settle (a pause, the interval open); a manifest replaced during
+the proof (no debit, no close, the interval open); a journaled owned try of another prefix
+refused on load; and `test_tries.Guarded` (a refused identity stops every call with no ledger
+change; a failed journal write after a settle is a `LedgerStop`, and recovery reuses the stored end).

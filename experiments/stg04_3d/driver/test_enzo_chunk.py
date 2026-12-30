@@ -559,7 +559,7 @@ class JournalAndRunner(unittest.TestCase):
                                  current_attempt=a.current_attempt, verify=lambda n: True,
                                  delete=lambda n: deleted.append(n) or True, gate=lambda: None,
                                  pause=pause, clock=clock, tries=ft.make(clock, 36 * 3600.0),
-                                 bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
+                                 bind_try=lambda k: setattr(a, "try_key", k), prove_gone=a.proved_gone, scan=a.scan,
                                  journal=ec.journal_writer(root))
             final = run.write()
             self.assertTrue(final.endswith("DD0002"))
@@ -584,7 +584,7 @@ class JournalAndRunner(unittest.TestCase):
                                      current_attempt=a.current_attempt, verify=lambda n: True,
                                      delete=lambda n: deleted.append(n) or True, gate=lambda: None,
                                      pause=pause, clock=lambda: 0.0, tries=ft.make(lambda: 0.0, 36 * 3600.0),
-                                     bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
+                                     bind_try=lambda k: setattr(a, "try_key", k), prove_gone=a.proved_gone, scan=a.scan,
                                      journal=ec.journal_writer(root), select_endpoint=a.select_endpoint)
                 with self.assertRaises(chain.Failure) as cm:
                     run.write()
@@ -611,7 +611,7 @@ class JournalAndRunner(unittest.TestCase):
                              current_attempt=a.current_attempt, verify=verify,
                              delete=lambda n: deleted.append(n) or True, gate=lambda: None,
                              pause=pause, clock=lambda: 0.0, tries=ft.make(lambda: 0.0, 36 * 3600.0),
-                             bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
+                             bind_try=lambda k: setattr(a, "try_key", k), prove_gone=a.proved_gone, scan=a.scan,
                              journal=ec.journal_writer(root), select_endpoint=a.select_endpoint)
         return run, deleted
 
@@ -681,7 +681,7 @@ class JournalAndRunner(unittest.TestCase):
                 raise chain.StopRun(why)
             run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
                                  gate=lambda: None, pause=pause, clock=clock, tries=tries,
-                                 bind_try=lambda k: setattr(a, "try_key", k),
+                                 bind_try=lambda k: setattr(a, "try_key", k), prove_gone=a.proved_gone,
                                  scan=a.scan, journal=ec.journal_writer(root),
                                  reconcile=a.reconcile, close_attempt=a.close_attempt,
                                  select_endpoint=a.select_endpoint)
@@ -722,7 +722,7 @@ class JournalAndRunner(unittest.TestCase):
                 raise chain.StopRun(why)
             run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
                                  gate=lambda: None, pause=pause, clock=clock, tries=tries,
-                                 bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
+                                 bind_try=lambda k: setattr(a, "try_key", k), prove_gone=a.proved_gone, scan=a.scan,
                                  journal=ec.journal_writer(root), reconcile=a.reconcile,
                                  close_attempt=a.close_attempt, current_attempt=a.current_attempt,
                                  select_endpoint=a.select_endpoint)
@@ -927,7 +927,7 @@ class StrayWorkers(unittest.TestCase):
                 raise chain.StopRun(why)
             run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
                                  gate=lambda: None, pause=pause, clock=lambda: 100.0,
-                                 tries=ft.make(lambda: 100.0, 36 * 3600.0), bind_try=lambda k: setattr(a, "try_key", k),
+                                 tries=ft.make(lambda: 100.0, 36 * 3600.0), bind_try=lambda k: setattr(a, "try_key", k), prove_gone=a.proved_gone,
                                  scan=a.scan, close_attempt=a.close_attempt,
                                  reconcile=a.reconcile, select_endpoint=a.select_endpoint)
             with self.assertRaises(chain.StopRun):              # containment: a pause, not a failure
@@ -982,7 +982,7 @@ class Ownership(unittest.TestCase):
         tries = Tries(led, "T2:test", "s1")      # a controller's own view of the one ledger
         run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True,
                              gate=lambda: None, pause=pause, clock=clock, tries=tries,
-                             bind_try=lambda k: setattr(a, "try_key", k),
+                             bind_try=lambda k: setattr(a, "try_key", k), prove_gone=a.proved_gone,
                              scan=a.scan, journal=ec.journal_writer(root), reconcile=a.reconcile,
                              close_attempt=close, current_attempt=a.current_attempt,
                              select_endpoint=a.select_endpoint)
@@ -1104,7 +1104,7 @@ class Ownership(unittest.TestCase):
         a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
         run = self.runner(self.root, a, self.led, self.clock)
         proofs = [False]
-        run.prove_gone = lambda: proofs.pop(0) if proofs else a.proved_gone()
+        run.prove_gone = lambda k: proofs.pop(0) if proofs else a.proved_gone(k)
         with self.assertRaises(chain.StopRun) as e:
             run.write()
         self.assertIn("could not be closed", str(e.exception))

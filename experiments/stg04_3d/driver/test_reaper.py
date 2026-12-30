@@ -804,7 +804,7 @@ class DeferredCharge(unittest.TestCase):
         tries = ft.make(lambda: t[0], 36 * 3600.0, charges=charges)
         run = Segment1Runner(invoke=a.invoke, verify=lambda n: True, delete=lambda n: True, gate=lambda: None,
                              pause=pause, clock=lambda: t[0], tries=tries,
-                             bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan, close_attempt=close,
+                             bind_try=lambda k: setattr(a, "try_key", k), prove_gone=a.proved_gone, scan=a.scan, close_attempt=close,
                              reconcile=a.reconcile, select_endpoint=a.select_endpoint,
                              current_attempt=a.current_attempt)
         with self.assertRaises(chain.CleanupIncomplete):

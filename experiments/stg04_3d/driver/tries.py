@@ -40,12 +40,34 @@ def _num(x):
 
 
 class Tries:
-    def __init__(self, ledger, owner, prefix, state=None, save=None):
+    def __init__(self, ledger, owner, prefix, state=None, save=None, guard=None):
         if not (isinstance(owner, str) and owner and isinstance(prefix, str) and prefix):
             raise ValueError("a try sequence needs an owner and a key prefix")
         self.ledger, self.owner, self.prefix = ledger, owner, prefix
         self.state = {"next": 0, "open": None} if state is None else self._checked(state, prefix)
         self.save = save or (lambda: None)
+        self.guard = guard                       # () -> None or raises: the run's identity check,
+                                                 # before every ledger call and journal write
+
+    def _guarded(self):
+        if self.guard is not None:
+            try:
+                self.guard()
+            except LedgerStop:
+                raise
+            except Exception as e:
+                raise LedgerStop(f"the run's identity: {e}") from e
+
+    def _save(self):
+        """The journal write of a transition, guarded and typed: a refused or failed write is a
+        LedgerStop, so the runner keeps containment (nothing more is settled or closed)."""
+        self._guarded()
+        try:
+            self.save()
+        except LedgerStop:
+            raise
+        except Exception as e:
+            raise LedgerStop(f"the try's journal: {e}") from e
 
     @staticmethod
     def _checked(state, prefix=None):
@@ -73,6 +95,7 @@ class Tries:
         return {"next": n, "open": None if o is None else dict(o)}
 
     def _ledger(self, fn, *a, **k):
+        self._guarded()                          # the run's identity before every ledger call
         try:
             return fn(*a, **k)
         except (lg.LedgerError, OSError) as e:
@@ -93,6 +116,10 @@ class Tries:
         (a reserved try's interval may exist: a cut before the journal copy). StopRun otherwise."""
         ivs = self._ledger(self.ledger.intervals)
         n, o = self.state["next"], self.state["open"]
+        if o is not None and self._number(o["key"]) != n - 1:
+            raise chain.StopRun(f"the journal's open try {o['key']} is not this sequence's ({self.prefix})")
+        if o is not None and o["key"] in ivs and ivs[o["key"]]["owner"] != self.owner:
+            raise chain.StopRun(f"the journal's open try {o['key']} belongs to {ivs[o['key']]['owner']}")
         for k, iv in ivs.items():
             if not k.startswith(self.prefix + "/"):
                 continue
@@ -117,7 +144,7 @@ class Tries:
         n = self.state["next"]
         key = f"{self.prefix}/try-{n}"
         self.state = {"next": n + 1, "open": {"key": key, "state": "reserved"}}
-        self.save()
+        self._save()
         return key
 
     def begin(self, cap_s):
@@ -126,7 +153,7 @@ class Tries:
             raise chain.StopRun("no reserved try to begin")
         iv = self._ledger(self.ledger.begin, o["key"], self.owner, cap_s)
         o.update(state="begun", start=iv["start"], deadline=iv["deadline"])
-        self.save()
+        self._save()
         return iv
 
     def own(self):
@@ -136,7 +163,7 @@ class Tries:
             raise chain.StopRun("no begun try to launch under")
         if o["state"] == "begun":
             o["state"] = "owned"
-            self.save()
+            self._save()
 
     def left(self):
         return self._ledger(self.ledger.left_for, self.key)
@@ -155,7 +182,7 @@ class Tries:
             raise chain.StopRun("no begun try to settle")
         iv, _ = self._ledger(self.ledger.settle, o["key"], self.owner, end)
         self.state["open"] = None
-        self.save()
+        self._save()
         return iv
 
     def recover(self, record_key=None, record=False):
@@ -184,16 +211,16 @@ class Tries:
             if record:
                 raise chain.StopRun(f"try {o['key']} has a record but no ledger interval")
             self.state["open"] = None            # nothing ran under it
-            self.save()
+            self._save()
             return None
         if o["state"] == "reserved":             # cut between the ledger's begin and the journal copy
             o.update(state="begun", start=iv["start"], deadline=iv["deadline"])
-            self.save()
+            self._save()
         elif (o["start"], o["deadline"]) != (iv["start"], iv["deadline"]):
             raise chain.StopRun(f"try {o['key']}'s journaled start or deadline is not the ledger's")
         if iv["end"] is not None:                # settled before the cut: its own end, reused
             self.state["open"] = None
-            self.save()
+            self._save()
             return iv
         if record:
             return "owned"

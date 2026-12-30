@@ -152,7 +152,7 @@ def runner(a, root, deleted=None):
                           verify=lambda n: True,
                           delete=lambda n: (deleted.append(n) if deleted is not None else None) or True,
                           gate=lambda: None, pause=pause, clock=clock, tries=ft.make(clock, 36 * 3600.0),
-                          bind_try=lambda k: setattr(a, "try_key", k), scan=a.scan,
+                          bind_try=lambda k: setattr(a, "try_key", k), prove_gone=a.proved_gone, scan=a.scan,
                           journal=ec.journal_writer(root), seal=lambda n: a.seal(n, ec.hashes(n)),
                           check_seal=a.check_seal)
 
