@@ -426,6 +426,11 @@ class Ledger:
             return 0.0
         return max(0.0, min(iv["deadline"] - t, self.budget_s - st["used_s"]))
 
+    def intervals(self):
+        """Every interval, read only ({key: interval}), for a caller's audit of its own keys."""
+        self.check()
+        return {k: dict(v) for k, v in self.st["intervals"].items()}
+
     def projection(self):
         """The current boot's anchor ({boot, wall0, boot0}), read only, for a child's clock
         (project): the controller alone accepts and persists time (Dots, Dec 30 19:20 UTC, item 3).

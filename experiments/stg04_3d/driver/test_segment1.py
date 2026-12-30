@@ -206,6 +206,21 @@ class Segment1(unittest.TestCase):
             rg.write()
         self.assertEqual(len(g.calls), 1)
 
+    def test_a_ledger_refusal_inside_the_verifier_is_not_a_failed_check(self):
+        from experiments.stg04_3d.driver.tries import LedgerStop
+        f = Fake(Volume(100.0))
+        seen = []
+
+        def verify(n):
+            seen.append(n)
+            raise LedgerStop("the run's clock: refused")
+        f.verify = verify
+        r = f.runner()
+        with self.assertRaises(LedgerStop):
+            r.write()
+        self.assertEqual((len(f.calls), len(seen)), (1, 1))    # no retry of the check or the chunk
+        self.assertIsNone(f.tries.ledger.interval("s1/try-0")["end"])   # nothing settled
+
     def test_late_checkpoint_pauses(self):
         f = Fake(Volume(100.0), hours=(20.0, 25.0))
         r = f.runner()

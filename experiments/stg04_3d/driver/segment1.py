@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 
 from experiments.stg04_3d.driver import chain
 from experiments.stg04_3d.driver import enzo_output as eo
+from experiments.stg04_3d.driver.tries import LedgerStop
 
 
 def json_state(x):
@@ -89,6 +90,7 @@ class Segment1Runner:
     close_attempt: object = None   # () -> None, once an attempt is recorded and charged
     current_attempt: object = None  # () -> the open attempt's id, the key of its charge
     bind_try: object = None    # (key) -> None: the adapter names the try in its in-flight record
+    prove_gone: object = None  # () -> True only when the open attempt's processes are proved gone
     select_endpoint: object = None  # (verified names at the final z) -> the canonical one
     seal: object = None        # (name) -> the dump's immutable seal digest (driver/dump_seal)
     check_seal: object = None  # (name, digest) -> problems restarting from it now; [] is fine
@@ -140,31 +142,39 @@ class Segment1Runner:
                 if pause:                                 # the pause stands: nothing settled or closed
                     raise chain.CleanupIncomplete(f"{err} (its attempt could not be read: {w})") from err
                 raise
-            if pause:
-                # containment: the try stays open in the ledger with its own start; reconcile,
-                # once it proves the launch gone, settles it once (Dots, Dec 27 08:12 UTC, item 2).
-                # With no attempt found, the typed pause alone still settles nothing (09:17 UTC)
+            if pause or isinstance(err, LedgerStop):
+                # containment, or a ledger or clock that cannot be trusted: the try stays open in
+                # the ledger with its own start; reconcile, once it proves the launch gone, settles
+                # it once (Dots, Dec 27 08:12 UTC, item 2; Dec 30 20:10 UTC, item 2). With no
+                # attempt found, the typed pause alone still settles nothing (09:17 UTC)
                 try:
                     self._save()
                 except Exception as w:
                     raise chain.CleanupIncomplete(f"{err} (its notes could not be recorded: {w})") from err
                 raise err
+            # the proof before the settle, the settle before the close (Dots, 20:10 UTC, item 3):
+            # an attempt whose processes are not proved gone keeps its try open and its record
+            why = (f"the segment-1 attempt {owned} could not be closed: its processes may still "
+                   "run or cannot all be listed; its record stays open")
+            if owned is not None and self.prove_gone is not None and not self.prove_gone():
+                self._unproved(err, why)
             self._settle()                                # once, in every path, preflight included
             closed = self._close() if (owned is not None or self.current_attempt is None) else True
             if not closed:
-                why = (f"the segment-1 attempt {owned} could not be closed: its processes may still "
-                       "run or cannot all be listed; its record stays open")
-                if isinstance(err, chain.Failure):
-                    raise chain.Failure(f"{err}; {why}") from err   # the failure, and the unsettled close
-                if err is not None and not isinstance(err, Exception):
-                    raise err
-                self.pause(f"{err}; {why}" if err is not None else why)
+                self._unproved(err, why)
             if err is not None:
                 raise err
         self._reconcile()             # no transition is handed on while an attempt is open
         if not self._close_confirmed():
             self.pause("a segment-1 attempt's in-flight record is still open")
         return self.final
+
+    def _unproved(self, err, why):
+        if isinstance(err, chain.Failure):
+            raise chain.Failure(f"{err}; {why}") from err   # the failure, and the unsettled close
+        if err is not None and not isinstance(err, Exception):
+            raise err
+        self.pause(f"{err}; {why}" if err is not None else why)
 
     def _close(self):
         """Close the attempt; True only when the close confirms and no record is left open."""
@@ -189,10 +199,9 @@ class Segment1Runner:
                 self.interrupted.append(found)            # recorded once per attempt id
             self.rescan = True
             self._save()
-        if r == "owned":
+        if r == "owned":                                  # reconcile has proved it gone
             self._settle()
-        elif isinstance(r, dict):
-            self.charged_s += r["end"] - r["start"]
+        # a try settled before the cut (r an interval) keeps its stored end and adds nothing
         if found and not self._close():                   # only after it is saved and settled
             self.pause(f"the attempt {found['attempt']} could not be closed: its processes may "
                        "still run or cannot all be listed; its record stays open")
@@ -212,6 +221,7 @@ class Segment1Runner:
                            f"{'; '.join(bad)}")
         known = set(self.held) | set(self.evidence)
         interval = min(interval, self.tries.admit())      # the ledger's launch gate (W2)
+        self.tries.own()                                  # the launch intent, before any process effect
         launch = self.clock()
         self.invocations += 1
         try:

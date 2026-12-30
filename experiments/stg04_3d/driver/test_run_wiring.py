@@ -32,6 +32,7 @@ class T3Order(unittest.TestCase):
         def crash(argv, cwd, timeout=None, on_start=None):
             self.calls.append(cwd)
             return 1
+        crash = kw.pop("execute", crash)
         args = dict(measure=lambda p: 1000.0, clock=lambda: 100.0, ic_dir=self.ics, h5py=tv.FAKE_H5PY,
                     write_check="fletcher32", free_bytes=lambda p: 10 ** 12, binary_sha256="e" * 64,
                     memory_plan=tv.t3_memory(), fixture=True)
@@ -308,6 +309,115 @@ class T3Ledger(T3Order):
         finally:
             ec.Segment1Enzo = real
         runner, ctx = self.build()                               # the ledger's lock is free again
+        R.close_run(ctx)
+
+    def _cut(self, own):
+        """A controller that reserved and began try 0 (and, with own, journaled its launch
+        intent), then died before any record; the run is closed and rebuilt."""
+        runner, ctx = self.build()
+        t = ctx["tries"]
+        t.reserve()
+        t.begin(3600.0)
+        if own:
+            t.own()
+        R.close_run(ctx)
+        return self.build()
+
+    def test_a_cut_before_any_record_settles_the_try_as_never_launched(self):
+        runner, ctx = self._cut(own=False)
+        with self.assertRaises(chain.Failure):               # try 1 launches (the fixture exits 1)
+            runner.write()
+        led = ctx["ledger"]
+        self.assertIsNotNone(led.interval("s1/try-0")["end"])
+        self.assertIsNotNone(led.interval("s1/try-1"))
+        self.assertEqual(len(self.calls), 1)
+        R.close_run(ctx)
+
+    def test_an_owned_try_whose_record_is_gone_pauses_and_launches_nothing(self):
+        runner, ctx = self._cut(own=True)
+        with self.assertRaises(chain.StopRun) as e:
+            runner.write()
+        self.assertNotIsInstance(e.exception, chain.Failure)
+        self.assertIn("whether it launched is unknown", str(e.exception))
+        self.assertIsNone(ctx["ledger"].interval("s1/try-0")["end"])   # never settled as unlaunched
+        self.assertEqual(self.calls, [])
+        R.close_run(ctx)
+
+    def test_a_journal_behind_the_ledger_pauses_and_launches_nothing(self):
+        runner, ctx = self.build()
+        t = ctx["tries"]
+        t.reserve()
+        t.begin(3600.0)
+        j = os.path.join(self.out, "segment1", ec.JOURNAL)
+        R.close_run(ctx)
+        for name in ("removed", "rolled back"):
+            with self.subTest(name):
+                if name == "removed":
+                    os.remove(j)
+                else:
+                    st = json.load(open(j)) if os.path.exists(j) else None
+                    with open(j, "w") as f:
+                        json.dump({"resume": None, "lineage": [], "held": [], "evidence": [], "pending": [],
+                                   "rescan": False, "final": None, "interrupted": [], "seals": {},
+                                   "tries": {"next": 0, "open": None}}, f)
+                runner, ctx = self.build()
+                with self.assertRaises(chain.StopRun) as e:
+                    runner.write()
+                self.assertIn("journal", str(e.exception))
+                self.assertEqual(self.calls, [])
+                self.assertIsNone(ctx["ledger"].interval("s1/try-0")["end"])   # the old interval not reused
+                self.assertIsNone(ctx["ledger"].interval("s1/try-1"))
+                R.close_run(ctx)
+
+    def test_a_clock_or_identity_refusal_during_a_launch_is_a_pause_with_nothing_settled(self):
+        from experiments.stg04_3d.driver import ledger as lg
+        for name in ("the ledger's clock", "the run's identity"):
+            with self.subTest(name):
+                R.close_admitted()
+                shutil.rmtree(self.top)
+                self.setUp()
+                box = {}
+
+                def execute(argv, cwd, timeout=None, on_start=None):
+                    self.calls.append(cwd)
+                    if name == "the ledger's clock":
+                        real = box["led"].now
+                        box["restore"] = lambda: setattr(box["led"], "now", real)
+                        box["led"].now = lambda: (_ for _ in ()).throw(lg.LedgerError("clock refused"))
+                    else:
+                        p = os.path.join(self.out, run_id.MANIFEST)
+                        body = open(p).read()
+                        os.rename(p, p + ".old")
+                        with open(p, "w") as f:
+                            f.write(body)                   # the same content, another file
+                    return 0
+                runner, ctx = self.build(execute=execute)
+                box["led"] = ctx["ledger"]
+                with self.assertRaises(chain.StopRun) as e:
+                    runner.write()
+                self.assertNotIsInstance(e.exception, chain.Failure)
+                self.assertEqual(len(self.calls), 1)        # no scientific retry, no second launch
+                box.get("restore", lambda: None)()
+                self.assertIsNone(ctx["ledger"].st["intervals"]["s1/try-0"]["end"])   # nothing settled
+                R.close_run(ctx)
+
+    def test_hashing_that_uses_up_the_try_launches_nothing(self):
+        t = [100.0]
+        runner, ctx = self.build(clock=lambda: t[0])
+        real = ec.sha256
+
+        def slow(p, *a, **k):
+            if p == ctx["run"].manifest["plan"]["launcher"]["path"]:
+                t[0] += 3 * 3600.0                          # past the try's 2 h bound
+            return real(p, *a, **k)
+        ec.sha256 = slow
+        try:
+            with self.assertRaises(chain.StopRun) as e:
+                runner.write()
+        finally:
+            ec.sha256 = real
+        self.assertNotIsInstance(e.exception, chain.Failure)
+        self.assertEqual(self.calls, [])                    # admitted after hashing: no launch
         R.close_run(ctx)
 
     def test_a_production_run_takes_no_other_clock(self):

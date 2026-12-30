@@ -430,6 +430,7 @@ class Adapter(unittest.TestCase):
                                 execute=FakeEnzo([]), clock=lambda: t[0],
                                 alive=lambda pid, b: pid == 7, file_time=lambda d, s: s + 600.0,
                                 group_alive=lambda pid: pid == 9, marked=lambda m: [])
+            a.wall = lambda: t[0]                            # the diagnostics' wall clock
             self.assertIsNone(a.reconcile())
             att = os.path.join(root, "attempt-001")
             os.makedirs(att)
@@ -1096,6 +1097,31 @@ class Ownership(unittest.TestCase):
         self.assertIsNone(a.current_attempt())
         self.assertEqual(self.led.used_s(), used)                  # no second debit under its key
         self.assertEqual(self.attempts(), ["attempt-001"])         # no new launch
+
+    def test_an_unproved_end_keeps_the_try_open_until_recovery_proves_it(self):
+        # Dots, 20:10 UTC, item 3: the proof before the settle; the try's interval runs to the
+        # recovery that proves the launch gone, and a replay adds nothing
+        a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)
+        run = self.runner(self.root, a, self.led, self.clock)
+        proofs = [False]
+        run.prove_gone = lambda: proofs.pop(0) if proofs else a.proved_gone()
+        with self.assertRaises(chain.StopRun) as e:
+            run.write()
+        self.assertIn("could not be closed", str(e.exception))
+        self.assertIsNone(self.led.interval("s1/try-0")["end"])      # still open: not proved gone
+        self.assertIsNotNone(a.current_attempt())                   # its record kept
+        before = self.t[0]
+        again = ec.load_state(self.root, self.runner(self.root, self.make(self.root, [], self.clock),
+                                                     self.led, self.clock))
+        final = again.write()
+        self.assertTrue(final.endswith("DD0002"))
+        iv = self.led.interval("s1/try-0")
+        self.assertGreater(iv["end"], before)                       # the full time until the proof
+        self.assertEqual(again.charged_s, iv["end"] - iv["start"])  # settled once, here
+        third = ec.load_state(self.root, self.runner(self.root, self.make(self.root, [], self.clock),
+                                                     self.led, self.clock))
+        self.assertEqual(third.write(), final)
+        self.assertEqual((third.charged_s, self.led.interval("s1/try-0")), (0.0, iv))   # a replay adds nothing
 
     def test_a_refused_close_on_recovery_pauses_before_any_launch(self):
         a = self.make(self.root, [[(2, 90, 30.0, "data")]], self.clock)

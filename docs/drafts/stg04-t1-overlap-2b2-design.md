@@ -944,3 +944,42 @@ final; T1's interrupted, wrong-key, wrong-time and non-durable cases rewritten o
 
 Also: `test_run_wiring`'s `load_tests` listed only four classes, so the production-shaped T2b
 tests you accepted at 19:14 UTC were not collected by discovery until now. They are now, and pass.
+
+## W2a revise (Dots, Dec 30 20:10 UTC)
+
+1. **A durable launch intent, and an audit of the ledger.** Tries gain a third state, `owned`
+   (`own()`), journaled immediately before the adapter's first process effect (after `admit`).
+   `audit()` runs before every `reserve` and `recover`: every ledger key under the prefix must be
+   this owner's, a try of the sequence, numbered below the journal's counter, and settled unless it
+   is the journal's open try; a begun or owned try must have its interval. So a removed or
+   rolled-back journal (its counter behind the ledger), an orphan open interval, a foreign key or a
+   key outside the sequence is a pause, and no old interval is reused. `recover` now pauses on an
+   owned try with no record (unknown, never "never launched"); a record written before the owned
+   marker is still owned. `_checked` validates each state's exact fields, the open key as the
+   counter's last under the prefix, and an ordered finite start and deadline.
+2. **Every clock read is the run's, and typed.** `run_clock(run, ledger)` checks the run's identity
+   and reads `ledger.now`; any identity, ledger, clock or persistence refusal is a `LedgerStop` (a
+   `StopRun`), and every ledger refusal in `Tries` is one too. The runner treats a `LedgerStop` like
+   containment: nothing settled or closed, notes kept, never a chunk failure, and the verifier's
+   `_check` passes it up without a retry. `launch_gate` replaces `admitted` + `guard(launch=True)`
+   for T3: the run and its executables are hashed first, then `admit` gives the live bound in the
+   ledger's coordinate (hashing time and any suspension counted), and an expired bound is a
+   `StopRun` with no launch; no monotonic subtraction remains on this path.
+3. **The proof before the settle, the settle before the close.** The runner calls `prove_gone`
+   (the adapter's new read-only `proved_gone`: no hold, a readable record not unsettled, no owner
+   left) before settling an attempt that has a record; without the proof the try stays open and
+   the record stays, and the later reconcile settles it at its own proof time. Only then is the
+   record closed. A settled try's replay on recovery adds nothing to `charged_s`.
+- **Diagnostics.** Reconcile's `ran_s` and `down_s` now compare file times with the wall clock from
+  the record's `started_wall`, as wall diagnostics only; `charge_s` is a diagnostic in the run's
+  clock; neither is a budget endpoint.
+
+Tests: the T3 builder after a cut before any record (settled as never launched, the next try
+launches), after an owned marker with the record gone (a pause, the interval left open, no launch),
+with the journal removed or rolled back over an open interval (a pause, no reuse, no launch), with
+the ledger's clock or the run's identity refused during a launch (a pause, nothing settled, no
+retry), and with hashing that uses up the try's bound (no launch); `test_tries.Ownership` (owned
+with and without a record, the record before the marker, each audit refusal, each state's
+fields); a verifier raising `LedgerStop` (no retry, nothing settled); and a normal-path proof
+refusal whose try stays open until a later recovery proves the launch gone, then a replay that
+adds nothing.

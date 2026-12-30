@@ -458,6 +458,8 @@ class Segment1Enzo:
         self.compare = compare        # (a, b) -> [differences]; enzo_verify.compare_dumps
         self.alive = alive
         self.file_time = file_time or (lambda d, default: _newest_mtime(d, default))
+        self.wall = time.time                  # reconcile's diagnostics only: file times are wall
+                                               # times, never compared with the ledger's coordinate
         self.group_alive, self.marked = group_alive, marked
         if session_members is None:           # the real probe with the real probes; a fixture's
             from experiments.stg04_3d.driver import reaper as rp          # fake probes get none
@@ -657,6 +659,25 @@ class Segment1Enzo:
         live += [m for x in sessions for m, state, _ in x]    # zombies too: the session is not closed
         return sorted(set(live) | set(marked))
 
+    def proved_gone(self):
+        """True only when the open attempt's processes are proved gone: no hold, a readable record
+        that is not unsettled, and no owner left (its pids, their sessions, its marked workers).
+        Read only: the runner settles its try on this proof, then closes the record."""
+        if self.held_unsettled:
+            return False
+        p = self._inflight_path()
+        if not os.path.exists(p):
+            return True
+        try:
+            with open(p) as f:
+                rec = json.load(f)
+            rec["attempt"]
+        except Exception:
+            return False
+        if rec.get("state") == "unsettled":
+            return False
+        return self.owners(rec) == []
+
     def close_attempt(self):
         """Called by the runner once the attempt is recorded and charged; an interrupted
         attempt keeps that state in its attempt.json. The record is removed only when no
@@ -726,12 +747,14 @@ class Segment1Enzo:
         if rec.get("state") != "interrupted":
             now = self.clock()
             started = float(rec["started"])
-            # a runner that deferred its own charge (a containment pause) gave its own start, its
-            # preflight included: the whole interval is charged here, once, under the attempt
+            # charge_s: the attempt's span in the run's clock, a diagnostic (the ledger's try
+            # interval is what is charged); ran_s and down_s compare file times with the wall
+            # clock, from the wall start, as wall-clock diagnostics only (Dots, 20:10 UTC)
             begun = min(started, float(rec.get("charge_from", started)))
-            last = max(started, self.file_time(rec["attempt"], started))
+            wall_now, wall0 = self.wall(), float(rec.get("started_wall", started))
+            last = max(wall0, self.file_time(rec["attempt"], wall0))
             rec.update(state_found=rec.get("state"), state="interrupted", reconciled=now,
-                       ran_s=max(0.0, last - started), down_s=max(0.0, now - last),
+                       ran_s=max(0.0, last - wall0), down_s=max(0.0, wall_now - last),
                        charge_s=max(0.0, now - begun))
             _atomic_json(p, rec)
         return {**{k: rec[k] for k in ("attempt", "state_found", "ran_s", "down_s", "charge_s")},
@@ -795,7 +818,7 @@ class Segment1Enzo:
         end = started + interval
         if self.deadline is not None and self.deadline() is not None:
             end = min(end, self.deadline())
-        self._inflight(attempt=d, state="starting", started=started,
+        self._inflight(attempt=d, state="starting", started=started, started_wall=self.wall(),
                        deadline=end, pid=None, resume=resume, interval_s=interval,
                        **({"run": self.run_nonce} if self.run_nonce else {}),
                        **({"try": self.try_key} if self.try_key else {}))

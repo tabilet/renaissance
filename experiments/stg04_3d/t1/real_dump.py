@@ -888,7 +888,7 @@ def chunk_checks(new_adapter, make_verify, compare, state, z_end, scratch, budge
                                tries=tries, bind_try=lambda k: setattr(live["adapter"], "try_key", k),
                                scan=ad.scan, journal=j, reconcile=ad.reconcile,
                                close_attempt=ad.close_attempt, current_attempt=ad.current_attempt,
-                               select_endpoint=ad.select_endpoint)
+                               prove_gone=ad.proved_gone, select_endpoint=ad.select_endpoint)
             tries.save = r._save
             return load_state(ad.root, r)
         leg = {"tag": tag, "root": adapter.root, "enzo_s": enzo_s, "launches": launches}

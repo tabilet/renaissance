@@ -376,10 +376,32 @@ def run_ledger(run, role, clock, fixture):
     return led
 
 
-def admitted(tries, execute):
-    """An executor whose every launch is first admitted under the open try (ledger.admit): its
-    timeout is capped by the try's remaining bound, and a refusal is a StopRun before the launch."""
+def run_clock(run, ledger):
+    """The run's one clock: its identity checked, then the ledger's coordinate accepted durably.
+    Any refusal (the identity, the ledger's integrity, the clock, its persistence) is a
+    tries.LedgerStop: a pause in which nothing is settled or closed (Dots, Dec 30 20:10 UTC)."""
+    from experiments.stg04_3d.driver import ledger as lg
+    from experiments.stg04_3d.driver.tries import LedgerStop
+
+    def now():
+        try:
+            run.check()
+            return ledger.now()
+        except LedgerStop:
+            raise
+        except (chain.StopRun, lg.LedgerError, OSError) as e:
+            raise LedgerStop(f"the run's clock: {e}") from e
+    return now
+
+
+def launch_gate(run, tries, execute):
+    """An executor whose every launch is checked at its final boundary: the run and its
+    executables hashed (run.launch_check), and only then admitted under the open try
+    (ledger.admit) in the ledger's coordinate, so the hashing's time, a suspension included, is
+    already counted; the launch's timeout is the try's remaining bound, and a refusal is a StopRun
+    with no launch (Dots, Dec 30 20:10 UTC, item 2)."""
     def run_(argv, cwd, timeout=None, on_start=None, **k):
+        run.launch_check()
         left = tries.admit()
         return execute(argv, cwd, timeout=left if timeout is None else min(timeout, left), on_start=on_start, **k)
     run_.__wrapped__ = getattr(execute, "__wrapped__", execute)
@@ -516,10 +538,10 @@ def _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, 
               binary_sha256, memory_plan):
     from experiments.stg04_3d.driver.tries import Tries
     ledger = run_ledger(run, role, clock, run.fixture)    # before any directory or journal (W2)
-    clock = ledger.now                            # the one coordinate: every deadline and interval
+    clock = run_clock(run, ledger)                # the one coordinate: every deadline and interval
     tries = Tries(ledger, f"{role}:{run.nonce}", "s1")
-    execute = admitted(tries, run.guard(execute, launch=True))   # every launch and reload: admitted,
-    h5 = h5py or _h5py()                                         # then the run and its executables
+    execute = launch_gate(run, tries, execute)    # every launch and reload: hashed, then admitted
+    h5 = h5py or _h5py()
     verdicts = []
     seg = os.path.join(out, "segment1")
     os.makedirs(seg, exist_ok=True)
@@ -596,7 +618,7 @@ def _build_t3(run, role, out, binary, ranks, phases, sizes, cpu_dumps, execute, 
                             journal=g_(enzo_chunk.journal_writer(seg)), limit_s=limit,
                             one_chunk=True, reconcile=g_(adapter.reconcile),
                             close_attempt=g_(adapter.close_attempt),
-                            current_attempt=adapter.current_attempt,
+                            current_attempt=adapter.current_attempt, prove_gone=g_(adapter.proved_gone),
                             bind_try=lambda k: setattr(adapter, "try_key", k),
                             select_endpoint=adapter.select_endpoint,
                             seal=g_(lambda n: adapter.seal(n, verified_hashes.get(n))),

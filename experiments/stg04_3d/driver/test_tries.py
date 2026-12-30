@@ -148,6 +148,75 @@ class Recovery(Base):
             self.tries(state={"next": -1, "open": None})
 
 
+class Ownership(Base):
+    """The durable launch intent and the ledger audit (Dots, Dec 30 20:10 UTC, item 1)."""
+
+    def test_an_owned_try_with_no_record_is_unknown_never_unlaunched(self):
+        self.t.reserve()
+        self.t.begin(600.0)
+        self.t.own()
+        self.assertEqual(self.t.state["open"]["state"], "owned")
+        fresh = self.tries(state=dict(self.t.state, open=dict(self.t.state["open"])))
+        with self.assertRaises(chain.StopRun):
+            fresh.recover()
+        self.assertIsNone(self.led.interval("s1/try-0")["end"])
+        self.assertEqual(fresh.recover("s1/try-0", record=True), "owned")   # its record found: owned
+
+    def test_a_record_written_before_the_owned_marker_is_still_owned(self):
+        self.t.reserve()
+        self.t.begin(600.0)                                      # begun; the record then the cut
+        fresh = self.tries(state=dict(self.t.state, open=dict(self.t.state["open"])))
+        self.assertEqual(fresh.recover("s1/try-0", record=True), "owned")
+
+    def test_the_audit_refuses_what_the_journal_does_not_explain(self):
+        owner = self.t.owner
+        cases = {}
+
+        def orphan():                                            # an open interval, no journal entry
+            self.led.begin("s1/try-0", owner, 10.0)
+            return self.tries(state={"next": 1, "open": None})
+        cases["an unexplained open interval"] = orphan
+
+        def behind():                                            # the journal removed or rolled back
+            self.led.begin("s1/try-0", owner, 10.0)
+            self.led.settle("s1/try-0", owner)
+            return self.tries(state={"next": 0, "open": None})
+        cases["a counter behind the ledger"] = behind
+
+        def foreign():
+            self.led.begin("s1/try-0", "main:" + "b" * 32, 10.0)
+            self.led.settle("s1/try-0", "main:" + "b" * 32)
+            return self.tries(state={"next": 1, "open": None})
+        cases["another owner's key"] = foreign
+
+        def odd():
+            self.led.begin("s1/extra", owner, 10.0)
+            return self.tries(state={"next": 0, "open": None})
+        cases["a key outside the sequence"] = odd
+        for name, make in cases.items():
+            with self.subTest(name):
+                self.tearDown()
+                self.setUp()
+                t = make()
+                with self.assertRaises(chain.StopRun):
+                    t.recover()
+                with self.assertRaises(chain.StopRun):
+                    t.reserve()                                  # and no new try over it
+
+    def test_every_state_has_exactly_its_fields(self):
+        bad = [{"next": 1, "open": {"key": "s1/try-0", "state": "reserved", "start": 1.0}},
+               {"next": 1, "open": {"key": "s1/try-0", "state": "begun", "start": 1.0}},
+               {"next": 1, "open": {"key": "s1/try-0", "state": "owned", "start": 2.0, "deadline": 1.0}},
+               {"next": 2, "open": {"key": "s1/try-0", "state": "begun", "start": 1.0, "deadline": 2.0}},
+               {"next": 1, "open": {"key": "s2/try-0", "state": "begun", "start": 1.0, "deadline": 2.0}},
+               {"next": 1, "open": {"key": "s1/try-0", "state": "settled", "start": 1.0, "deadline": 2.0}},
+               {"next": True, "open": None}]
+        for st in bad:
+            with self.subTest(st), self.assertRaises(chain.StopRun):
+                self.tries(state=st)
+        self.tries(state={"next": 1, "open": {"key": "s1/try-0", "state": "owned", "start": 1.0, "deadline": 2.0}})
+
+
 class Projection(Base):
     def test_a_same_boot_wall_jump_moves_nothing_and_the_child_agrees(self):
         t0 = self.led.now()
