@@ -770,3 +770,58 @@ starting-file directory, each a `StopRun` with nothing launched or left staged.
    no UUID is refused before staging.
 3. **Mixed staging.** A `StopRun` inside IC staging (such as a later link) now takes the same cleanup
    as an I/O error; a link that cannot be removed is named in the stop instead of being swallowed.
+
+## W2 proposal: ledger v3 in the builders (after Dots' 19:14 UTC acceptance of W1)
+
+Scope: replace the amount ledger (`run.Ledger`, v2) with `driver/ledger.py` (v3) in `_build_t3` and
+`_segment2`, make its coordinate the runners' clock, and turn every charge into a keyed interval.
+Exactly-once settlement (intent, settle, receipt, release, `admit` at every launch) stays W3; W2
+keeps today's settlement points and only changes what they write. Production stays closed.
+
+- **One ledger per run, bound to it.** `ledger.Ledger(out/ledger.json, budget_s=plan["budget_s"],
+  run=run.nonce)`, made only after admission, every call behind `run.check()`. A v1/v2 file is
+  refused (v3's rule). `run.Ledger` is removed from the builders; its tests move to the v3 API.
+- **One clock.** The runners, adapters, verifier and comparator get `clock = ledger.now`. A
+  production builder refuses a caller `clock`; a fixture may inject the ledger's `wall`,
+  `boottime` and `boot_id` (and then its runner clock is still `ledger.now`), so every deadline,
+  stop budget and interval endpoint is in one coordinate.
+- **Keys allocated before the work.** Each runner try gets a key before its preflight, persisted
+  in the runner's own journal first: segment 1 `s1/try-<n>`, segment 2 `s2/<i>/try-<n>` (n is the
+  journaled invocation count). The adapter writes that key into the attempt's in-flight record, so
+  reconcile settles the same key. `begin(key, owner=run.nonce, cap_s=interval, deadline=None,
+  start=t0)` returns the cap; the attempt deadline becomes `start + cap` (replacing `t0 +
+  remaining_s()`), so overlap with an open worker interval shortens it.
+- **Charges become settlements.** Every `charge(seconds, key)` site becomes `settle(key, owner,
+  end)`:
+  - segment 1 `_charge` and segment 2's `finally` charge: `settle(key, end=clock())`;
+  - a deferred (contained) attempt: no settle; the open interval keeps its start (this replaces
+    `defer_charge`'s `charge_from`), and reconcile settles it at its proof time;
+  - recovery's `found["charge_s"]`: `settle(found key, end=the reconcile proof time)`;
+  - analysis in-process tries: `begin` at `t["t0"]` (persisted before the try), `settle` at its end;
+  - worker tries: each debit-log part `(key, start, until)` is `begin(part, start=start)` then
+    `settle(part, end=until)`; replay checks `interval(part) == (start, until)` instead of amounts;
+  - an unkeyed preflight refusal becomes its own key `s1/try-<n>/preflight`.
+- **The 2b-1 checks by interval.** `charged(k)` and `charged_under(prefix)` become `interval(k)` and
+  the keys under a prefix; `_try_debits` and `_check_worker_closed` compare each logged interval
+  with the ledger's `(start, end)` exactly. The union makes an attempt and a worker interval that
+  overlap cost once; `remaining_s` and the stop budget use it.
+- **Replays.** A replayed settle with the same end is `False` and changes nothing; another end is a
+  `LedgerError`, which the runners turn into `StopRun` (never a chunk failure). A key that a crash
+  left open is settled only by reconcile (W2: at reconcile's time; W3 adds the receipt order).
+
+Tests (offline, real builders, fake ledger clock):
+- T3 and segment 2 runs end to end on v3: every key's interval equals the journaled start and end,
+  `used_s` equals the union, and a v2 ledger file in `out` is refused before any effect;
+- an attempt overlapping an open worker interval: the overlap counted once, and the attempt's
+  deadline shortened by the worker's open time;
+- a contained attempt: its interval stays open with its original start, reconcile settles it once,
+  and a second reconcile is a no-op;
+- a crash between a settle and its journal save: the replay settles nothing new;
+- a settle with another end, a foreign owner, or a clock regression: `StopRun`, nothing journaled as
+  a failure;
+- production builders still refuse; a production `clock` argument is refused.
+
+Questions for Dots:
+1. Keys from the runner's journaled invocation count (above), or from the adapter's attempt name
+   (only known once the attempt directory exists, after preflight)?
+2. Should W2 already call `admit(key, owner)` at each launch, or leave every launch gate to W3?
