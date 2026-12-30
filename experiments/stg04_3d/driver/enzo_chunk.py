@@ -440,6 +440,11 @@ def _newest_mtime(d, default):
     return newest
 
 
+
+class RecordMismatch(RuntimeError):
+    """The open in-flight record is not, or is not known to be, this adapter's attempt of the try:
+    nothing is written onto it."""
+
 class Segment1Enzo:
     """invoke(resume, interval) for Segment1Runner, and scan() over every attempt."""
 
@@ -767,13 +772,17 @@ class Segment1Enzo:
 
     @staticmethod
     def _pause_of(rec):
+        from experiments.stg04_3d.driver import chain
         """The typed pause this record itself carries, or None: the controller's mark only when it
         names this record's own run, try and attempt; or the adapter's own containment mark (an
         unproved cleanup), whose outcome is unknown, never a scientific miss."""
         m = rec.get("controller_pause")
-        if isinstance(m, dict) and isinstance(m.get("why"), str) and m["why"] \
-                and (m.get("run"), m.get("try"), m.get("attempt")) == (rec.get("run"), rec.get("try"), rec.get("attempt")):
-            return m["why"]
+        if m is not None:                          # present: this record's own, or unknown, never ignored
+            if isinstance(m, dict) and isinstance(m.get("why"), str) and m["why"] and set(m) == {"why", "run", "try", "attempt"} \
+                    and (m["run"], m["try"], m["attempt"]) == (rec.get("run"), rec.get("try"), rec.get("attempt")):
+                return m["why"]
+            raise chain.StopRun(f"the attempt {rec.get('attempt')}'s pause mark is not its own (run, try "
+                                "and attempt): whether its launch ended as a scientific miss is unknown")
         if rec.get("state_found", rec.get("state")) == "unsettled" and isinstance(rec.get("unsettled"), str):
             return "containment: " + rec["unsettled"]
         return None
@@ -785,11 +794,15 @@ class Segment1Enzo:
         run's, naming `try_key` and the attempt this adapter opened. Anything else is refused and
         the record left as it is (Dots, Dec 30 22:40 UTC, item 1)."""
         mine = getattr(self, "opened_attempt", None)
-        with open(self._inflight_path()) as f:
-            rec = json.load(f)
+        try:
+            with open(self._inflight_path()) as f:
+                rec = json.load(f)
+        except Exception as e:
+            raise RecordMismatch(f"the open record cannot be read ({e}), so it is not known to be this "
+                                 "adapter's attempt") from e
         if mine is None or not try_key or rec.get("attempt") != mine or rec.get("try") != try_key \
                 or (self.run_nonce and rec.get("run") != self.run_nonce):
-            raise RuntimeError("the open record is not this adapter's attempt of that try")
+            raise RecordMismatch("the open record is not this adapter's attempt of that try")
         self._inflight(controller_pause={"why": why, "run": rec.get("run"), "try": try_key, "attempt": mine})
 
     def _fresh_attempt(self):

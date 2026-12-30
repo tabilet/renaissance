@@ -1143,3 +1143,27 @@ refused close of a paused, unpromoted attempt (no failure across two reopens); e
 out-of-interval decisions (each refused, no new work; the decision as written finishes as a pass);
 a source change cut after its settle with the bytes restored (still terminal); a predecessor change
 cut after its settle with the record restored (save 0 still replayed).
+
+## W2b-1 fourth revise (after Dots' 23:05 UTC review)
+
+1. **A replay owed is journaled.** A decided predecessor change sets the save's check `replay` in
+   the same write as its outcome (normal path and recovery); `_drop_from` clears it in the same
+   write as the prefix drop. `_process_through` finishes any owed replay first (after the prefix
+   check), so a cut between the outcome and the drop still replays, even with the predecessor's
+   bytes restored.
+2. **Every typed pause after a launch is marked before its settle.** `_settle_chunk` marks the
+   attempt's record for any StopRun ending an owned try before settling it (the ordinary
+   post-launch deadline pause included), as for a LedgerStop, an unproved end, containment and a
+   refused close. `_note_pause` also writes the disposition into the journal's interrupted list
+   under that attempt and try, so a failed record write keeps independent evidence; a record that
+   is not this adapter's attempt of the try (or cannot be read) is refused and left as it is. A
+   present pause mark that does not name its record's run, try and attempt is now a refusal (the
+   outcome unknown), never ignored. Where neither the record nor the journal can be written, the
+   pause says so, and a reopen sees only what a cut leaves: no knowledge is claimed then. An
+   unmarked interrupted launch still counts once; journaled failures stay failures.
+
+Tests: a cut before the prefix drop on the normal and the recovery path (save 0 replayed); the
+ordinary post-launch deadline pause cut at its close (no miss); a newly refused close of that
+paused, unpromoted attempt (no miss); a record mark that cannot be written, kept by the journal (no
+miss); a present mismatched mark (refused, no failure, no launch); an unmarked interrupted launch
+(one failure across reopens).

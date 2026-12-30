@@ -896,6 +896,15 @@ class Segment2Runner:
         m = self._prefix_problems(len(self.processed) - 1)
         if m is not None:
             self._drop_from(m)
+        # a replay a decided predecessor change owes, journaled with its outcome and cleared only
+        # in the same write as the prefix drop: a cut between them still replays (Dots, 23:05 UTC)
+        for key in sorted(self.checks, key=int):
+            if self.checks[key].get("replay"):
+                if len(self.processed) > int(key) - 1:
+                    self._drop_from(int(key) - 1)
+                else:
+                    self.checks[key].pop("replay")
+                    self._save()
         self._finish_orphaned_worker_tries()
         while len(self.processed) <= k:
             self._finish_orphaned_worker_tries()
@@ -959,9 +968,12 @@ class Segment2Runner:
                         c["terminal"], c["final"] = why, True
                         self._save()
                         raise Terminal(f"the analysis of save {i} stopped: {why}")
+                    if t["state"] == "predecessor changed":
+                        c["replay"] = True            # owed until the prefix drop is journaled
                     self._save()
                     replay = replay or t["state"] == "predecessor changed"
             if replay:
+                self._hook("replay-owed")
                 self._drop_from(i - 1)               # the save before no longer holds: replay it
                 continue
             if len(self.processed) > i:
@@ -1057,8 +1069,10 @@ class Segment2Runner:
                 self._save()
                 raise Terminal(f"the analysis of save {i} stopped: {why}") from changed
             if t["state"] == "predecessor changed":
+                c["replay"] = True                    # the replay owed, journaled with the outcome
                 self._save()
-                self._drop_from(i - 1)
+                self._hook("replay-owed")
+                self._drop_from(i - 1)                # its prefix drop clears it in the same write
                 continue
             if entry is None:
                 t["state"], t["why"] = "failed", why
@@ -1085,6 +1099,7 @@ class Segment2Runner:
             self.processor.set_aside(k, "unverified")
             (self.checks.get(str(k)) or {}).pop("pair_of", None)
         del self.processed[m:]
+        (self.checks.get(str(m + 1)) or {}).pop("replay", None)   # the owed replay, done in this write
         self._save()
 
     def _live_seal(self, x):
@@ -1200,9 +1215,13 @@ class Segment2Runner:
             # (tries.Tries.recover; Dots, 21:43 UTC, item 3)
             owned = self.tries.recover(found.get("try") if found else None, record=bool(found))
         if found:
-            if found["attempt"] not in [x.get("attempt") for x in self.interrupted]:
+            paused = self._paused_in_journal(found)
+            x = next((x for x in self.interrupted if x.get("attempt") == found["attempt"]), None)
+            if x is None:
                 self.interrupted.append(found)
-            if found.get("prelaunch") or found.get("paused"):
+            else:
+                x.update({k: v for k, v in found.items() if k not in x})
+            if found.get("prelaunch") or found.get("paused") or paused:
                 # refused at the launch boundary (no process ever started), or a typed pause the
                 # controller recorded after the launch: neither is a scientific miss (22:11 UTC)
                 pass
@@ -1478,6 +1497,8 @@ class Segment2Runner:
                 self._note_pause(a, why)
                 raise chain.StopRun(f"{err}; {why}" if err is not None else why)
         if o is not None:
+            if isinstance(err, chain.StopRun) and o["state"] == "owned":
+                self._note_pause(a, err)          # every typed pause after a launch, before its settle
             try:
                 self.tries.settle()
             except LedgerStop as e:
@@ -1495,16 +1516,44 @@ class Segment2Runner:
             raise chain.StopRun(f"{err}; {why}" if err is not None else why)
 
     def _note_pause(self, a, why):
-        """A typed pause after a launch, recorded on the attempt's own in-flight record (which, with
-        the try's interval, stays until reconcile proves the launch gone), so a reopen counts no
-        scientific miss for it (Dots, 22:11 UTC, item 2). Where it cannot be recorded, the pause
-        stands and says so: a reopen then sees what a cut leaves, and counts it as a cut."""
+        """A typed pause after this runner's own launch, recorded so a reopen counts no scientific
+        miss for it (Dots, 22:11, 22:40 and 23:05 UTC): on the attempt's own in-flight record (which,
+        with the try's interval, stays until reconcile proves the launch gone), and independently
+        in the journal's interrupted list under that attempt and try. A record that is not this
+        adapter's attempt of the try is refused and left as it is. Where neither can be written, the
+        pause stands and says so; nothing durable then distinguishes it from a cut, which a reopen
+        counts as a cut (no knowledge is claimed where all evidence was lost)."""
         try:
             if a.current_attempt() is None:
                 return
-            a.note_pause(str(why) or type(why).__name__, getattr(a, "try_key", None))
         except Exception as w:
-            raise LedgerStop(f"{why} (its disposition could not be recorded on the attempt's record: {w})") from w
+            raise LedgerStop(f"{why} (the attempt's record cannot be read to record its disposition: {w})") from w
+        text, key = str(why) or type(why).__name__, getattr(a, "try_key", None)
+        attempt = getattr(a, "opened_attempt", None)
+        try:
+            a.note_pause(text, key)
+            on_record = None
+        except ec.RecordMismatch as w:
+            raise LedgerStop(f"{why} ({w})") from w
+        except Exception as w:
+            on_record = w
+        on_journal = None
+        try:
+            x = next((x for x in self.interrupted if x.get("attempt") == attempt), None)
+            if x is None:
+                self.interrupted.append({"attempt": attempt, "try": key, "paused": text})
+            elif not x.get("paused"):
+                x.update(paused=text, **({"try": key} if "try" not in x else {}))
+            self._save()
+        except Exception as w:
+            on_journal = w
+        if on_record is not None and on_journal is not None:
+            raise LedgerStop(f"{why} (no disposition could be recorded: the record, {on_record}; the "
+                             f"journal, {on_journal})") from on_record
+
+    def _paused_in_journal(self, found):
+        return any(x.get("paused") and x.get("attempt") == found["attempt"] and x.get("try") == found.get("try")
+                   for x in self.interrupted)
 
     def _hold_verified(self):
         self.held += [y for y in self.verified if y not in self.held]

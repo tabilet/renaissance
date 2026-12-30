@@ -850,16 +850,20 @@ class Segment2Ledger(tv.AnalysisWiring):
             runner.step()
         p = runner.adapter_for(1)._inflight_path()
         rec = json.load(open(p))
-        rec.update(try_="x", **{"try": "s2/try-5"})
+        rec["try"] = "s2/try-5"
         rec.pop("prelaunch")
-        rec.pop("try_")
-        json.dump(rec, open(p, "w"))
-        again, ctx2 = self.build()
-        with self.assertRaises(chain.StopRun) as e:
-            again.step()
-        self.assertIn("s2/try-5", str(e.exception))
-        self.assertEqual((again.failures, self.launches), ([], []))
-        self.assertEqual(json.load(open(self.journal()))["failures"], [])
+        for marked in (True, False):
+            with self.subTest(marked=marked):
+                r = dict(rec)
+                if not marked:                           # no mark: the try key is what refuses it
+                    r.pop("controller_pause", None)
+                json.dump(r, open(p, "w"))
+                again, ctx2 = self.build()
+                with self.assertRaises(chain.StopRun) as e:
+                    again.step()
+                self.assertIn("not its own" if marked else "s2/try-5", str(e.exception))
+                self.assertEqual((again.failures, self.launches), ([], []))
+                self.assertEqual(json.load(open(self.journal()))["failures"], [])
 
     def test_a_completed_chunk_whose_record_does_not_close_is_no_completed_step(self):
         runner, ctx = self.build()
@@ -1195,6 +1199,157 @@ class Segment2Ledger(tv.AnalysisWiring):
         self.assertEqual([x["state"] for x in again.checks["1"]["tries"]], ["predecessor changed", "passed"])
         self.assertEqual(len(again.checks["0"]["tries"]), 2)       # save 0 replayed, as decided
         self.assertEqual(again.failures, [])
+
+    # -- W2b-1 fourth revise (Dots, Dec 30 23:05 UTC) -----------------------------------------
+    def tamper_predecessor(self, runner, crash_at):
+        """Save 0's record changed while save 1 is analysed, a cut at `crash_at`; returns a
+        function that restores the record's bytes and mode."""
+        from experiments.stg04_3d.driver import segment2 as s2
+        rec = os.path.join(self.out, "records", "reducer", "save0000.json")
+        kept = []
+
+        def hook(point):
+            if point == "process-reserved" and "1" in runner.checks and not kept:
+                kept.append((open(rec, "rb").read(), os.stat(rec).st_mode & 0o7777))
+                os.chmod(rec, 0o644)
+                with open(rec, "ab") as f:
+                    f.write(b" ")
+            if point == crash_at and kept and len(kept) == 1:
+                kept.append(None)
+                raise s2.SimulatedCrash(f"the controller dies at {point}")
+        runner.hook = hook
+        with self.assertRaises(s2.SimulatedCrash):
+            R.run_segment2(runner)
+
+        def restore():
+            os.chmod(rec, 0o644)
+            with open(rec, "wb") as f:
+                f.write(kept[0][0])
+            os.chmod(rec, kept[0][1])
+        return restore
+
+    def test_a_replay_owed_survives_a_cut_before_the_prefix_drop(self):
+        runner, ctx = self.analysed()
+        restore = self.tamper_predecessor(runner, "replay-owed")
+        j = json.load(open(self.journal()))
+        self.assertEqual((j["checks"]["1"]["tries"][0]["state"], j["checks"]["1"].get("replay")),
+                         ("predecessor changed", True))
+        restore()                                        # the prefix holds again: only the owed replay says not
+        again, ctx2 = self.analysed()
+        R.run_segment2(again)
+        self.assertEqual(len(again.checks["0"]["tries"]), 2)       # save 0 replayed
+        self.assertEqual([x["state"] for x in again.checks["1"]["tries"]], ["predecessor changed", "passed"])
+        self.assertNotIn("replay", again.checks["1"])
+        self.assertEqual(again.failures, [])
+
+    def test_a_replay_owed_on_recovery_survives_a_cut_before_the_prefix_drop(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.analysed()
+        restore = self.tamper_predecessor(runner, "process-charged")
+        restore()
+        again, ctx2 = self.analysed()                    # the recovery finishes the decision, then a cut
+        fired = []
+
+        def hook(point):
+            if point == "replay-owed" and not fired:
+                fired.append(1)
+                raise s2.SimulatedCrash("the controller dies before the prefix drop")
+        again.hook = hook
+        with self.assertRaises(s2.SimulatedCrash):
+            R.run_segment2(again)
+        j = json.load(open(self.journal()))
+        self.assertEqual((j["checks"]["1"]["tries"][0]["state"], j["checks"]["1"].get("replay")),
+                         ("predecessor changed", True))
+        third, _ = self.analysed()
+        R.run_segment2(third)
+        self.assertEqual(len(third.checks["0"]["tries"]), 2)
+        self.assertEqual(third.failures, [])
+
+    def deadline_pause_after_launch(self, runner, crash_at=None, close=None):
+        from experiments.stg04_3d.driver import segment2 as s2
+
+        def hook(point):
+            if point == "seal":
+                self.now[0] += runner.interval_s + 10.0  # the time runs out while the dump is sealed
+            if point == crash_at:
+                raise s2.SimulatedCrash(f"the controller dies at {point}")
+        runner.hook = hook
+        if close is not None:
+            made = runner.adapter_for
+
+            def adapter_for(i):
+                a = made(i)
+                close(a)
+                return a
+            runner.adapter_for = adapter_for
+
+    def test_an_ordinary_pause_after_a_launch_cut_before_its_close_is_no_miss(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.build()
+        self.deadline_pause_after_launch(runner, crash_at="charged")
+        with self.assertRaises(s2.SimulatedCrash):
+            runner.step()
+        rec = json.load(open(runner.adapter_for(1)._inflight_path()))
+        self.assertIn("time ran out", rec["controller_pause"]["why"])
+        self.assertIsNotNone(ctx["ledger"].interval("s2/try-0")["end"])    # settled after the mark
+        again, ctx2 = self.build()
+        self.assertEqual(again.step(), 1)
+        self.assertEqual((again.failures, len(self.launches)), ([], 2))
+
+    def test_a_newly_refused_close_of_a_paused_unpromoted_attempt_is_no_miss(self):
+        runner, ctx = self.build()
+
+        def refuse(a):
+            a.close_attempt = lambda: False
+        self.deadline_pause_after_launch(runner, close=refuse)
+        with self.assertRaises(chain.StopRun) as e:
+            runner.step()
+        self.assertIn("could not be closed", str(e.exception))
+        rec = json.load(open(runner.adapter_for(1)._inflight_path()))
+        self.assertTrue(rec["controller_pause"]["why"])
+        again, ctx2 = self.build()
+        self.assertEqual(again.step(), 1)
+        self.assertEqual((again.failures, len(self.launches)), ([], 2))
+
+    def test_a_pause_whose_record_mark_fails_is_kept_by_the_journal(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        runner, ctx = self.build()
+
+        def unwritable(a):
+            def note_pause(why, try_key):
+                raise OSError("the attempt's directory is read-only")
+            a.note_pause = note_pause
+        self.deadline_pause_after_launch(runner, crash_at="charged", close=unwritable)
+        with self.assertRaises(s2.SimulatedCrash):
+            runner.step()
+        rec = json.load(open(runner.adapter_for(1)._inflight_path()))
+        self.assertNotIn("controller_pause", rec)
+        (x,) = json.load(open(self.journal()))["interrupted"]
+        self.assertEqual((x["try"], x["attempt"]), ("s2/try-0", rec["attempt"]))
+        self.assertIn("time ran out", x["paused"])
+        again, ctx2 = self.build()
+        self.assertEqual(again.step(), 1)
+        self.assertEqual((again.failures, len(self.launches)), ([], 2))
+
+    def test_an_unmarked_interrupted_launch_still_counts_once(self):
+        from experiments.stg04_3d.driver import segment2 as s2
+        ex = self.ex
+
+        def dies(argv, cwd, timeout=None, on_start=None):
+            out = ex(argv, cwd, timeout, on_start)
+            if "restart-check" not in cwd:
+                raise s2.SimulatedCrash("the controller dies while the chunk runs")
+            return out
+        self.ex = dies
+        runner, ctx = self.build()
+        with self.assertRaises(s2.SimulatedCrash):
+            runner.step()
+        self.ex = ex
+        again, ctx2 = self.build()
+        again.step()
+        self.assertEqual(len(again.failures), 1)
+        third, _ = self.build()
+        self.assertEqual(len(third.failures), 1)                      # once, however many reopens
 
 
 class Segment2Admission(tv.Segment2Wiring):
