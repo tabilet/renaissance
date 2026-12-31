@@ -801,7 +801,7 @@ class Runner(Worker):
             with open(p, "w") as f:
                 f.write("{")
             self.assertTrue(a.begun(KEY))
-            with self.assertRaises(pr.PairFailed):
+            with self.assertRaises(chain.StopRun):        # begun, with no whole record: unknown, a pause
                 a.recover(0, "p", "s", None, KEY, lambda: [], 0.0, 0)
             os.remove(p)
 
@@ -1790,6 +1790,43 @@ class RunnerV3(V3, Runner):
             self.assertEqual(kept["anchor"], self.led3.projection())
             self.assertEqual(w.WorkerOwner(self.root).owners(kept), [])
 
+    def test_a_decided_pass_is_finished_only_with_its_whole_proof(self):
+        """As the legacy test, except that a lost or unsettled archive leaves no proof that the
+        worker is gone: a pause with the interval open, never a miss (Dots, 00:28 UTC, item 3)."""
+        vd = lambda *p: os.path.join(self.root, "worker-verdicts", *p)
+        cases = {
+            "seal lost": (None, lambda: os.remove(vd(KEY + ".sealed.json")), "failed"),
+            "receipt lost": (None, lambda: os.remove(vd(KEY + ".accepted.json")), "failed"),
+            "verdict failed": (None, lambda: self.rewrite(vd(KEY + ".json"), outcome="failed", exit=1), "failed"),
+            "receipt edited after its seal": ("removed", lambda: self.rewrite(vd(KEY + ".accepted.json"),
+                                                                                completed=None, keep=True), "failed"),
+            "archive not settled": ("removed", lambda: self.rewrite(
+                os.path.join(self.root, "workers", KEY + ".json"), state="ended"), "pause"),
+            "archive malformed, no spec": ("removed", lambda: (
+                open(os.path.join(self.root, "workers", KEY + ".json"), "w").write("{"),
+                os.remove(os.path.join(self.root, "worker-specs", KEY + ".json"))), "pause"),
+        }
+        for why, (then, damage, want) in cases.items():
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                self.decided_pass(then)
+                damage()
+                again = self.restarted([["sample"]])
+                if want == "pause":
+                    with self.assertRaises(chain.StopRun) as e:
+                        again.step()
+                    self.assertIn("gone is unknown", str(e.exception))
+                    self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])   # kept open
+                    self.assertEqual(len(again.checks["0"]["tries"]), 1)        # nothing new
+                    continue
+                again.step()
+                tries = again.checks["0"]["tries"]
+                self.assertEqual(tries[0]["state"], "failed")
+                self.assertIn("no whole proof", tries[0]["why"])
+                self.assertEqual(tries[1]["state"], "passed")
+                self.accounted(again, tries[0])
+
     def test_no_time_left_journals_no_try_and_starts_no_worker(self):
         self.runner_with([["sample"], ["sample"]])
         self.r.step()
@@ -1999,7 +2036,7 @@ class WorkerOnLedger(V3, Worker):
 
         def spawn(*a, **k):
             owner.spawn = real
-            raise RuntimeError("the controller cannot become its workers' reaper; nothing is spawned")
+            raise w.SpawnRefused("the controller cannot become its workers' reaper; nothing is spawned")
         owner.spawn = spawn
         with self.assertRaises(chain.StopRun):
             self.r.step()
@@ -2031,6 +2068,189 @@ class WorkerOnLedger(V3, Worker):
                     again.load(state)
                 self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])   # nothing settled
                 self.assertTrue(os.path.exists(os.path.join(self.root, w.RECORD)))
+
+    # -- W2b-2 revise (Dots, Dec 31 00:28 UTC) ----------------------------------------------------
+    def popens(self, r):
+        owner, real, n = r.analysis.owner, r.analysis.owner.popen, []
+
+        def popen(*a, **k):
+            n.append(1)
+            return real(*a, **k)
+        owner.popen = popen
+        return n
+
+    def test_a_reserve_pause_after_the_begin_reopens_from_disk(self):
+        for cut in (True, False):
+            with self.subTest(cut=cut):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"]])
+                self.r.step()
+                real, calls = self.r.analysis.can_start, []
+
+                def can_start(left):
+                    calls.append(left)
+                    return len(calls) == 1 and real(left)        # room before, none on the interval
+                self.r.analysis.can_start = can_start
+                if cut:
+                    def die(point):
+                        if point == "decided":
+                            raise s2.SimulatedCrash("died in the pause")
+                    self.r.hook = die
+                    with self.assertRaises(s2.SimulatedCrash):
+                        self.r.step()
+                else:
+                    with self.assertRaises(chain.StopRun):
+                        self.r.step()
+                again = self.restarted([["sample"]])           # a new runner, from the journal on disk
+                again.step()
+                ts = again.checks["0"]["tries"]
+                self.assertEqual([(x["state"], x["attempt"]) for x in ts], [("paused", "first"), ("passed", "first")])
+                self.assertFalse(again.analysis.begun(KEY))     # no record, spec or verdict for it
+                self.accounted(again, ts[0])                    # closed and settled once
+                self.assertEqual(again.failures, [])
+
+    def test_a_slow_preparation_is_refused_at_the_spawns_boundary_with_no_process(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        n = self.popens(self.r)
+        real = w.shim_argv
+
+        def slow(*a, **k):
+            self.t[0] += 10 ** 5                            # the preparation runs past the work end
+            return real(*a, **k)
+        w.shim_argv = slow
+        try:
+            with self.assertRaises(chain.StopRun) as e:
+                self.r.step()
+        finally:
+            w.shim_argv = real
+        self.assertEqual(n, [])                             # no Popen
+        self.assertEqual(self.r.analysis.verdict(KEY)["outcome"], "refused")
+        self.assertEqual(self.archived(KEY)["state_found"], "intent")
+        self.assertEqual(self.r.checks["0"]["tries"][0]["state"], "not launched")
+        self.assertEqual(self.r.failures, [])
+
+    def test_a_clock_refusal_after_the_popen_is_a_typed_pause_and_never_no_launch(self):
+        from experiments.stg04_3d.driver.tries import LedgerStop
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        n = self.popens(self.r)
+        owner = self.r.analysis.owner
+
+        def hook(point):
+            if point == "spawned":
+                raise LedgerStop("the run's clock was refused")
+        owner.hook = hook
+        with self.assertRaises(chain.StopRun):
+            self.r.step()
+        self.assertEqual(n, [1])
+        self.assertEqual(self.r.analysis.verdict(KEY)["outcome"], "paused")   # not "refused"
+        rec = json.load(open(os.path.join(self.root, w.RECORD)))
+        self.assertEqual(rec["state"], "spawning")         # the record stands for its ownership
+        self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])
+        for q in w.WorkerOwner(self.root).owners(rec) or []:   # its child, held at its gate, stopped
+            os.kill(q, 9)
+        end = time.time() + 15
+        while w.WorkerOwner(self.root).owners(rec) and time.time() < end:
+            time.sleep(0.1)
+        self.t[0] += w.STARTUP_S + w.MARGIN_S + 1.0         # and its startup window passed
+        again = self.restarted([["sample"]])
+        again.step()
+        ts = again.checks["0"]["tries"]
+        self.assertEqual([(x["state"], x["attempt"]) for x in ts], [("paused", "first"), ("passed", "first")])
+        self.accounted(again, ts[0])
+        self.assertEqual(again.failures, [])
+
+    def test_a_lost_record_is_never_taken_for_a_gone_worker(self):
+        for case in ("after the spawn", "after a decision", "unreadable"):
+            with self.subTest(case):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+
+                def die(point):
+                    if (case == "after a decision" and point == "debited") or (case != "after a decision" and point == "ended"):
+                        raise s2.SimulatedCrash(f"died ({case})")
+                if case == "after a decision":
+                    self.r.hook = die
+                else:
+                    self.r.analysis.owner.hook = die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                p = os.path.join(self.root, w.RECORD)
+                if case == "unreadable":
+                    with open(p, "w") as f:
+                        f.write("{")
+                else:
+                    os.remove(p)
+                n = self.launches()
+                again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+                self.analysis(again)
+                with self.assertRaises((chain.StopRun, ValueError)):
+                    again.load(self.read())
+                    again.step()
+                self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])   # nothing settled
+                self.assertIsNone(self.archived(KEY))                       # nothing archived
+                self.assertEqual(self.launches(), n)                        # nothing launched
+                self.assertEqual(again.processed, [] if again.processed is not None else [])
+
+    def test_an_orphan_log_or_a_changed_interval_refuses_before_any_archive(self):
+        for case in ("orphan log key", "orphan close", "changed interval"):
+            with self.subTest(case):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+
+                def die(point):
+                    if point == "debited":
+                        raise s2.SimulatedCrash("died with the record open, after a part")
+                self.r.hook = die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                lp = os.path.join(self.root, "try-debits.json")
+                log = json.load(open(lp))
+                if case == "orphan log key":
+                    log["tries"]["process-0-7-first"] = []
+                elif case == "orphan close":
+                    log["closed"]["process-0-8-first"] = "process-0-8-first"
+                if case == "changed interval":
+                    led = json.load(open(self.ledger_path))
+                    led["intervals"]["a2/" + KEY]["deadline"] += 1
+                    with open(self.ledger_path, "w") as f:
+                        json.dump(led, f)
+                else:
+                    with open(lp, "w") as f:
+                        json.dump(log, f)
+                again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+                self.analysis(again)
+                with self.assertRaises(chain.StopRun):
+                    again.load(self.read())
+                self.assertTrue(os.path.exists(os.path.join(self.root, w.RECORD)))   # not archived
+                self.assertIsNone(self.archived(KEY))
+                if case != "changed interval":
+                    self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])
+
+    def test_no_worker_is_started_under_an_anchor_that_is_not_the_ledgers(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        n = self.popens(self.r)
+        real, calls = self.r.named.anchor, []
+
+        def anchor():
+            calls.append(1)
+            a = real()
+            return a if len(calls) == 1 else dict(a, boot="after-a-reboot")
+        self.r.named.anchor = anchor
+        with self.assertRaises(chain.StopRun):
+            self.r.step()
+        self.assertEqual(n, [])
+        t = self.r.checks["0"]["tries"][0]
+        self.assertEqual(t["state"], "paused")
+        self.assertFalse(self.r.analysis.begun(KEY))
+        self.accounted(self.r, t)
 
     def test_the_worker_and_a_chunk_overlapping_are_counted_once(self):
         from experiments.stg04_3d.driver import ledger as lg

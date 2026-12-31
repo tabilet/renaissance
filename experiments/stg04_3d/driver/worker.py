@@ -394,6 +394,10 @@ def gate(env=None, clock=None, sleep=time.sleep, proc="/proc", exit=os._exit, pd
         exit(GATE_RC)
 
 
+class SpawnRefused(RuntimeError):
+    """The spawn was refused before its spawning record was written: no process was asked for."""
+
+
 class WorkerOwner:
     """The worker's durable ownership record under `root` (see the module notes)."""
 
@@ -459,17 +463,23 @@ class WorkerOwner:
                             "started": t0, "deadline": d, "bind": dict(bind or {}),
                             "anchor": dict(anchor if anchor is not None else self.anchor())})
 
-    def spawn(self, argv, cwd=None, env=None):
+    def spawn(self, argv, cwd=None, env=None, boundary=None):
         """Mark the record spawning, start the worker as a new session's (and group's) leader with
         the marker, and bind it. Returns the Popen object. Call it from the controller's main
-        thread: the parent-death signal follows the thread that forked."""
-        rec = self.record()
+        thread: the parent-death signal follows the thread that forked. Every refusal before the
+        spawning record is written is a SpawnRefused (no process was asked for); `boundary()`, the
+        caller's last check (its deadline and the ledger's admission), runs after all preparation,
+        immediately before that record and Popen (W2b-2; Dots, Dec 31 00:28 UTC, item 2)."""
+        try:
+            rec = self.record()
+        except (OSError, ValueError) as e:
+            raise SpawnRefused(f"the worker record cannot be read ({e}); nothing is spawned") from e
         if rec is None or rec["state"] != "intent":
-            raise RuntimeError("no worker intent to spawn under")
+            raise SpawnRefused("no worker intent to spawn under")
         if self.clock() >= rec["deadline"]:
-            raise RuntimeError("the worker's deadline has passed; nothing is spawned")
+            raise SpawnRefused("the worker's deadline has passed; nothing is spawned")
         if not self.subreaper():
-            raise RuntimeError("the controller cannot become its workers' reaper; nothing is spawned")
+            raise SpawnRefused("the controller cannot become its workers' reaper; nothing is spawned")
         self._reaping = True                   # undone when the record closes (2b-1: no Enzo beside it)
         from experiments.stg04_3d.driver import launch_env as le
         parent = os.getpid()
@@ -480,15 +490,35 @@ class WorkerOwner:
             e = le.for_launch(marks)
         else:                                  # a caller's own: refused when it is not the bound one
             if le._BOUND and le.problems(env, le._BOUND):
-                raise RuntimeError("the worker's environment is not the run's bound environment")
+                raise SpawnRefused("the worker's environment is not the run's bound environment")
             e = dict(env, **marks)
         # no preexec_fn: the child starts through the exec shim, which sets the parent-death
         # signal, checks the controller's pid and start time, its own session and marker, and
         # waits for this record's bind before it execs the worker (Dots, Dec 27 06:39 UTC, item 1);
         # its paths and the single thread are checked before the record says spawning
-        cmd = shim_argv("worker", self.marker(rec), argv, e)
+        try:
+            cmd = shim_argv("worker", self.marker(rec), argv, e)
+        except Exception as x:
+            raise SpawnRefused(f"the worker's launch could not be prepared ({x}); nothing is spawned") from x
+        if boundary is not None:
+            try:
+                boundary()
+            except Exception as x:
+                raise SpawnRefused(f"refused at the spawn's boundary: {x}") from x
         rec = self._write(dict(rec, state="spawning", spawning_at=self.clock()))
         self.hook("spawning-written")
+        try:
+            return self._launch(rec, cmd, cwd, e)
+        except Exception as x:
+            # from here a process may exist: never "not launched"; the record stands for its
+            # ownership, and the caller pauses (W2b-2; Dots, 00:28 UTC, item 2)
+            from experiments.stg04_3d.driver import chain
+            if isinstance(x, chain.StopRun):
+                raise
+            raise chain.StopRun(f"the worker's spawn failed after its spawning record ({x}): its "
+                                "ownership is resolved from the record") from x
+
+    def _launch(self, rec, cmd, cwd, e):
         p = self.popen(cmd, cwd=cwd, env=e, start_new_session=True)
         self._child = p
         self.hook("spawned")

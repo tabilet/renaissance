@@ -66,6 +66,12 @@ class NotLaunched(Exception):
     ledger's admission): not a miss of the check rule (W2b-2; Dots, Dec 30 23:36 UTC, item 1)."""
 
 
+class WorkerPaused(Exception):
+    """A typed controller pause after the worker was spawned (the ledger, the clock or the run's
+    identity refused): its ownership was resolved from its record, and its outcome is unknown, so
+    it is neither a launch that never happened nor a scientific miss (Dots, 00:28 UTC, item 2)."""
+
+
 RESERVE_FRACTION = 0.25
 RESERVE_MAX_S = 3600.0
 VERDICT_FIELDS = {"key", "nonce", "deadline", "spec", "exit", "timed_out", "late", "stray", "outcome"}
@@ -116,7 +122,7 @@ def verdict_problems(v):
         elif o in ("timeout", "late", "stray"):
             if not v[{"timeout": "timed_out", "late": "late", "stray": "stray"}[o]]:
                 p.append("outcome")
-        elif o in ("unknown", "refused"):
+        elif o in ("unknown", "refused", "paused"):
             if any(flags) or code is not None and o == "refused" or code in EXIT_OF.values():
                 p.append("outcome")
         else:
@@ -490,13 +496,21 @@ class WorkerAnalysis:
             raise NotLaunched(f"the analysis worker of {attempt} was not started: {why}") from err
         if self.clock() >= work_end:
             refused("its work deadline had passed before the spawn")
-        try:
+
+        def boundary():                        # the last check before the spawning record and Popen
+            if not self.clock() < work_end:
+                raise NotLaunched("its work deadline passed while the spawn was prepared")
             if admit is not None:
-                admit()                        # the ledger's admission, at the process-effect boundary
+                admit()                        # the ledger's admission under the open key
+        try:
             p = self.owner.spawn([self.python, "-m", "experiments.stg04_3d.driver.analysis_worker", spec],
-                                 cwd=self.cwd)
-        except (RuntimeError, chain.StopRun) as e:   # refused before anything was asked for
-            refused(str(e), e)
+                                 cwd=self.cwd, boundary=boundary)
+        except w.SpawnRefused as e:            # typed and proved: refused before any process effect
+            refused(str(e), e.__cause__)
+        except chain.StopRun:                  # after the spawn: the record stands for ownership,
+            self._write_verdict(attempt, rec, exit=None, timed_out=False, late=False, stray=False,
+                                outcome="paused")
+            raise                              # and the try's outcome is a typed pause, never a miss
         timed_out, seen = False, None
         while True:
             seen = _exited(p.pid)              # observed, not consumed: its Popen waits for it last
@@ -548,6 +562,8 @@ class WorkerAnalysis:
         o = v["outcome"]
         if o == "refused":
             raise NotLaunched(f"the analysis worker of {attempt} was refused before it was started")
+        if o == "paused":
+            raise WorkerPaused(f"the analysis worker of {attempt} was left by a typed pause after its spawn")
         if o == "ok":
             rec = self.record_of(attempt)
             entry = self.processor.publish(i, path, seal, prev, attempt, authenticate=authenticate,
@@ -579,8 +595,9 @@ class WorkerAnalysis:
         if not self.begun(key):
             raise NotLaunched(f"no worker was begun for {key}")
         rec = self.record_of(key)
-        if rec is None:                        # begun, with no whole record: nothing to stand on
-            raise pr.PairFailed(f"try {key} left no whole, bound worker record")
+        if rec is None:                        # begun, with no whole record: whether it is gone is unknown
+            self._pause(f"try {key}'s worker was begun and its record is missing or not whole: "
+                        "nothing is closed, settled or launched over it")
         bad = self.binding_problems(rec, i, path, seal, prev, t0, run, ledger)
         if bad:
             self._pause("; ".join(bad))

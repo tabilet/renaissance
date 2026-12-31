@@ -1278,3 +1278,35 @@ altered anchor in the record or the journal (refused, nothing settled); a worker
 overlapping, counted once; the gate refusing another boot and a boot clock behind the anchor; a
 record without a whole anchor; the shim's projection. The real timeout is the existing slow-worker
 case, on a 40 s interval.
+
+## W2b-2 revise (after Dots' 00:28 UTC review)
+
+1. **A reserve pause after the begin goes through the worker's own close.** A worker try whose
+   interval leaves no room for the reserve is decided `paused` in the worker's decision shape, with
+   no record, then its log is closed and its interval settled at that endpoint and the outcome
+   journaled, as every worker try ends; the audit admits a worker decision of "paused". A cut in
+   the pause and a new runner after it both finish it with no worker effect, no miss and no retry.
+2. **Admission at the real spawn boundary, typed both sides of it.** `WorkerOwner.spawn(boundary=)`
+   runs the caller's last check (the work end and the ledger's `admit`) after all preparation,
+   immediately before the spawning record and Popen; every refusal before that record is a
+   `SpawnRefused` (no process asked for), and only that is a "refused" verdict (NotLaunched, or the
+   ledger's own LedgerStop passed on). Anything after the spawning record is a StopRun with the
+   record kept for ownership and a "paused" verdict, never a no-launch claim; recovery finishes it,
+   once reconcile has proved the worker gone, as "paused" (outcome unknown, no miss).
+3. **A lost record is never a gone worker.** Where a worker was begun (any record, spec, verdict or
+   receipt), recovery with no whole record is a pause, not a miss; `_finish_worker_try` closes and
+   settles only with an authenticated terminal record (open and reconciled, or archived settled),
+   and the closed-log/open-interval transient also requires the archived settled record and no open
+   one. Missing or corrupt proof keeps the interval open and the evidence in place.
+4. **Audits before recovery effects.** On load, the try sequence, the journal's analysis tries
+   (worker tries included) and the whole debit log are audited before `_load_guard` reconciles or
+   closes anything: every log try and close marker a journaled worker try's with its interval, and
+   each try's parts against that interval. Before a new spawn, the try's journaled anchor must be the
+   ledger's now (same boot); otherwise the try is paused and no worker started.
+
+Tests: a reserve pause, cut in it and completed, each reopened by a new runner; a slow preparation
+refused at the boundary with no Popen; a clock refusal after the Popen (a "paused" verdict, the
+record kept, then finished as paused once its child is gone); a lost record after the spawn, after a
+decision and unreadable (nothing settled, archived or launched); an orphan log key, an orphan close
+and a changed interval with the record open (refused before any archive); an anchor that is no
+longer the ledger's (no worker started).
