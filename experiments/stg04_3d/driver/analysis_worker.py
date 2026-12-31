@@ -52,14 +52,18 @@ import time
 from experiments.stg04_3d.driver import worker as w
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-BODY_FIELDS = {"key", "save", "path", "seal", "prev", "t0", "run", "factory", "factory_args"}
+BODY_FIELDS = {"key", "save", "path", "seal", "prev", "t0", "run", "factory", "factory_args", "ledger"}
 SPEC_FIELDS = BODY_FIELDS | {"nonce", "bind"}
-BIND_FIELDS = {"t0", "run", "path", "seal", "prev", "spec", "margin"}
+BIND_FIELDS = {"t0", "run", "path", "seal", "prev", "spec", "margin", "ledger"}
+# "ledger": on the run's version-3 ledger, the try's interval as the journal holds it, exactly
+# ({owner, deadline, anchor}: its owner, its fixed deadline, the ledger's clock anchor), bound into
+# the spec and so into the verdict, receipt and seal chain; None for a runner off that ledger.
 OK, FAILED, BROKEN, SOURCE, PREDECESSOR = 0, 1, 2, 3, 4
 OUTCOMES = {OK: "ok", FAILED: "failed", BROKEN: "broken", SOURCE: "source", PREDECESSOR: "predecessor"}
 class NotLaunched(Exception):
-    """The try was journaled but its worker was never begun (no time was left at the start):
-    not a miss of the check rule."""
+    """The try was journaled but its worker was never begun (no time was left at the start), or
+    was refused before any process was asked for (the reserve, the spawn's own refusal, or the
+    ledger's admission): not a miss of the check rule (W2b-2; Dots, Dec 30 23:36 UTC, item 1)."""
 
 
 RESERVE_FRACTION = 0.25
@@ -112,8 +116,8 @@ def verdict_problems(v):
         elif o in ("timeout", "late", "stray"):
             if not v[{"timeout": "timed_out", "late": "late", "stray": "stray"}[o]]:
                 p.append("outcome")
-        elif o == "unknown":
-            if any(flags) or code in EXIT_OF.values():
+        elif o in ("unknown", "refused"):
+            if any(flags) or code is not None and o == "refused" or code in EXIT_OF.values():
                 p.append("outcome")
         else:
             p.append("outcome")
@@ -173,7 +177,7 @@ def _spec_problems(spec):
         p.append("path, seal or nonce")
     body = {k: spec[k] for k in BODY_FIELDS}
     if not (isinstance(spec["bind"], dict) and set(spec["bind"]) == BIND_FIELDS
-            and all(spec["bind"][k] == spec[k] for k in ("path", "seal", "prev", "t0", "run"))
+            and all(spec["bind"][k] == spec[k] for k in ("path", "seal", "prev", "t0", "run", "ledger"))
             and spec["bind"]["spec"] == spec_digest(body)):
         p.append("binding")
     if not (isinstance(spec["factory"], str) and spec["factory"].count(":") == 1
@@ -193,6 +197,9 @@ def main(argv):
             rec = json.load(f)
         if w.record_problems(rec) or any(rec.get(k) != spec[k] for k in ("key", "save", "nonce", "bind")):
             return BROKEN                      # the spec is not this record's try
+        led = spec["ledger"]
+        if led is not None and (led.get("deadline") != rec["deadline"] or led.get("anchor") != rec["anchor"]):
+            return BROKEN                      # nor of its ledger interval
         mod, fn = spec["factory"].split(":")
         proc, authenticate = getattr(importlib.import_module(mod), fn)(**spec["factory_args"])
         from experiments.stg04_3d.driver import processing as pr
@@ -244,9 +251,10 @@ class WorkerAnalysis:
         raise chain.StopRun(why)
 
     # -- the try's inputs ----------------------------------------------------------------------
-    def body(self, key, i, path, seal, prev, t0, run):
+    def body(self, key, i, path, seal, prev, t0, run, ledger=None):
         return {"key": key, "save": i, "path": path, "seal": seal, "prev": prev, "t0": t0, "run": run,
-                "factory": self.factory, "factory_args": self.factory_args}
+                "factory": self.factory, "factory_args": self.factory_args,
+                "ledger": None if ledger is None else dict(ledger)}
 
     def reserve_s(self, allowance_s):
         """Kept inside the absolute deadline for cleanup and the parent's checks: at least three
@@ -265,15 +273,19 @@ class WorkerAnalysis:
         allowance = min(w.DAY_S, left_s)
         return allowance > self.reserve_s(allowance)
 
-    def binding_problems(self, rec, i, path, seal, prev, t0, run):
+    def binding_problems(self, rec, i, path, seal, prev, t0, run, ledger=None):
         """Whether a record (open or archived) is exactly this journaled try's: its save, start,
-        run, path, seal, predecessors, and the digest of the spec the parent would write now."""
+        run, path, seal, predecessors, its ledger interval (owner, fixed deadline and the ledger's
+        clock anchor, each exactly the journal's and the record's own), and the digest of the
+        spec the parent would write now."""
         try:
             b = rec["bind"]
-            want = spec_digest(self.body(rec["key"], i, path, seal, prev, t0, run))
+            want = spec_digest(self.body(rec["key"], i, path, seal, prev, t0, run, ledger))
             ok = (rec["save"] == i and set(b) == BIND_FIELDS and rec["started"] == t0 and b["t0"] == t0
                   and b["run"] == run and b["seal"] == seal and b["path"] == path and b["prev"] == prev
-                  and b["spec"] == want and _finite(b["margin"])
+                  and b["spec"] == want and _finite(b["margin"]) and b["ledger"] == ledger
+                  and (ledger is None or (ledger.get("deadline") == rec["deadline"]
+                                          and ledger.get("anchor") == rec["anchor"]))
                   and 0 < b["margin"] < rec["deadline"] - rec["started"])
             return [] if ok else [f"the worker record of {rec['key']} is not bound to its journaled try"]
         except Exception:
@@ -388,7 +400,7 @@ class WorkerAnalysis:
         self.hook("accepted")
         return entry
 
-    def proof_problems(self, key, entry, i, path, seal, prev, t0, run):
+    def proof_problems(self, key, entry, i, path, seal, prev, t0, run, ledger=None):
         """What is missing or wrong in a worker try's proof of its pass: a terminal record bound
         to the try, its own authenticated "ok" verdict, a whole sealed receipt naming the entry,
         and stores that hold the entry against its predecessor. Never raises."""
@@ -396,7 +408,7 @@ class WorkerAnalysis:
             rec = self.record_of(key)
             if rec is None or rec.get("state") not in ("ended", "settled"):
                 return ["the try's worker record is missing or not terminal"]
-            bad = self.binding_problems(rec, i, path, seal, prev, t0, run)
+            bad = self.binding_problems(rec, i, path, seal, prev, t0, run, ledger)
             if bad:
                 return bad
             v = self.verdict(key, rec)
@@ -428,7 +440,7 @@ class WorkerAnalysis:
             self._pause(f"the worker record of {rec['key']} names no journaled try")
         t = found["t"]
         bad = self.binding_problems(rec, found["save"], found["path"], found["seal"], found["prev"],
-                                    t.get("t0"), t.get("run", 0))
+                                    t.get("t0"), t.get("run", 0), t.get("ledger_interval"))
         if bad:
             self._pause("; ".join(bad))
         if t.get("state") == "started":
@@ -439,31 +451,52 @@ class WorkerAnalysis:
         return got
 
     # -- one try -------------------------------------------------------------------------------
-    def run(self, i, path, seal, prev, attempt, authenticate=None, started=None, run=0):
-        from experiments.stg04_3d.driver import processing as pr
-        left = self.remaining_s()
-        if not self.can_start(left):
+    def run(self, i, path, seal, prev, attempt, authenticate=None, started=None, run=0, ledger=None,
+            admit=None):
+        """One try. On the run's version-3 ledger (`ledger`: the try's interval, {owner, deadline,
+        anchor}, begun by the runner before this), the record's deadline and anchor are the
+        interval's exactly, its reserve and margin come from that interval's own allowance, and
+        `admit()` (the ledger's admission under the open key) is the last check before the spawn.
+        A refusal before any process is asked for (the reserve, the spawn's own refusal, the
+        admission) writes a "refused" verdict and is NotLaunched (a typed pause, never a miss); a
+        refusal of the ledger or the run's identity passes on as itself (W2b-2)."""
+        from experiments.stg04_3d.driver import chain
+        if ledger is not None:
+            if not (started is not None and _finite(ledger.get("deadline")) and ledger["deadline"] >= started):
+                raise NotLaunched(f"try {attempt} has no journaled ledger interval")
+            allowance = ledger["deadline"] - started
+        else:
+            allowance = min(w.DAY_S, self.remaining_s())
+        if not self.can_start(allowance):
             raise NotLaunched("too little time left on the run's budget for the analysis worker")
-        body = self.body(attempt, i, path, seal, prev, started, run)
+        body = self.body(attempt, i, path, seal, prev, started, run, ledger)
         bind = {"t0": started, "run": run, "path": path, "seal": seal, "prev": prev, "spec": spec_digest(body),
-                "margin": self.margin_for(min(w.DAY_S, left))}
-        rec = self.owner.begin(attempt, i, left, started=started, bind=bind)
+                "margin": self.margin_for(allowance), "ledger": body["ledger"]}
+        if ledger is not None:
+            rec = self.owner.begin(attempt, i, started=started, bind=bind, deadline=ledger["deadline"],
+                                   anchor=ledger["anchor"])
+        else:
+            rec = self.owner.begin(attempt, i, allowance, started=started, bind=bind)
         work_end = rec["deadline"] - self.reserve_s(rec["deadline"] - rec["started"])
         os.makedirs(self.specs, exist_ok=True)
         spec = os.path.join(self.specs, attempt + ".json")
         _atomic_json(spec, dict(body, nonce=rec["nonce"], bind=bind))
-        if self.clock() >= work_end:
-            self._write_verdict(attempt, rec, exit=None, timed_out=True, late=False, stray=False, outcome="timeout")
+
+        def refused(why, err=None):
+            self._write_verdict(attempt, rec, exit=None, timed_out=False, late=False, stray=False, outcome="refused")
             self.owner.reconcile()
-            return self._act(i, path, seal, prev, attempt, authenticate, self.verdict(attempt))
+            if err is not None and isinstance(err, chain.StopRun):
+                raise err                      # the ledger's or the run's own refusal: a pause as itself
+            raise NotLaunched(f"the analysis worker of {attempt} was not started: {why}") from err
+        if self.clock() >= work_end:
+            refused("its work deadline had passed before the spawn")
         try:
+            if admit is not None:
+                admit()                        # the ledger's admission, at the process-effect boundary
             p = self.owner.spawn([self.python, "-m", "experiments.stg04_3d.driver.analysis_worker", spec],
                                  cwd=self.cwd)
-        except RuntimeError as e:              # refused before anything was asked for
-            self._write_verdict(attempt, rec, exit=None, timed_out=False, late=False, stray=False,
-                                outcome="unknown")
-            self.owner.reconcile()
-            raise pr.PairFailed(f"the analysis worker of {attempt} was not started: {e}") from e
+        except (RuntimeError, chain.StopRun) as e:   # refused before anything was asked for
+            refused(str(e), e)
         timed_out, seen = False, None
         while True:
             seen = _exited(p.pid)              # observed, not consumed: its Popen waits for it last
@@ -513,6 +546,8 @@ class WorkerAnalysis:
         if v is None:
             raise pr.PairFailed(f"the analysis worker of {attempt} left no authenticated verdict")
         o = v["outcome"]
+        if o == "refused":
+            raise NotLaunched(f"the analysis worker of {attempt} was refused before it was started")
         if o == "ok":
             rec = self.record_of(attempt)
             entry = self.processor.publish(i, path, seal, prev, attempt, authenticate=authenticate,
@@ -533,7 +568,7 @@ class WorkerAnalysis:
                 "stray": "left processes running after it exited"}.get(o, f"exited with {v['exit']}")
         raise pr.PairFailed(f"the analysis worker of {attempt} {what}")
 
-    def recover(self, i, path, seal, prev, key, authenticate, t0, run):
+    def recover(self, i, path, seal, prev, key, authenticate, t0, run, ledger=None):
         """A try a death left started, decided from authenticated evidence only. Raises
         NotLaunched when no worker was ever begun for it. Its record (open or archived) must be
         bound to this journaled try, or the run pauses. Stored records are its result only with an
@@ -546,7 +581,7 @@ class WorkerAnalysis:
         rec = self.record_of(key)
         if rec is None:                        # begun, with no whole record: nothing to stand on
             raise pr.PairFailed(f"try {key} left no whole, bound worker record")
-        bad = self.binding_problems(rec, i, path, seal, prev, t0, run)
+        bad = self.binding_problems(rec, i, path, seal, prev, t0, run, ledger)
         if bad:
             self._pause("; ".join(bad))
         v = self.verdict(key, rec)

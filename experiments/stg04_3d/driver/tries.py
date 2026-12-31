@@ -257,6 +257,22 @@ class Named:
         """The run's budget left now (open intervals counted to now)."""
         return self._ledger(self.ledger.remaining_s)
 
+    def admit(self, name):
+        """The ledger's launch gate for the open interval `name`: its remaining bound, or a
+        LedgerStop before any process effect."""
+        return self._ledger(self.ledger.admit, self.key(name), self.owner)
+
+    def anchor(self):
+        """The ledger's clock anchor for this boot ({boot, wall0, boot0}), read only."""
+        return self._ledger(self.ledger.projection)
+
+    def last_accepted(self):
+        """The ledger's last accepted time, its file checked whole first; read only."""
+        def read():
+            self.ledger.check()
+            return self.ledger.st["last_seen"]
+        return self._ledger(read)
+
     def interval(self, name):
         iv = self._ledger(self.ledger.interval, self.key(name))
         if iv is not None and iv["owner"] != self.owner:

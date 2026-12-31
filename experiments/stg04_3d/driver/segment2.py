@@ -55,7 +55,8 @@ class AnalysisBudget(chain.StopRun):
     this is detection at its effect points, not a hard timeout (the worker's is W2b-2's)."""
 
 
-NAMED_DONE = ("passed", "failed", "interrupted", "predecessor changed", "source changed", "paused")
+NAMED_DONE = ("passed", "failed", "interrupted", "predecessor changed", "source changed", "paused",
+              "not launched")
 
 
 class Terminal(chain.Failure):
@@ -369,6 +370,8 @@ class Segment2Runner:
             self._audit_named_checks(state.get("checks"))   # both ways, before any debit
             for c in state["checks"].values():
                 for t in (c or {}).get("tries", []):
+                    # a worker's started try stays open (its record may need reconcile first): the
+                    # refusal stands, and its open interval keeps counting against the budget
                     if t.get("state") == "started" and not t.get("worker") and isinstance(t.get("key"), str):
                         self._settle_named(t)
             return
@@ -418,6 +421,10 @@ class Segment2Runner:
         budget and its keyed ledger. Checked before anything else the worker touches."""
         if os.path.realpath(self.analysis.owner.root) != os.path.realpath(self.root):
             raise ValueError("the analysis worker's record must live in the run's root")
+        if self.named is not None:                    # the version-3 ledger (W2b-2)
+            if self.tries is None:
+                raise ValueError("a worker on the version-3 ledger needs the chunks' try sequence too")
+            return
         if self.charge is None or self.remaining_s is None or self.charged is None or self.charged_under is None:
             raise ValueError("a run with an analysis worker needs its budget and its keyed ledger")
 
@@ -438,8 +445,6 @@ class Segment2Runner:
             for t in (c or {}).get("tries", []) if isinstance(c, dict) else [None]:
                 if not isinstance(t, dict):
                     raise chain.StopRun(f"save {ck}'s analysis tries are not well formed")
-                if t.get("worker"):
-                    continue
                 key = t.get("key")
                 if not (isinstance(key, str) and re.fullmatch(rf"process-{re.escape(str(ck))}-[1-9]\d*-(first|retry)", key)):
                     raise chain.StopRun(f"save {ck} journals an analysis try {key!r} that is not one of its own")
@@ -451,7 +456,9 @@ class Segment2Runner:
                 if st not in ("started",) + NAMED_DONE:
                     raise chain.StopRun(f"analysis try {key} has no known state")
                 q = t.get("pending")
-                if q is not None:
+                if t.get("worker"):
+                    self._check_worker_try(key, t, q, st, phase)
+                elif q is not None:
                     self._check_pending(key, t, q, st, phase, iv)
                 if phase == "reserved":
                     if st != "started" or t.get("t0") is not None or "deadline" in t:
@@ -470,6 +477,27 @@ class Segment2Runner:
                         raise chain.StopRun(f"analysis try {key} has a journaled outcome and its interval is open")
                     open_.add(key)
         self.named.audit(seen, open_)
+
+    def _check_worker_try(self, key, t, q, st, phase):
+        """A worker try's own journal fields on the version-3 ledger (W2b-2): its interval's owner
+        and clock anchor journaled at its reservation, its fixed deadline from its begin, each
+        exactly the try's; a decision only on a started, begun try, of the worker's own shape."""
+        from experiments.stg04_3d.driver import worker as wk
+
+        def bad(why):
+            raise chain.StopRun(f"worker try {key} is not well formed: {why}")
+        li = t.get("ledger_interval")
+        want = {"owner", "anchor"} | ({"deadline"} if phase == "begun" else set())
+        if not (isinstance(li, dict) and set(li) == want and li["owner"] == self.named.owner
+                and not wk.anchor_problems(li["anchor"])):
+            bad("its ledger interval's owner or clock anchor")
+        if phase == "begun" and li["deadline"] != t.get("deadline"):
+            bad("its ledger interval's deadline is not the try's")
+        if q is not None and not (st == "started" and phase == "begun" and isinstance(q, dict)
+                                  and set(q) == {"state", "why", "entry"}
+                                  and q["state"] in NAMED_DONE and q["state"] != "paused"
+                                  and (q["entry"] is None or (q["state"] == "passed" and isinstance(q["entry"], dict)))):
+            bad("its journaled decision")
 
     def _check_pending(self, key, t, q, st, phase, iv):
         """A journaled decision, field by field, against the try's actual interval (Dots, 22:40
@@ -520,6 +548,22 @@ class Segment2Runner:
                                      f"seen at {now!r}) before its result was accepted")
             return now
         return fence
+
+    def _adopt_worker_interval(self, t):
+        """A worker try's interval before its recovery: a reservation the ledger began (a cut
+        before its start was journaled) takes the ledger's start and deadline; a begun try must
+        hold the ledger's exactly, and a decision only over an open interval (Dots, 23:36 UTC)."""
+        iv = self.named.interval(t["key"])
+        if iv is None:
+            self.pause(f"worker try {t['key']} has no interval in the ledger")
+        if t.get("ledger") == "reserved":
+            t["t0"], t["deadline"], t["ledger"] = iv["start"], iv["deadline"], "begun"
+            t["ledger_interval"]["deadline"] = iv["deadline"]
+            self._named_save()
+        elif (t.get("t0"), t.get("deadline"), t["ledger_interval"].get("deadline")) != (iv["start"], iv["deadline"], iv["deadline"]):
+            self.pause(f"worker try {t['key']}'s journaled start or deadline is not the ledger's")
+        if iv["end"] is not None and "pending" not in t:
+            self.pause(f"worker try {t['key']}'s interval is settled with no decision: nothing is published under it")
 
     def _settle_open(self, t):
         iv = self.named.interval(t["key"])
@@ -611,6 +655,8 @@ class Segment2Runner:
         if iv["end"] is not None:
             raise chain.StopRun(f"the ledger's interval for the new analysis try {t['key']} is settled")
         t["t0"], t["deadline"], t["ledger"] = iv["start"], iv["deadline"], "begun"
+        if "ledger_interval" in t:
+            t["ledger_interval"]["deadline"] = iv["deadline"]
         self._named_save()
         return iv
 
@@ -667,7 +713,8 @@ class Segment2Runner:
             rec = self.analysis.record_of(t.get("key"))
             found = try_of(t.get("key"))
             if rec is not None and (found is None or self.analysis.binding_problems(
-                    rec, found["save"], found["path"], found["seal"], found["prev"], t.get("t0"), t.get("run", 0))):
+                    rec, found["save"], found["path"], found["seal"], found["prev"], t.get("t0"), t.get("run", 0),
+                    t.get("ledger_interval"))):
                 self.pause(f"the worker record of {t.get('key')} is not bound to its journaled try")
 
     # -- a worker try's debits: intents kept beside the journal ----------------------------------
@@ -696,7 +743,7 @@ class Segment2Runner:
         while the ledger holds a charge for the try pauses the run (Dots, Dec 27 05:21 UTC)."""
         def num(x):
             return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
-        if self.charged is None or self.charged_under is None:
+        if self.named is None and (self.charged is None or self.charged_under is None):
             self.pause("a worker try's debits need the run's keyed ledger")
         key, t0 = t.get("key"), t.get("t0")
         if not (isinstance(key, str) and num(t0)):
@@ -714,7 +761,21 @@ class Segment2Runner:
             start = d["until"]
         if not bad and key in log["closed"] and not (ds and log["closed"][key] == ds[-1]["key"]):
             bad.append("its close marker does not name its last interval")
-        if not bad:
+        if not bad and self.named is not None:          # evidence inside the try's one interval
+            iv = self.named.interval(key)
+            last = self.named.last_accepted()
+            if iv is None:
+                if ds:
+                    bad.append("a logged part with no interval behind it")
+            elif iv["start"] != t0:
+                bad.append("the try's start is not its interval's")
+            elif ds and not (ds[-1]["until"] <= last and (iv["end"] is None or ds[-1]["until"] <= iv["end"])):
+                bad.append("a part ends after the ledger's last accepted time or the interval's end")
+            elif iv["end"] is not None and key not in log["closed"]:
+                bad.append("the interval is settled and the log is open")
+            elif iv["end"] is not None and ds[-1]["until"] != iv["end"]:
+                bad.append("the interval is settled at another endpoint than the log's close")
+        if not bad and self.named is None:
             logged = {d["key"]: d["s"] for d in ds}
             extra = [k for k in self.charged_under(key) if k not in logged]
             if extra:
@@ -746,7 +807,8 @@ class Segment2Runner:
         from experiments.stg04_3d.driver import worker as wk
         wk._atomic_json(p, log)
         self._hook("intent-written")
-        self.charge(d["s"], d["key"])
+        if self.named is None:
+            self.charge(d["s"], d["key"])              # on the version-3 ledger the log is evidence only
 
     def worker_debits(self, key):
         return list(self._debit_log()[1]["tries"].get(key, []))
@@ -756,8 +818,10 @@ class Segment2Runner:
         ledger has not taken them, then the time since the last one, under its next key."""
         p, log = self._debit_log()
         for d in self._try_debits(t, log):
-            if self.charged(d["key"]) is None:
+            if self.named is None and self.charged(d["key"]) is None:
                 self.charge(d["s"], d["key"])
+        if self.named is not None and t["key"] in log["closed"]:
+            return                                     # closed: nothing is added after its close
         self._debit(t, self.clock(), (p, log))
 
     def _close_worker_try(self, t):
@@ -769,6 +833,27 @@ class Segment2Runner:
         marker whose interval the ledger has not taken is charged on replay."""
         p, log = self._debit_log()
         ds = self._try_debits(t, log)
+        if self.named is not None:
+            iv = self.named.interval(t["key"])
+            if t["key"] not in log["closed"]:
+                if iv is None or iv["end"] is not None:
+                    self.pause(f"try {t['key']}'s interval is missing or settled with its log open")
+                self._debit(t, self.clock(), (p, log), close=True)   # the endpoint, written first
+                p, log = self._debit_log()
+                ds = self._try_debits(t, log)
+                iv = self.named.interval(t["key"])
+            until = ds[-1]["until"]
+            if iv["end"] is None:
+                # the one transient allowed: the endpoint written, the settle not yet; only with
+                # the try's decision, at the logged endpoint the ledger had already accepted
+                if t.get("state") == "started" and "pending" not in t:
+                    self.pause(f"try {t['key']}'s log is closed with no decision")
+                if not (iv["start"] <= until <= self.named.last_accepted()):
+                    self.pause(f"try {t['key']}'s logged endpoint is outside its interval")
+                self.named.settle(t["key"], until)
+            elif iv["end"] != until:
+                self.pause(f"try {t['key']}'s interval is settled at another endpoint than its log's close")
+            return
         for d in ds:
             if self.charged(d["key"]) is None:
                 self.charge(d["s"], d["key"])
@@ -789,7 +874,11 @@ class Segment2Runner:
             ds = self._try_debits(t, log)
             if t["key"] not in log["closed"]:
                 self.pause(f"try {t['key']}'s accounting is not closed")
-            short = [d["key"] for d in ds if self.charged(d["key"]) != d["s"]]
+            if self.named is not None:
+                iv = self.named.interval(t["key"])
+                short = [] if iv is not None and iv["end"] == ds[-1]["until"] else [t["key"]]
+            else:
+                short = [d["key"] for d in ds if self.charged(d["key"]) != d["s"]]
         except ValueError as e:                    # the ledger on disk does not hold
             self.pause(f"the run's ledger does not hold: {e}")
         if short:
@@ -827,9 +916,16 @@ class Segment2Runner:
             self.processor.set_aside(i, t["key"])      # records with no on-time receipt, or no predecessor
         self._charge_worker_try(t)
         self._hook("debited")
-        self.analysis.release(t["key"])
+        self.analysis.release(t["key"])                # owners proved gone, settled and archived
         self._hook("released")
-        self._charge_worker_try(t)                     # the release and archive, charged too
+        if self.named is not None:
+            # the closing transaction (Dots, 23:36 UTC, item 2): an accepted clock reading, the
+            # final log part with its closing marker, the interval settled exactly there, then the
+            # journaled outcome (with any replay it owes)
+            self._close_worker_try(t)
+            self._hook("worker-closed")
+        else:
+            self._charge_worker_try(t)                 # the release and archive, charged too
         t.pop("pending")
         t["state"] = p["state"]
         t["why"] = p["why"] or t.get("why")
@@ -839,9 +935,12 @@ class Segment2Runner:
             c["pair_of"] = {"try": t["key"], "kind": "worker"}
         if p["state"] == "source changed":
             c["terminal"], c["final"] = p["why"], True
+        if p["state"] == "predecessor changed" and self.named is not None:
+            c["replay"] = True                         # owed until the prefix drop is journaled
         self._save()                                   # outcome, entry and verdict together
         self._hook("processed")
-        self._close_worker_try(t)                      # the final save's own time, charged too
+        if self.named is None:
+            self._close_worker_try(t)                  # the final save's own time, charged too
 
     def _analysis_clear(self):
         """Before any launch, adoption, release or success: no worker record of the analysis is
@@ -915,8 +1014,9 @@ class Segment2Runner:
             c = self.checks.setdefault(str(i), {"tries": [], "terminal": None})
             replay = False
             if self.named is not None:                # journaled but never begun: no try, no miss
-                gone = [t for t in c["tries"] if t["state"] == "started" and not t.get("worker")
-                        and t.get("ledger") == "reserved" and self.named.interval(t["key"]) is None]
+                gone = [t for t in c["tries"] if t["state"] == "started"
+                        and t.get("ledger") == "reserved" and self.named.interval(t["key"]) is None
+                        and not (t.get("worker") and self.analysis is not None and self.analysis.begun(t["key"]))]
                 if gone:
                     c["tries"] = [t for t in c["tries"] if t not in gone]
                     self._save()
@@ -934,9 +1034,13 @@ class Segment2Runner:
                                 self._save()
                         state, why, entry = q["state"], q["why"], q["entry"]
                     else:                             # eligible only with authenticated evidence
+                        v3 = {}
+                        if self.named is not None:
+                            self._adopt_worker_interval(t)
+                            v3 = {"ledger": t["ledger_interval"]}
                         state, why, entry = self._worker_outcome(lambda t=t, x=x: self.analysis.recover(
                             i, path, x["digest"], prev, t["key"], authenticate=lambda: self._live_seal(x),
-                            t0=t["t0"], run=t.get("run", 0)))
+                            t0=t["t0"], run=t.get("run", 0), **v3))
                     self._finish_worker_try(i, c, t, state, why, entry)
                     if state == "source changed":
                         raise Terminal(f"the analysis of save {i} stopped: {why}")
@@ -981,7 +1085,7 @@ class Segment2Runner:
             tries = c["tries"]
             run = len(self.failures)                  # tries count afresh after the run's retry
             # a budget pause is neither a miss nor an attempt: the next try is still "first"
-            this_run = [t for t in tries if t.get("run", 0) == run and t["state"] != "paused"]
+            this_run = [t for t in tries if t.get("run", 0) == run and t["state"] not in ("paused", "not launched")]
             if len([t for t in this_run if t["state"] in ("failed", "interrupted")]) >= 2:
                 c["terminal"] = "; ".join(t.get("why") or t["state"] for t in tries)
                 self._save()
@@ -992,9 +1096,13 @@ class Segment2Runner:
                                                         self.processed[-2] if len(self.processed) > 1 else None):
                 self._drop_from(i - 1)                # the save before no longer holds: replay it
                 continue
-            if self.analysis is not None and not self.analysis.can_start(self.remaining_s()):
+            if self.analysis is not None and self.named is None and not self.analysis.can_start(self.remaining_s()):
                 # checked just before the durable start: nothing is journaled, no miss is counted
                 self.pause("too little time left on the run's budget for the analysis worker")
+            if self.analysis is not None and self.named is not None \
+                    and not self.analysis.can_start(min(eo.DAY_S, self.named.left())):
+                raise AnalysisBudget(f"too little time left on the run's budget for the analysis worker "
+                                     f"of save {i}")
             if self.named is not None and self.analysis is None and not self.named.left() > 0:
                 # the run's budget, before anything is journaled: no try, no processor work, no miss
                 raise AnalysisBudget(f"no time left on the run's budget for the analysis of save {i}")
@@ -1002,24 +1110,29 @@ class Segment2Runner:
                  "run": run}
             if self.analysis is not None:
                 t["worker"], t["prev"] = True, prev
-            if self.named is not None and self.analysis is None:
+            if self.named is not None:
                 t["t0"], t["ledger"] = None, "reserved"
+                if self.analysis is not None:         # the interval's owner and clock anchor, bound
+                    t["ledger_interval"] = {"owner": self.named.owner, "anchor": self.named.anchor()}
             tries.append(t)
-            if self.named is not None and self.analysis is None:
+            if self.named is not None:
                 self._named_save()                    # the intent, before any work
                 self._hook("process-reserved")
                 iv = self._begin_named(t)             # then its interval, before any work
-                if not iv["deadline"] > iv["start"]:
-                    self._pause_named(i, t, "its interval began with no time on the run's budget",
+                if not iv["deadline"] > iv["start"] or (
+                        self.analysis is not None and not self.analysis.can_start(iv["deadline"] - iv["start"])):
+                    self._pause_named(i, t, "its interval began with too little time on the run's budget",
                                       {"start": iv["start"], "deadline": iv["deadline"]})
-                    raise AnalysisBudget(f"no time left on the run's budget for the analysis of save {i}")
+                    raise AnalysisBudget(f"too little time left on the run's budget for the analysis of save {i}")
             else:
                 self._save()                          # the intent, before any work
             self._hook("process-started")
             if self.analysis is not None:
+                v3 = {} if self.named is None else {
+                    "ledger": t["ledger_interval"], "admit": lambda: self.named.admit(t["key"])}
                 state, why, entry = self._worker_outcome(lambda: self.analysis.run(
                     i, path, x["digest"], prev, t["key"], authenticate=lambda: self._live_seal(x),
-                    started=t["t0"], run=run))
+                    started=t["t0"], run=run, **v3))
                 self._finish_worker_try(i, c, t, state, why, entry)
                 if state == "source changed":
                     raise Terminal(f"the analysis of save {i} stopped: {why}")
@@ -1274,8 +1387,6 @@ class Segment2Runner:
             raise ValueError("every save is done; call complete()")
         i = ss.next_index(self.sched, [x["i"] for x in self.done])
         a = self.adapter_for(i)
-        if self.tries is not None and self.analysis is not None:
-            self.pause("the analysis worker is not on the run's version-3 ledger yet (W2b-2)")
         self._analysis_clear()                    # the worker's ownership first, before any release
         self._recover(a)
         self._ended()                             # a third launch is never made
@@ -1723,7 +1834,7 @@ class Segment2Runner:
         if not isinstance(entry, dict) or entry.get("i") != i:
             return ["the entry is not this save's"]
         return self.analysis.proof_problems(t["key"], entry, i, self._abs(x["path"]), x["digest"], prev,
-                                            t.get("t0"), t.get("run", 0))
+                                            t.get("t0"), t.get("run", 0), t.get("ledger_interval"))
 
     def _prefix_problems(self, k):
         """The first save at or before k whose pair no longer holds against its predecessor, or

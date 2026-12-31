@@ -72,6 +72,25 @@ def _read(path):
     return rec if isinstance(rec, dict) else None
 
 
+def _project(anchor):
+    """The run ledger's coordinate from the record's anchor (ledger.project, standard library
+    only): another boot, a malformed anchor or a boot clock behind it is None (W2b-2)."""
+    try:
+        if not (isinstance(anchor, dict) and set(anchor) == {"boot", "wall0", "boot0"}
+                and isinstance(anchor["boot"], str) and anchor["boot"] and _num(anchor["wall0"])
+                and _num(anchor["boot0"])):
+            return None
+        with open("/proc/sys/kernel/random/boot_id") as f:
+            if f.read().strip() != anchor["boot"]:
+                return None
+        b = time.clock_gettime(time.CLOCK_BOOTTIME)
+        if not _num(b) or b < anchor["boot0"]:
+            return None
+        return anchor["wall0"] + (b - anchor["boot0"])
+    except Exception:
+        return None
+
+
 def _binds_me(rec, env, me, mine):
     """The record binds this very process, now: running, its pid and start time, the marker's
     nonce, finite times, and before both the startup window and the absolute deadline."""
@@ -80,7 +99,8 @@ def _binds_me(rec, env, me, mine):
             and marker == f"{os.path.realpath(env[RECORD_ENV])}#{rec['nonce']}"
             and rec.get("pid") == me and rec.get("start_identity") == mine
             and _num(rec.get("spawning_at")) and _num(rec.get("deadline"))
-            and time.time() < min(rec["spawning_at"] + STARTUP_S, rec["deadline"]))
+            and _num(_project(rec.get("anchor")))
+            and _project(rec.get("anchor")) < min(rec["spawning_at"] + STARTUP_S, rec["deadline"]))
 
 
 def _bound(env):
@@ -89,12 +109,16 @@ def _bound(env):
     path, marker = env[RECORD_ENV], env[WORKER_ENV]
     me = os.getpid()
     mine = _start_time(me)[1]
-    window = None
+    window, anchor = None, None
     while True:
         rec = _read(path)
         if rec is not None and isinstance(rec.get("nonce"), str):
             if marker != f"{os.path.realpath(path)}#{rec['nonce']}":
                 return None                  # another record's child
+            if anchor is None:
+                anchor = rec.get("anchor")
+            elif rec.get("anchor") != anchor:
+                return None                  # its anchor changed under it
             if window is None:
                 if not _num(rec.get("spawning_at")):
                     return None
@@ -105,7 +129,8 @@ def _bound(env):
                 return None
         elif window is None:
             return None
-        if time.time() >= window:
+        now = _project(anchor)
+        if now is None or now >= window:
             return None
         time.sleep(0.05)
 

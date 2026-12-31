@@ -1470,6 +1470,583 @@ class HeldPrefix(ProofPaths):
                 self.assertTrue(all(os.path.exists(os.path.join(self.root, x["path"])) for x in r.done))
 
 
+
+# -- the same worker tests on the run's version-3 ledger (W2b-2) -----------------------------------
+class _V3Clock:
+    """The test's clock on the version-3 ledger: reading it reads the ledger's coordinate, and
+    setting it moves only the parent's boot clock forward by the difference (an artificial,
+    parent-only advance: a child's projection never sees it, which is what each such test uses it
+    for). Genuine same-coordinate agreement with a child is tested on its own, with no advance."""
+
+    def __init__(self, test):
+        self.test = test
+
+    def __getitem__(self, i):
+        return self.test.led3.now()
+
+    def __setitem__(self, i, v):
+        self.test.skew[0] += max(0.0, v - self.test.led3.now())
+
+
+class V3:
+    """Mixed in before a worker test class: its runners on a real version-3 ledger on the real
+    boot (boot id and CLOCK_BOOTTIME, wall time), with chunk tries ("s2"), named analysis tries
+    ("a2"), the ledger's one clock for the runner, the adapter, the worker's owner and its parent
+    side, and no amount ledger."""
+    BUDGET_S = 10 ** 6
+
+    def setUp(self):
+        super().setUp()
+        from experiments.stg04_3d.driver import ledger as lg
+        self.skew = [0.0]
+        self.led3 = lg.Ledger(os.path.join(self.root, "run-ledger.json"), self.BUDGET_S,
+                              run={"nonce": "e" * 32, "role": "T2"}, wall=time.time,
+                              boottime=lambda: lg._boottime() + self.skew[0])
+        self.t = _V3Clock(self)
+        self.ledger_path = self.led3.path
+
+    def tearDown(self):
+        try:
+            self.led3.close()
+        except Exception:
+            pass
+        super().tearDown()
+
+    def tick(self):
+        return self.led3.now()
+
+    def proc_runner(self, fake, proc, **kw):
+        from experiments.stg04_3d.driver.tries import Named, Tries
+        r = super().proc_runner(fake, proc, **kw)
+        owner = "T2:" + "e" * 32
+        r.tries = Tries(self.led3, owner, "s2")
+        r.tries.save = r._save
+        r.named = Named(self.led3, owner, "a2")
+        r.charge = r.remaining_s = r.charged = r.charged_under = None
+        return r
+
+    def wire(self, r):
+        return self.ledger()
+
+    def ledger(self):
+        """The legacy tests' view of the ledger, read from the version-3 one: the analysis try keys
+        it holds (each one interval) and the union it has used."""
+        led = self.led3
+
+        class View:
+            @property
+            def keys(self):
+                return [k[3:] for k in led.intervals() if k.startswith("a2/")]
+
+            @property
+            def used_s(self):                      # what has been settled: the union of its spans
+                from experiments.stg04_3d.driver import ledger as lg
+                return lg.union_s([(v["start"], v["end"]) for v in led.intervals().values() if v["end"] is not None])
+        return View()
+
+    def burn(self, leave=0.0):
+        from experiments.stg04_3d.driver import ledger as lg
+        n = 0
+        while self.led3.remaining_s() > leave + 1e-6:
+            cap = min(self.led3.remaining_s() - leave, lg.DAY_S)
+            self.led3.begin(f"burn/{n}", "burner", cap)
+            self.skew[0] += cap
+            self.led3.settle(f"burn/{n}", "burner")
+            n += 1
+
+    def accounted(self, r, t):
+        """The try's time on the version-3 ledger: one interval from its journaled start, settled
+        exactly at the closing endpoint of its log, whose parts are contiguous from that start."""
+        ds = r.worker_debits(t["key"])
+        iv = self.led3.interval("a2/" + t["key"])
+        self.assertEqual((iv["start"], ds[0]["start"]), (t["t0"], t["t0"]))
+        for a, b in zip(ds, ds[1:]):
+            self.assertEqual(a["until"], b["start"])
+        self.assertTrue(r.worker_closed(t["key"]))
+        self.assertEqual(iv["end"], ds[-1]["until"])
+        return ds
+
+    def analysis(self, r, kind="ok", left=None, **kw):
+        owner = w.WorkerOwner(self.root, clock=self.led3.now, grace_s=3.0, **kw)
+        r.analysis = aw.WorkerAnalysis(r.processor, owner, FACTORY,
+                                       {"root": os.path.join(self.root, "records"), "kind": kind},
+                                       remaining_s=left or r.named.left, clock=self.led3.now, poll_s=0.05)
+        return r.analysis
+
+
+class ProgramV3(V3, Program):
+    pass
+
+
+class RunnerV3(V3, Runner):
+    # the legacy tests below count the amount ledger's charges; on the version-3 ledger the try is
+    # one interval and the log's parts are evidence: before the release and the close (W2b-2)
+    def test_every_cut_charges_each_interval_of_the_try_once_and_loses_none(self):
+        before_debit = ("ended", "verdict", "receipt-written", "accepted", "publish", "decided")
+        after_debit = ("debited", "archived", "removed", "released")
+        for where in before_debit + after_debit:
+            with self.subTest(where):
+                self.tearDown()
+                self.setUp()
+                again, _ = self.cut(where)
+                t = again.checks["0"]["tries"][0]
+                self.assertEqual(t["state"], "failed" if where == "receipt-written" else "passed")
+                self.assertNotIn("pending", t)
+                ds = self.accounted(again, t)
+                n = 2 if where in before_debit else 3       # the part before the release, and the close
+                self.assertEqual([d["key"] for d in ds], [KEY] + [f"{KEY}/part-{k}" for k in range(1, n)])
+                self.assertEqual(self.ledger().keys.count(KEY), 1)
+                self.assertEqual(self.archived(KEY)["state"], "settled")
+                self.assertEqual(len(again.processed), 1)
+
+    def test_refused_reloads_then_a_good_one_charge_each_interval_once(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+
+        def die(point):
+            if point == "decided":
+                raise s2.SimulatedCrash("died once the outcome was decided")
+        self.r.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        bad = json.loads(json.dumps(self.read()))
+        bad["resume"]["cycle"] = bad["resume"]["cycle"] + 1
+        for _ in range(2):
+            again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+            self.analysis(again)
+            with self.assertRaises(ValueError):
+                again.load(bad)
+            self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])   # left open: still counted
+        again = self.restarted([["sample"]])
+        again.step()
+        t = again.checks["0"]["tries"][0]
+        self.assertEqual(t["state"], "passed")
+        self.assertEqual(len(self.accounted(again, t)), 2)
+
+    def test_a_debit_log_that_does_not_match_the_ledger_pauses_before_any_debit(self):
+        cases = ("start moved", "gap", "key reused", "seconds inf", "seconds wrong", "extra field",
+                 "past the last accepted time", "interval settled with the log open", "ledger interval moved")
+        for why in cases:
+            with self.subTest(why):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+
+                def die(point):
+                    if point == "debited":
+                        raise s2.SimulatedCrash("died after the first part")
+                self.r.hook = die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                lp = os.path.join(self.root, "try-debits.json")
+                log = json.load(open(lp))
+                ds = log["tries"][KEY]
+                if why == "start moved":
+                    ds[0]["start"] += 1
+                elif why == "gap":
+                    ds.append({"key": KEY + "/part-1", "start": ds[0]["until"] + 5, "until": ds[0]["until"] + 6,
+                               "s": 1.0})
+                elif why == "key reused":
+                    ds.append(dict(ds[0], start=ds[0]["until"], until=ds[0]["until"] + 1, s=1.0))
+                elif why == "seconds inf":
+                    ds[0]["s"] = float("inf")
+                elif why == "seconds wrong":
+                    ds[0]["s"] = ds[0]["s"] / 2
+                elif why == "extra field":
+                    ds[0]["note"] = 1
+                elif why == "past the last accepted time":
+                    ds[0]["until"] += 10 ** 5
+                    ds[0]["s"] = ds[0]["until"] - ds[0]["start"]
+                elif why == "interval settled with the log open":
+                    self.led3.settle("a2/" + KEY, "T2:" + "e" * 32)
+                if why == "ledger interval moved":
+                    led = json.load(open(self.ledger_path))
+                    led["intervals"]["a2/" + KEY]["start"] += 1
+                    with open(self.ledger_path, "w") as f:
+                        json.dump(led, f)
+                else:
+                    with open(lp, "w") as f:
+                        json.dump(log, f)
+                end = self.led3.interval("a2/" + KEY)["end"] if why != "ledger interval moved" else None
+                with self.assertRaises(chain.StopRun):
+                    self.restarted([["sample"]]).step()
+                if why != "ledger interval moved":
+                    self.assertEqual(self.led3.interval("a2/" + KEY)["end"], end)   # nothing settled
+
+    def test_a_death_after_an_intent_and_before_its_charge_charges_it_once(self):
+        for nth in (1, 2):                          # the part before the release, the closing part
+            with self.subTest(nth=nth):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+                seen = []
+
+                def die(point):
+                    if point == "intent-written":
+                        seen.append(1)
+                        if len(seen) == nth:
+                            raise s2.SimulatedCrash(f"died after part {nth}")
+                self.r.hook = die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                if nth == 2:                        # the one transient: the endpoint logged, unsettled
+                    self.assertTrue(self.r.worker_closed(KEY))
+                    self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])
+                    until = self.r.worker_debits(KEY)[-1]["until"]
+                again = self.restarted([["sample"]])
+                again.step()
+                t = again.checks["0"]["tries"][0]
+                self.assertEqual(t["state"], "passed")
+                ds = self.accounted(again, t)
+                if nth == 2:
+                    self.assertEqual(ds[-1]["until"], until)    # settled at the logged endpoint
+
+    def test_the_final_save_and_cleanup_are_charged_to_the_independently_seen_end(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        journal, owner = self.r.journal, self.r.analysis.owner
+        closed, saved = [], []
+
+        def slow_journal(state):
+            t = state["checks"].get("0", {}).get("tries", [{}])[0]
+            journal(state)
+            if t.get("state") == "passed":
+                self.t[0] += 50.0                  # the outcome's save: after the settle
+                saved.append(self.t[0])
+        real_close = owner.close
+
+        def slow_close():
+            self.t[0] += 30.0                      # the archive and cleanup: inside the interval
+            closed.append(self.t[0])
+            return real_close()
+        self.r.journal, owner.close = slow_journal, slow_close
+        self.r.step()
+        t = self.r.checks["0"]["tries"][0]
+        ds = self.accounted(self.r, t)
+        self.assertGreaterEqual(ds[-1]["until"], closed[0])
+        self.assertLess(ds[-1]["until"], saved[0])
+
+    def test_a_death_after_the_final_save_closes_the_try_on_reload(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        for point in ("worker-closed", "processed"):   # after the settle, and after the outcome
+            with self.subTest(point):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+
+                def die(p, point=point):
+                    if p == point:
+                        raise s2.SimulatedCrash(f"died at {point}")
+                self.r.hook = die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                n = len(self.r.worker_debits(KEY))
+                iv = self.led3.interval("a2/" + KEY)
+                again = self.restarted([["sample"]])
+                again.step()
+                t = again.checks["0"]["tries"][0]
+                self.assertEqual(t["state"], "passed")
+                ds = self.accounted(again, t)
+                self.assertEqual((len(ds), self.led3.interval("a2/" + KEY)["end"]), (n, iv["end"]))
+
+    def test_a_budget_gone_at_the_durable_start_is_no_miss(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        real = self.r.analysis.can_start
+        calls = []
+
+        def can_start(left):
+            calls.append(left)
+            return len(calls) == 1 and real(left)      # true before the reservation, not on the interval
+        self.r.analysis.can_start = can_start
+        with self.assertRaises(chain.StopRun):
+            self.r.step()
+        t = self.r.checks["0"]["tries"][0]
+        self.assertEqual(t["state"], "paused")         # a budget pause on the v3 ledger: no miss
+        self.assertIsNotNone(self.led3.interval("a2/" + KEY)["end"])
+        self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+        self.r.analysis.can_start = real
+        self.r.step()
+        self.assertEqual([x["state"] for x in self.r.checks["0"]["tries"]], ["paused", "passed"])
+
+    def test_a_worker_past_its_work_deadline_is_reaped_and_is_a_miss(self):
+        self.runner_with([["sample"], ["sample"]], kind="slow")
+        self.r.step()
+        self.r.interval_s = 40.0                   # each try's interval: 40 s
+        with self.assertRaises(chain.Failure):
+            self.r.step()
+        tries = self.r.checks["0"]["tries"]
+        self.assertTrue(all("ran past its work deadline" in t["why"] for t in tries))
+        for t in tries:
+            kept = self.archived(t["key"])
+            iv = self.led3.interval("a2/" + t["key"])
+            self.assertEqual(kept["state"], "settled")
+            self.assertEqual((kept["started"], kept["deadline"]), (iv["start"], iv["deadline"]))
+            self.assertLessEqual(kept["deadline"] - kept["started"], 40.0)
+            self.assertEqual(kept["anchor"], self.led3.projection())
+            self.assertEqual(w.WorkerOwner(self.root).owners(kept), [])
+
+    def test_no_time_left_journals_no_try_and_starts_no_worker(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        self.burn()
+        with self.assertRaises(chain.StopRun):
+            self.r.step()
+        self.assertEqual(self.read()["checks"].get("0", {"tries": []})["tries"], [])
+        self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "worker-specs", KEY + ".json")))
+
+
+class ProofPathsV3(V3, ProofPaths):
+    def test_the_close_is_marked_and_not_inferred_from_timestamps(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        journal, marks = self.r.journal, []
+
+        def watch(state):
+            t = state["checks"].get("0", {}).get("tries", [{}])[0]
+            if t.get("state") == "passed":
+                marks.append(self.r.worker_closed(KEY))   # the close comes before the outcome
+            journal(state)
+        self.r.journal = watch
+        self.r.step()
+        t = self.r.checks["0"]["tries"][0]
+        ds = self.accounted(self.r, t)
+        self.assertEqual(marks[:1], [True])          # the first save of the outcome: already closed
+        self.assertEqual(self.led3.interval("a2/" + KEY)["end"], ds[-1]["until"])
+
+    def test_a_death_around_the_close_closes_once_to_a_seen_end(self):
+        for where in ("close part", "worker-closed", "processed"):
+            with self.subTest(where):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+                intents = []
+
+                def die(point):
+                    if point == "intent-written":
+                        intents.append(1)
+                        if where == "close part" and len(intents) == 2:
+                            raise s2.SimulatedCrash("died after the closing part, before the settle")
+                    if point == where:
+                        raise s2.SimulatedCrash(f"died at {where}")
+                self.r.hook = die
+                with self.assertRaises(s2.SimulatedCrash):
+                    self.r.step()
+                until = self.r.worker_debits(KEY)[-1]["until"]
+                again = self.restarted([["sample"]])
+                again.step()
+                t = again.checks["0"]["tries"][0]
+                ds = self.accounted(again, t)
+                self.assertEqual(ds[-1]["until"], until)          # the logged endpoint, once
+                n = len(ds)
+                self.restarted([["sample"]])
+                self.assertEqual(len(again.worker_debits(KEY)), n)
+
+
+class HeldPrefixV3(V3, HeldPrefix):
+    pass
+
+
+class WorkerOnLedger(V3, Worker):
+    """W2b-2: the worker try on the version-3 ledger (Dots, Dec 30 23:36 UTC)."""
+
+    def test_the_interval_is_begun_before_the_intent_and_bound_into_the_record(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        seen = []
+
+        def hook(point):
+            if point == "process-started":
+                seen.append((self.led3.interval("a2/" + KEY) is not None, os.path.exists(os.path.join(self.root, w.RECORD))))
+        self.r.hook = hook
+        self.r.step()
+        self.assertEqual(seen, [(True, False)])            # the interval first, then the intent
+        t = self.r.checks["0"]["tries"][0]
+        iv, rec = self.led3.interval("a2/" + KEY), self.archived(KEY)
+        want = {"owner": "T2:" + "e" * 32, "anchor": self.led3.projection(), "deadline": iv["deadline"]}
+        self.assertEqual(t["ledger_interval"], want)
+        self.assertEqual((rec["started"], rec["deadline"], rec["anchor"]), (iv["start"], iv["deadline"], want["anchor"]))
+        self.assertEqual(rec["bind"]["ledger"], want)
+        spec = json.load(open(os.path.join(self.root, "worker-specs", KEY + ".json")))
+        self.assertEqual(spec["ledger"], want)             # in the spec, so in its digest's chain
+        self.assertEqual(self.r.analysis.verdict(KEY)["spec"], rec["bind"]["spec"])
+        self.accounted(self.r, t)
+
+    def test_a_child_computes_the_parents_coordinate(self):
+        a = self.led3.projection()                          # no artificial advance here
+        before = self.led3.now()
+        code = ("import json,sys; from experiments.stg04_3d.driver import ledger as lg; "
+                "print(repr(lg.project(json.loads(sys.argv[1]))))")
+        out = subprocess.run([sys.executable, "-c", code, json.dumps(a)], cwd=aw.REPO, capture_output=True,
+                             text=True, timeout=60)
+        after = self.led3.now()
+        child = float(out.stdout.strip())
+        self.assertTrue(before <= child <= after, (before, child, after))
+
+    def test_a_parent_wall_clock_jump_does_not_move_the_deadline(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        real = self.led3.wall
+        jump = [0.0]
+        self.led3.wall = lambda: real() + jump[0]
+
+        def hook(point):
+            if point == "process-started":
+                jump[0] = -7200.0                           # the wall clock set back two hours
+        self.r.hook = hook
+        self.r.step()
+        t = self.r.checks["0"]["tries"][0]
+        rec = self.archived(KEY)
+        self.assertEqual((t["state"], rec["deadline"]), ("passed", t["deadline"]))
+        self.assertGreater(self.led3.now(), t["t0"])        # the coordinate went on, not back
+
+    def cut_at(self, point, owner_hook=False):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+
+        def die(p):
+            if p == point:
+                raise s2.SimulatedCrash(f"died at {point}")
+        if owner_hook:
+            self.r.analysis.owner.hook = die
+        else:
+            self.r.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+
+    def test_a_cut_after_the_reservation_or_the_begin_is_no_miss_and_launches_nothing_over_it(self):
+        for point, interval in (("process-reserved", False), ("process-started", True)):
+            with self.subTest(point):
+                self.tearDown()
+                self.setUp()
+                self.cut_at(point)
+                self.assertEqual(self.led3.interval("a2/" + KEY) is not None, interval)
+                self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+                again = self.restarted([["sample"]])
+                again.step()
+                ts = again.checks["0"]["tries"]
+                if interval:
+                    self.assertEqual([x["state"] for x in ts], ["not launched", "passed"])
+                    self.accounted(again, ts[0])             # its interval closed and settled once
+                else:
+                    self.assertEqual([x["state"] for x in ts], ["passed"])   # the reservation voided
+                self.assertEqual(again.failures, [])
+
+    def test_a_cut_after_the_intent_or_the_spawn_is_resolved_from_the_record(self):
+        for point in ("spawning-written", "bound"):
+            with self.subTest(point):
+                self.tearDown()
+                self.setUp()
+                self.cut_at(point, owner_hook=True)
+                rec = json.load(open(os.path.join(self.root, w.RECORD)))
+                if point == "bound":                  # the child, held at its gate, is stopped
+                    for q in w.WorkerOwner(self.root).owners(rec) or []:
+                        os.kill(q, 9)
+                    self.assertTrue(self.until_gone(rec))
+                else:                                 # no child: past its startup window
+                    self.t[0] += w.STARTUP_S + w.MARGIN_S + 1.0
+                again = self.restarted([["sample"]])
+                again.step()
+                ts = again.checks["0"]["tries"]
+                self.assertEqual(ts[-1]["state"], "passed")
+                for x in ts:
+                    self.accounted(again, x)
+                self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+
+    def until_gone(self, rec, s=15.0):
+        end = time.time() + s
+        while time.time() < end:
+            if w.WorkerOwner(self.root).owners(rec) == []:
+                return True
+            time.sleep(0.05)
+        return False
+
+    def test_a_ledger_refusal_at_the_spawn_is_a_pause_and_no_miss(self):
+        from experiments.stg04_3d.driver.tries import LedgerStop
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        real = self.r.named.admit
+        n = []
+
+        def admit(name):
+            n.append(1)
+            if len(n) == 1:
+                raise LedgerStop("the run's clock was refused")
+            return real(name)
+        self.r.named.admit = admit
+        with self.assertRaises(LedgerStop):
+            self.r.step()
+        self.assertEqual(self.r.analysis.verdict(KEY)["outcome"], "refused")
+        self.assertFalse(os.path.exists(os.path.join(self.root, "records", "attempts", KEY, "manifest.json")))
+        again = self.restarted([["sample"]])
+        again.step()
+        ts = again.checks["0"]["tries"]
+        self.assertEqual([x["state"] for x in ts], ["not launched", "passed"])
+        self.assertEqual([x["attempt"] for x in ts], ["first", "first"])   # no retry used
+        self.assertEqual(again.failures, [])
+
+    def test_a_spawn_refused_by_its_own_check_is_no_miss(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        owner = self.r.analysis.owner
+        real = owner.spawn
+
+        def spawn(*a, **k):
+            owner.spawn = real
+            raise RuntimeError("the controller cannot become its workers' reaper; nothing is spawned")
+        owner.spawn = spawn
+        with self.assertRaises(chain.StopRun):
+            self.r.step()
+        ts = self.r.checks["0"]["tries"]
+        self.assertEqual(ts[0]["state"], "not launched")
+        self.accounted(self.r, ts[0])
+        self.r.step()
+        self.assertEqual([x["state"] for x in self.r.checks["0"]["tries"]], ["not launched", "passed"])
+
+    def test_an_altered_anchor_in_the_record_or_the_journal_is_refused(self):
+        for where in ("record", "journal"):
+            with self.subTest(where):
+                self.tearDown()
+                self.setUp()
+                self.cut_at("ended", owner_hook=True)
+                if where == "record":
+                    p = os.path.join(self.root, w.RECORD)
+                    rec = json.load(open(p))
+                    rec["anchor"] = dict(rec["anchor"], wall0=rec["anchor"]["wall0"] + 1.0)
+                    w._atomic_json(p, rec)
+                    state = self.read()
+                else:
+                    state = self.read()
+                    li = state["checks"]["0"]["tries"][0]["ledger_interval"]
+                    li["anchor"] = dict(li["anchor"], wall0=li["anchor"]["wall0"] + 1.0)
+                again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+                self.analysis(again)
+                with self.assertRaises(chain.StopRun):
+                    again.load(state)
+                self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])   # nothing settled
+                self.assertTrue(os.path.exists(os.path.join(self.root, w.RECORD)))
+
+    def test_the_worker_and_a_chunk_overlapping_are_counted_once(self):
+        from experiments.stg04_3d.driver import ledger as lg
+        owner = "T2:" + "e" * 32
+        before = self.led3.used_s()
+        self.led3.begin("a2/process-9-1-first", owner, 100.0)
+        self.skew[0] += 10.0
+        self.led3.begin("s2/try-99", owner, 100.0)          # beside it, as the overlap will run
+        self.skew[0] += 10.0
+        a = self.led3.settle("a2/process-9-1-first", owner)[0]
+        self.skew[0] += 10.0
+        b = self.led3.settle("s2/try-99", owner)[0]
+        used = self.led3.used_s() - before
+        self.assertAlmostEqual(used, lg.union_s([(a["start"], a["end"]), (b["start"], b["end"])]), places=6)
+        self.assertLess(used, (a["end"] - a["start"]) + (b["end"] - b["start"]) - 5.0)
+
 class LedgerChecks(unittest.TestCase):
     """Dots, Dec 27 05:46 UTC, item 3: the run's ledger checked whole, its total included."""
 

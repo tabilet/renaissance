@@ -544,14 +544,6 @@ class Segment2Ledger(tv.AnalysisWiring):
         self.assertIsNotNone(ctx["ledger"].interval("s2/try-0")["end"])
         self.assertEqual(self.launches, [])
 
-    def test_the_worker_is_refused_on_the_v3_ledger_until_it_is_wired(self):
-        runner, ctx = self.build()
-        runner.analysis = object()
-        with self.assertRaises(chain.StopRun) as e:
-            runner.step()
-        self.assertIn("W2b-2", str(e.exception))
-        self.assertEqual(self.launches, [])
-
     def test_each_in_process_analysis_try_is_one_interval_from_its_journaled_start(self):
         runner, ctx = self.build(analysis=self.analysis())
         runner.retention = lambda k, kind: (False, "held for this fixture")

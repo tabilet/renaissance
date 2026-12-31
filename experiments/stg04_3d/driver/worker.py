@@ -250,7 +250,7 @@ def record_problems(rec):
     state = rec.get("state")
     if state not in STATES:
         return ["state"]
-    want = {"key", "save", "nonce", "state", "started", "deadline", "bind"}
+    want = {"key", "save", "nonce", "state", "started", "deadline", "bind", "anchor"}
     origin = rec.get("state_found") if state in ("ended", "settled") else state
     if origin in ("spawning", "running"):
         want |= {"spawning_at"}
@@ -272,6 +272,8 @@ def record_problems(rec):
     s, d = rec["started"], rec["deadline"]
     if not (_num(s) and _num(d) and s <= d <= s + DAY_S):
         p.append("start or deadline")
+    if anchor_problems(rec["anchor"]):
+        p.append("clock anchor")
     if "spawning_at" in want and not (_num(rec["spawning_at"]) and _num(s) and rec["spawning_at"] >= s):
         p.append("spawning time")
     if "pid" in rec:
@@ -283,6 +285,21 @@ def record_problems(rec):
                 or ("spawning_at" in rec and _num(rec["spawning_at"]) and r < rec["spawning_at"]):
             p.append("reconciliation")
     return p
+
+
+def anchor_problems(a):
+    """Whether a record's clock anchor (the run ledger's {boot, wall0, boot0}) is of its exact
+    shape; [] when it is. A missing or malformed anchor is never replaced by a guess (W2b-2)."""
+    if not (isinstance(a, dict) and set(a) == {"boot", "wall0", "boot0"} and isinstance(a["boot"], str)
+            and a["boot"] and _num(a["wall0"]) and _num(a["boot0"])):
+        return ["anchor"]
+    return []
+
+
+def real_anchor():
+    """An anchor for wall time on this boot (owners outside a run's ledger: unit tests)."""
+    from experiments.stg04_3d.driver import ledger as lg
+    return {"boot": lg._boot_id(), "wall0": time.time(), "boot0": lg._boottime()}
 
 
 SHIM = os.path.join(os.path.dirname(os.path.realpath(__file__)), "contain.py")
@@ -320,11 +337,23 @@ def _pdeathsig():
     return libc.prctl(1, signal.SIGKILL, 0, 0, 0) == 0         # PR_SET_PDEATHSIG
 
 
-def gate(env=None, clock=time.time, sleep=time.sleep, proc="/proc", exit=os._exit, pdeathsig=_pdeathsig):
+def gate(env=None, clock=None, sleep=time.sleep, proc="/proc", exit=os._exit, pdeathsig=_pdeathsig,
+         project=None):
     """The worker's first act (see the module notes). Returns when this process may work;
-    otherwise exits with GATE_RC having touched nothing."""
+    otherwise exits with GATE_RC having touched nothing. Its time is the run ledger's coordinate,
+    read only from the record's anchor (`project`), never wall time (W2b-2); another boot, a
+    malformed anchor or a boot clock behind it exits. `clock` replaces the projection in unit
+    tests of the gate alone."""
     env = os.environ if env is None else env
     try:
+        box = None
+        if clock is None:
+            from experiments.stg04_3d.driver import ledger as lg
+            project = project or lg.project
+            box = {}
+
+            def clock():
+                return project(box["anchor"])     # a LedgerError exits below
         if not pdeathsig():
             exit(GATE_RC)
         parent = int(env[PARENT_ENV])
@@ -342,6 +371,9 @@ def gate(env=None, clock=time.time, sleep=time.sleep, proc="/proc", exit=os._exi
             if rec is not None and not record_problems(rec):
                 if marker != f"{os.path.realpath(path)}#{rec['nonce']}":
                     exit(GATE_RC)                              # another record's child
+                if box is not None:
+                    if box.setdefault("anchor", rec["anchor"]) != rec["anchor"]:
+                        exit(GATE_RC)                          # its anchor changed under it
                 if rec["state"] == "intent":
                     exit(GATE_RC)
                 if window is None:
@@ -367,8 +399,9 @@ class WorkerOwner:
 
     def __init__(self, root, clock=time.time, proc="/proc", identity=start_identity, stat=_stat,
                  environ=_environ, pin=pin, popen=subprocess.Popen, grace_s=10.0, sleep=time.sleep,
-                 hook=None, listdir=os.listdir, group_empty=None):
+                 hook=None, listdir=os.listdir, group_empty=None, anchor=None):
         self.root, self.clock, self.proc = root, clock, proc
+        self.anchor = anchor or real_anchor       # () -> the clock anchor a new record carries
         self.identity, self.stat, self.environ, self.pin = identity, stat, environ, pin
         self.listdir = listdir
         self.group_empty = group_empty or _group_empty
@@ -406,17 +439,25 @@ class WorkerOwner:
         """From the original start, the smaller of a day and what was left of the budget then."""
         return float(started) + max(0.0, min(DAY_S, float(budget_left_s)))
 
-    def begin(self, key, save, budget_left_s, started=None, bind=None):
+    def begin(self, key, save, budget_left_s=None, started=None, bind=None, deadline=None, anchor=None):
         """Write the intent before anything is spawned. Refused over an open record. `started`:
         the try's own start, when the parent began the try earlier (its charge and deadline then
-        run from there); never later than now."""
+        run from there); never later than now. `deadline` and `anchor`: the try's ledger interval's
+        fixed deadline and the ledger's clock anchor, taken exactly (W2b-2); without them the
+        deadline runs from the start on the budget left and the anchor is the owner's."""
         if os.path.exists(self.path):
             raise RuntimeError("a worker record is already open; it must be reconciled and closed first")
         now = self.clock()
-        t0 = now if started is None else min(float(started), now)
+        if deadline is not None:
+            if started is None or float(started) > now:
+                raise RuntimeError("a fixed deadline needs the try's own start, already passed")
+            t0, d = float(started), float(deadline)
+        else:
+            t0 = now if started is None else min(float(started), now)
+            d = self.deadline_s(t0, budget_left_s)
         return self._write({"key": key, "save": int(save), "nonce": secrets.token_hex(16), "state": "intent",
-                            "started": t0, "deadline": self.deadline_s(t0, budget_left_s),
-                            "bind": dict(bind or {})})
+                            "started": t0, "deadline": d, "bind": dict(bind or {}),
+                            "anchor": dict(anchor if anchor is not None else self.anchor())})
 
     def spawn(self, argv, cwd=None, env=None):
         """Mark the record spawning, start the worker as a new session's (and group's) leader with

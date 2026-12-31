@@ -1222,3 +1222,59 @@ ledger, W2a or W2b-1. Production stays closed.
 Questions: (a) is a required anchor field in the worker record (refusing a record without one)
 right, given no live worker record exists anywhere yet? (b) is the 2b-1 debit log still wanted as
 evidence at all, or should the worker try carry only its interval and the record's own times?
+
+## W2b-2 as built: the analysis worker on ledger v3 (after Dots' 23:36 UTC acceptance of the plan)
+
+Sequential only: the parent still waits for its worker, as in 2b-1, until independent
+worker/Enzo control and real timeout tests pass. Nothing changes in the core ledger, W2a or
+W2b-1's accepted paths. Production stays closed; the builders still wire no worker.
+
+- **The try's interval first.** A worker try is journaled reserved with its interval's owner and the
+  ledger's clock anchor (`ledger_interval: {owner, anchor}`), then `Named.begin` with the bare
+  process key (Named adds "a2/"), its start and fixed deadline journaled (`ledger_interval.deadline`
+  too), and only then the worker record's intent. Before the reservation the run's budget must
+  leave more than the worker's reserve; after the begin, the interval's own allowance must, or the
+  try is settled and journaled paused (no record, no miss; the next try is still "first").
+- **The record and the spec carry the interval exactly.** `WorkerOwner.begin(..., deadline=,
+  anchor=)` takes the interval's deadline and the journaled anchor; the record's anchor is a new
+  required field (a missing or malformed one is not a record). `ledger_interval` is in the spec's
+  body and in the record's binding, so the spec digest, verdict, receipt and seal chain all name it;
+  `binding_problems` requires the binding, the record's deadline and anchor, and the journal's to be
+  the same, on clear, reload, recovery and proof. The worker program refuses a spec whose interval
+  is not its record's. The margin and the work end come from the interval's own allowance.
+- **The child reads the projection.** `worker.gate` and the exec shim (standard library only)
+  compute their now from the record's anchor (`ledger.project`, re-implemented in `contain.py`):
+  another boot, a malformed anchor, a boot clock behind it, or an anchor that changes under them
+  exits; the startup window and the deadline are compared in that coordinate.
+- **Refusals before any process are typed.** The reserve gone before the spawn, the spawn's own
+  refusal (deadline, reaper, environment) and the ledger's `admit` at the spawn boundary write a
+  "refused" verdict and are `NotLaunched` (a pause, never a miss); a LedgerStop from `admit` passes
+  on as itself, and a reopen finishes the try as "not launched" with its interval closed and
+  settled. "Not launched" and "paused" tries do not make the next try a "retry".
+- **The closing transaction**, in this order: the decision journaled while the interval is open;
+  records set aside on a miss; an evidence part to now; `release` (owners proved gone, settled,
+  archived, closed); an accepted clock reading as the closing part with its marker; the interval
+  settled exactly there; then the journaled outcome (with any replay owed, as in W2b-1). On reload:
+  a closed log over an open interval is settled at the logged endpoint only with the try's decision
+  and only if the ledger had already accepted that time; an open log over a settled interval, a
+  settled interval with no decision, another endpoint, a part past the ledger's last accepted time,
+  a part with no interval or a start that is not the interval's pauses. The debit log charges
+  nothing; the outcome's own save comes after the settle, by the order above, and is not counted.
+- **Limits stated.** A refused reload leaves a worker try's interval open (its record may need
+  reconcile first), so its time keeps counting against the budget. A log part lost before the close
+  cannot be told from a cut before it was written; the interval is the account, and the log is
+  evidence of the endpoint only. The legacy amount path stays for the runners built without tries
+  until W2b-2b, after this is accepted.
+
+Tests: the 55 worker test cases run unchanged against the legacy runner and again on a real v3
+ledger on the real boot (`V3` mixin: real boot id, CLOCK_BOOTTIME and wall time, the runner, adapter,
+owner and parent on the ledger's clock; where a test advances time, only the parent's boot clock
+moves, a parent-only artificial advance), with v3 versions of the 11 cases that counted the amount
+ledger's charges. New (`WorkerOnLedger`, `Gate`): the interval begun before the intent and bound
+into the record, spec and verdict; a child computing the parent's coordinate with no advance; a
+parent wall-clock jump that moves no deadline; cuts after the reservation, the begin, the intent
+and the bind; a ledger refusal at the spawn and a spawn's own refusal (no miss, no retry used); an
+altered anchor in the record or the journal (refused, nothing settled); a worker and a chunk
+overlapping, counted once; the gate refusing another boot and a boot clock behind the anchor; a
+record without a whole anchor; the shim's projection. The real timeout is the existing slow-worker
+case, on a 40 s interval.

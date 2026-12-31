@@ -277,6 +277,48 @@ class Gate(Base):
             self.gate(e, clock=lambda: rec["started"] + 30.0)
         self.assertIsNone(self.gate(e, clock=lambda: rec["started"] + 29.0))
 
+    def bound_here(self, anchor):
+        now = self.o.clock()
+        rec = self.o.begin("process-0-1-first", 0, started=now, deadline=now + 3600.0, anchor=anchor)
+        me = os.getpid()
+        return self.o._write(dict(rec, state="running", spawning_at=rec["started"], pid=me, sid=me,
+                                  start_identity=w.start_identity(me)))
+
+    def test_the_gate_reads_the_ledger_projection_and_refuses_another_boot(self):
+        from experiments.stg04_3d.driver import ledger as lg
+
+        def stop(rc):
+            raise SystemExit(rc)
+        rec = self.bound_here(w.real_anchor())
+        e = self.env(rec)
+        self.assertIsNone(w.gate(e, sleep=lambda s: None, exit=stop, pdeathsig=lambda: True))   # the projection
+        cases = {"another boot": dict(w.real_anchor(), boot="another-boot"),
+                 "a boot clock behind the anchor": dict(w.real_anchor(), boot0=lg._boottime() + 3600.0)}
+        for why, anchor in cases.items():
+            with self.subTest(why):
+                os.remove(self.o.path)
+                rec = self.bound_here(anchor)
+                with self.assertRaises(SystemExit) as c:
+                    w.gate(self.env(rec), sleep=lambda s: None, exit=stop, pdeathsig=lambda: True)
+                self.assertEqual(c.exception.code, w.GATE_RC)
+
+    def test_a_record_without_a_whole_anchor_is_not_a_record(self):
+        rec = self.bound_here(w.real_anchor())
+        for bad in (None, {}, dict(rec["anchor"], wall0=float("nan")), dict(rec["anchor"], extra=1)):
+            with self.subTest(bad=bad):
+                self.assertTrue(w.record_problems(dict(rec, anchor=bad)))
+        self.assertTrue(w.record_problems({k: v for k, v in rec.items() if k != "anchor"}))
+
+    def test_the_shim_projects_the_same_coordinate_and_refuses_another_boot(self):
+        from experiments.stg04_3d.driver import contain as ct, ledger as lg
+        a = w.real_anchor()
+        before = lg.project(a)
+        got = ct._project(a)
+        self.assertTrue(before <= got <= lg.project(a))
+        self.assertIsNone(ct._project(dict(a, boot="another-boot")))
+        self.assertIsNone(ct._project(dict(a, boot0=lg._boottime() + 3600.0)))
+        self.assertIsNone(ct._project({"boot": a["boot"]}))
+
     def test_the_gate_gives_up_at_the_end_of_the_window(self):
         rec = self.o.begin("process-0-1-first", 0, w.DAY_S)
         rec = self.o._write(dict(rec, state="spawning", spawning_at=rec["started"]))
