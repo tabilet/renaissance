@@ -184,19 +184,21 @@ refuses dumps with `OutputParticleTypeGrouping`, `StarParticleCreation` or
   FloorLogDetail. `Stg04Sha256.C` (FIPS 180-4, no library) hashes the grid lists. With
   `-DSTG04_TRIAL_HOOKS`, `STG04_TRIAL_FLOORLOG` plants a bad ghost density, a non-finite value in
   the last baryon field, a bad active index, an unset call context or missing particle types. Increment 3, the
-  coarse-held time window: at each push of a level-L grid's particles (L below the maximum) each
-  tracer's position before and after the push is kept as a pending entry of the level-L step;
-  the step's union is every level-(L+1) grid present at the step's start and after the last
-  rebuild that can change that level (EvolveLevel's own rebuild for L, or, where it skips it on a
-  level's last substep, the next start of a level-L step or the next CHECK); every maximum-level
-  grid seen during the step must lie inside one grid of the union, or every entry is U; an entry
-  is U when its swept box (closed, widened by one finest cell, rounded outward, with every
-  periodic image that touches the domain) meets the union, touching included, or its
+  coarse-held time window: each level-L step (L below the maximum) is one window on every rank,
+  opened at the top of the substep, given the step's own interval right after `SetLevelTimeStep`,
+  and closed at the end of the substep, after the push and every finer subcycle and before the
+  level's rebuild, whether that rebuild happens or not, so a stop does not move it; at each push
+  each tracer's position before and after is kept as an entry (the grid's time and dtFixed must
+  be the step's); the union is the level-(L+1) grids present during the step, taken at the top
+  and checked unchanged at the close, and grids the closing rebuild creates belong to the next
+  step; every maximum-level grid seen must lie inside one grid of the union, or every entry is
+  U; an entry is U when its swept box (closed, widened by one finest cell, rounded outward, with
+  every periodic image that touches the domain) meets the union, touching included, or its
   displacement is not finite or spans the domain. WINDOW and WINDOW_U lines; with detail on,
-  WINDOW_D, WINDOW_B and WINDOW_E give the oracle's inputs. Every CHECK finalizes open windows and
-  refuses a pending entry; a CHECK from inside a level step stops the run, and START refuses
+  WINDOW_D, WINDOW_B and WINDOW_E give the oracle's inputs. A window still open at the next step
+  or at a CHECK stops the run, and so does a CHECK from inside a level step; START refuses
   OutputFirstTimeAtLevel, OutputOnDensity, StopFirstTimeAtDensity,
-  StopFirstTimeAtMetalEnrichedDensity, ExtraOutputs and FileDirectedOutput (the trial build's
-  `filedirected` lets the last through to test the stop). Reader: `t1/floorlog3.py`, which
+  StopFirstTimeAtMetalEnrichedDensity, ExtraOutputs, FileDirectedOutput and a checkpoint restart
+  (the trial build's `filedirected` lets FileDirectedOutput through to test the stop). Reader: `t1/floorlog3.py`, which
   recomputes every detailed window exactly; the ownership rule's standalone harness:
   `enzo-patch/tests/test_owner.C`.

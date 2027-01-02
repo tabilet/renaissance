@@ -168,3 +168,26 @@ Increment 3, the coarse-held time window (§2.5):
 - **Not yet joined:** the reader returns each tracer's earliest U interval (`window_u`) beside the
   per-call classes; combining them into the qualification's exposure set comes with the census
   (increment 4), which also proves the ID inventory.
+
+## Increment 3 revised (Jan 2, after Dots' 19:50 UTC review)
+
+1. **One cutoff for a step's membership.** The window closes at the end of its substep, after the
+   push and every finer subcycle and before the level's own rebuild, whether EvolveLevel then does
+   that rebuild or skips it. The union is the level-(L+1) grids present during the step: taken at
+   the top of the substep and checked unchanged at the close (they change only at a rebuild of L
+   or coarser). Grids the closing rebuild creates belong to the next step, which seeds its union
+   from them, so a phase-1 stop, the restart's start-up rebuild, or the loop rebuild after an
+   output change nothing in the window. §2.5's "union of the regions created during the step" is
+   read as this: regions first created by the closing rebuild are the next step's. A window still
+   open at the next step's top, or at a CHECK, stops the run (no finalization at the output).
+   Regression: the collapse uninterrupted and stopped at cycle 37 and restarted to 40, compared
+   per step and per ID (earliest U, ties included), with this build and with the previous one.
+2. **The step's interval.** Set on every rank right after `SetLevelTimeStep`, from the level's
+   grid time and dt, whether or not the rank holds a grid of the level; every push must be at that
+   time with that dtFixed. The reader compares (level, cycle, containment, t₀, t₁) across ranks,
+   requires t₁ > t₀, t₀ no earlier than the segment's START or the previous CHECK, t₁ no later
+   than its CHECK (with 64 ulps of slack for the level's summed times), and each level's steps in
+   order: later cycle, later t₀, t₀ not before the previous t₁. Nested finer steps are untouched.
+   A checkpoint restart is refused at START.
+3. **No missing window.** Every (level, cycle) key with coarse hydro calls on any rank (COUNT's
+   site-ineligible count, aggregated over ranks) must have its window in that stretch.

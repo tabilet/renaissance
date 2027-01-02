@@ -22,10 +22,15 @@ floor_log.<r:04d>.txt:
                                 call, class A (active hit), N (active nonhit), H (ghost hit) or
                                 G (ghost-held), after the call's DIFF lines
     WINDOW rank level cycle t0 t1 nentries nu contained
-                                each coarse level step (every level below the finest), once,
-                                when its union is complete: the tracers this rank pushed in the
+                                each coarse level step (every level below the finest), once, at
+                                the end of its substep before the level's rebuild, on every rank
+                                with the step's own interval: the tracers this rank pushed in the
                                 step, how many are U for the interval, and whether every finest
-                                grid seen lay inside the union (0: all entries are U)
+                                grid seen lay inside the union (0: all entries are U). The ranks'
+                                sequences must agree; each interval lies within its stretch (from
+                                START or the previous CHECK to its CHECK) and follows the level's
+                                previous step; every (level, cycle) key with coarse hydro calls on
+                                any rank has its window
     WINDOW_U rank level cycle type id t0 t1
                                 right after its WINDOW, one per U entry
     WINDOW_D rank level cycle nunion nfinest
@@ -92,6 +97,12 @@ def _inside(ijk, first, act):
     return all(s <= x < s + m for x, s, m in zip(ijk, first, act))
 
 
+def _tol(t):
+    """The slack for comparing a level's time with the top grid's: the level's times are sums of
+    its own steps, so they can differ from the top grid's by a few units in the last place."""
+    return 64 * 2.220446049250313e-16 * max(1.0, abs(t))
+
+
 def _box_meets(a, b):
     return all(not (a[1][d] < b[0][d] or b[1][d] < a[0][d]) for d in range(3))
 
@@ -136,7 +147,7 @@ def _window_oracle(w):
 def _stretch():
     return {"calls": 0, "diffs": 0, "keys": {}, "cells": [0] * 6, "tracers": [0] * 4,
             "times": set(), "ids": {k: {} for k in TAGS}, "tag": -1, "grids": [],
-            "windows": [], "wu": 0, "window_u": {},
+            "windows": [], "wu": 0, "window_u": {}, "wsets": {},
             "tr_first": {k: {} for k in TAGS}, "class_times": {k: set() for k in TAGS}}
 
 
@@ -216,7 +227,8 @@ def _scan_rank(path, rank, expect):
                 seg = {"start": (_f(a[1], "time", where), _i(a[2], "cycle", where)),
                        "config": cfg, "checks": [], "tail_stretch": None, "n": 0}
                 counts, grids = None, {}
-                seg["wkeys"] = set()
+                seg["wkeys"], seg["wlast"] = set(), {}
+                seg["lower"] = seg["start"][0]
                 segs.append(seg)
                 st = _stretch()
                 continue
@@ -355,13 +367,22 @@ def _scan_rank(path, rank, expect):
                 lv, cy = _i(a[1], "level", where), _i(a[2], "cycle", where)
                 t0, t1 = _f(a[3], "t0", where), _f(a[4], "t1", where)
                 ne, nu, ok = (_i(a[k], "window count", where) for k in (5, 6, 7))
-                if ok not in (0, 1) or nu > ne or (not ok and nu != ne) or (ne and not t1 > t0):
+                if ok not in (0, 1) or nu > ne or (not ok and nu != ne) or not t1 > t0:
                     raise ValueError(f"{where}: a WINDOW whose counts, containment or interval "
                                      "do not hold together")
                 if (lv, cy) in seg["wkeys"]:
                     raise ValueError(f"{where}: a second WINDOW for level {lv} cycle {cy}")
                 seg["wkeys"].add((lv, cy))
-                st["windows"].append((lv, cy, ok))
+                if t0 < seg["lower"] - _tol(seg["lower"]):
+                    raise ValueError(f"{where}: a WINDOW from before its segment's START or the "
+                                     "previous CHECK")
+                last = seg["wlast"].get(lv)
+                if last is not None and not (cy > last[0] and t0 > last[1]
+                                             and t0 >= last[2] - _tol(last[2])):
+                    raise ValueError(f"{where}: a WINDOW of level {lv} that does not follow the "
+                                     f"level's previous step {last}")
+                seg["wlast"][lv] = (cy, t0, t1)
+                st["windows"].append((lv, cy, ok, a[3], a[4]))
                 win = {"key": (lv, cy), "times": (a[3], a[4]), "t0": t0, "owe": nu, "ids": set(),
                        "ne": ne, "ok": ok, "detail": cfg["detail"], "D": [], "U": [], "F": [],
                        "E": [], "ekeys": set()}
@@ -434,6 +455,7 @@ def _scan_rank(path, rank, expect):
                 if key in win["ids"]:
                     raise ValueError(f"{where}: a tracer twice in one window")
                 win["ids"].add(key)
+                st["wsets"].setdefault(win["key"], set()).add(key)
                 if key not in st["window_u"] or win["t0"] < st["window_u"][key]:
                     st["window_u"][key] = win["t0"]
                 st["wu"] += 1
@@ -469,6 +491,9 @@ def _scan_rank(path, rank, expect):
                 if (nw, nwu) != (len(st["windows"]), st["wu"]):
                     raise ValueError(f"{where}: CHECK window counts {(nw, nwu)} are not the lines' "
                                      f"{(len(st['windows']), st['wu'])}")
+                if any(float(w[4]) > t + _tol(t) for w in st["windows"]):
+                    raise ValueError(f"{where}: a WINDOW that ends after its CHECK")
+                seg["lower"] = t
                 counts = counts or {}
                 if (nc, nd, nk) != (st["calls"], st["diffs"], len(counts)):
                     raise ValueError(f"{where}: CHECK counts {(nc, nd, nk)} are not the stretch's "
@@ -536,8 +561,10 @@ def read_floor_log(run_dir, nranks, expect=None, production=False):
     configuration to the run's own values (any of "dual", "multispecies", "gamma", "tiny");
     `production` refuses the per-tracer detail stream. Returns {"checks": [(t, cycle)], "calls",
     "diffs", "cells", "tracers", "first": {tag: {(type, id): t}}, "window_u": {(type, id): the
-    earliest t0 of a window in which it is U}, "windows" (per rank), "uncontained", "dropped",
-    "tail_calls"}."""
+    earliest t0 of a window in which it is U}, "window_sets": {(level, cycle): the U tracers of that
+    step on all ranks}, "window_seq": [(level, cycle, contained, t0, t1)], "windows" (per rank),
+    "uncontained", "dropped", "tail_calls"}."""
+
     if nranks < 1:
         raise ValueError("a run has at least one rank")
     names = sorted(f for f in os.listdir(run_dir) if f.startswith("floor_log."))
@@ -564,15 +591,26 @@ def read_floor_log(run_dir, nranks, expect=None, production=False):
         raise ValueError(f"{run_dir}: the ranks' GRIDS lines differ")
     wnd = [[c[2]["windows"] for c in j[0]] for _, j in ranks]
     if any(w != wnd[0] for w in wnd):
-        raise ValueError(f"{run_dir}: the ranks' WINDOW sequences differ")
+        raise ValueError(f"{run_dir}: the ranks' WINDOW sequences (level, cycle, containment and "
+                         "interval) differ")
+    for k, (t, cyc) in enumerate(chk[0]):
+        coarse = set()
+        for _, j in ranks:
+            coarse |= {key for key, c in j[0][k][2].get("counts", {}).items() if c[1] > 0}
+        have = {(w[0], w[1]) for w in wnd[0][k]}
+        if coarse - have:
+            raise ValueError(f"{run_dir}: the CHECK at {(t, cyc)} has coarse hydro calls with no "
+                             f"window at keys {sorted(coarse - have)[:5]}")
     if not chk[0]:
         raise ValueError(f"{run_dir}: no CHECK")
     cells, tracers = [0] * 6, [0] * 4
     calls = diffs = 0
     first = {k: {} for k in TAGS}
-    window_u = {}
+    window_u, window_sets = {}, {}
     for _, (checks, _, _) in ranks:
         for c in checks:
+            for wk, ids in c[2]["wsets"].items():
+                window_sets.setdefault(wk, set()).update(ids)
             for i, t in c[2]["window_u"].items():
                 if i not in window_u or t < window_u[i]:
                     window_u[i] = t
@@ -589,6 +627,31 @@ def read_floor_log(run_dir, nranks, expect=None, production=False):
                                "branch_ghost", "final_ghost", "both_ghost"), cells)),
             "tracers": dict(zip(("active_hit", "active_nonhit", "ghost_hit", "ghost_held"), tracers)),
             "first": first, "window_u": window_u,
+            "window_sets": {k: frozenset(v) for k, v in window_sets.items()},
+            "window_seq": [w[:3] + (float(w[3]), float(w[4])) for c in ranks[0][1][0]
+                           for w in c[2]["windows"]],
             "windows": sum(len(c[2]["windows"]) for c in ranks[0][1][0]),
             "uncontained": sum(1 for c in ranks[0][1][0] for w in c[2]["windows"] if not w[2]),
             "dropped": [j[1] for _, j in ranks], "tail_calls": [j[2] for _, j in ranks]}
+
+
+def compare_windows(a, b):
+    """Two runs' windows, as read_floor_log returns them, compared for the restart regression
+    (Dots, Jan 2 19:50 UTC, item 1): the same steps with the same intervals and containment, the same
+    U tracers in each, and each tracer's earliest U interval the same (ties at t0 included).
+    Returns a list of differences, empty when they agree."""
+    out = []
+    if a["window_seq"] != b["window_seq"]:
+        sa, sb = a["window_seq"], b["window_seq"]
+        k = next((i for i, (x, y) in enumerate(zip(sa, sb)) if x != y), min(len(sa), len(sb)))
+        out.append(f"window sequences differ at {k}: {sa[k:k + 1]} vs {sb[k:k + 1]} "
+                   f"({len(sa)} and {len(sb)} windows)")
+    for wk in sorted(set(a["window_sets"]) | set(b["window_sets"])):
+        x, y = a["window_sets"].get(wk, frozenset()), b["window_sets"].get(wk, frozenset())
+        if x != y:
+            out.append(f"window {wk}: {len(x - y)} U only in the first, {len(y - x)} only in the second")
+    if a["window_u"] != b["window_u"]:
+        keys = set(a["window_u"]) | set(b["window_u"])
+        diff = [i for i in keys if a["window_u"].get(i) != b["window_u"].get(i)]
+        out.append(f"{len(diff)} tracers' earliest U intervals differ")
+    return out

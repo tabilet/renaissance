@@ -48,7 +48,8 @@ D_GHOST = dict(ijk=(0, 0, 0), rho=1.0, e=4.0, pf=3.0, pu=2.0)
 
 def good(r):
     return (start(r) + grids(r, 0) + call(r, 1) + grids(r, 1) + call(r, 2, cyc=1)
-            + "COUNT 7 0 0 2 0\nCOUNT 8 0 1 0 1\nCOUNT 8 1 1 0 1\nCHECK 1.5 2 2 0 3 0 0 0 0 0\n"
+            + f"WINDOW {r} 7 0 0.5 1.5 0 0 1\n"
+            + "COUNT 7 0 0 2 0\nCOUNT 8 0 1 0 1\nCOUNT 8 1 1 0 1\nCHECK 1.5 2 2 0 3 0 0 0 1 0\n"
             + grids(r, 2) + call(r, 3, cyc=2, cells=(1, 0, 0, 0, 1, 0)) + diff(r, 3, **D_ACT)
             + diff(r, 3, **D_GHOST) + "COUNT 8 2 1 0 1\nCHECK 2.5 3 1 2 1 0 0 0 0 0\n")
 
@@ -101,7 +102,7 @@ class ReaderV3(unittest.TestCase):
         self.refused([g.replace(diff(0, 3, **D_GHOST), diff(0, 3, **dict(D_GHOST, ijk=(3, 4, 3))))],
                      "do not match")
         self.refused([g.replace(diff(0, 3, **D_GHOST), "")], "owes")
-        self.refused([g.replace("CHECK 1.5 2 2 0 3 0 0 0 0 0\n", "CHECK 1.5 2 2 0 3 0 0 0 0 0\n" + diff(0, 2, **D_ACT))],
+        self.refused([g.replace("CHECK 1.5 2 2 0 3 0 0 0 1 0\n", "CHECK 1.5 2 2 0 3 0 0 0 1 0\n" + diff(0, 2, **D_ACT))],
                      "owed by no CALL")
 
     def test_impossible_cell_totals_are_refused(self):
@@ -269,7 +270,7 @@ def detail(r, lv, cyc, union, finest, entries):
 
 
 def wlog(r, body, nw, nwu, detail_on=0):
-    return start(r, detail=detail_on) + body + f"CHECK 1.5 2 0 0 0 0 0 0 {nw} {nwu}\n"
+    return start(r, t=0.0, detail=detail_on) + body + f"CHECK 1.5 2 0 0 0 0 0 0 {nw} {nwu}\n"
 
 
 UNION = [([0.5, 0.5, 0.5], [0.75, 0.75, 0.75])]
@@ -302,7 +303,7 @@ class Window(unittest.TestCase):
         self.refused([start(0) + "COUNT 8 0 0 0 0\n" + w + "CHECK 1.5 2 0 0 1 0 0 0 1 2\n"], "after the stretch's COUNT")
         self.refused([wlog(0, w, 1, 2), wlog(1, window(1, 0, 0, 0.0, 0.5, 3, [7, 9], ok=1).replace(
             "WINDOW 1 0 0", "WINDOW 1 1 0").replace("WINDOW_U 1 0 0", "WINDOW_U 1 1 0"), 1, 2)],
-                     "WINDOW sequences differ")
+                     "WINDOW sequences")
         self.refused([wlog(0, w + detail(0, 0, 0, UNION, [], []), 1, 2)], "without detail")
 
     def test_a_tracer_that_changes_rank_keeps_its_earliest_interval(self):
@@ -312,13 +313,59 @@ class Window(unittest.TestCase):
         self.assertEqual(fl.read_floor_log(self.d, 2)["window_u"], {(19, 9): 0.0})
 
     def test_a_restart_repeats_the_windows_after_its_check(self):
-        first = start(0, 0.5, 0) + window(0, 0, 0, 0.0, 0.5, 1, [7]) + "CHECK 1.5 2 0 0 0 0 0 0 1 1\n"
+        first = start(0, 0.0, 0) + window(0, 0, 0, 0.0, 0.5, 1, [7]) + "CHECK 0.5 1 0 0 0 0 0 0 1 1\n"
         lost = window(0, 0, 1, 0.5, 1.0, 1, [8])              # after the check: dropped
-        again = start(0, 1.5, 2) + window(0, 0, 1, 0.5, 1.0, 1, []) + "CHECK 2.5 3 0 0 0 0 0 0 1 0\n"
+        again = start(0, 0.5, 1) + window(0, 0, 1, 0.5, 1.0, 1, []) + "CHECK 1.0 2 0 0 0 0 0 0 1 0\n"
         self.write([first + lost + again])
         got = fl.read_floor_log(self.d, 1)
         self.assertEqual(got["window_u"], {(19, 7): 0.0})
-        self.assertEqual(got["checks"], [(1.5, 2), (2.5, 3)])
+        self.assertEqual(got["checks"], [(0.5, 1), (1.0, 2)])
+        # a replayed window from before the restart's START (Dots, Jan 2 19:50 UTC, item 2)
+        replay = start(0, 0.5, 1) + window(0, 0, 0, 0.0, 0.5, 1, []) + "CHECK 1.0 2 0 0 0 0 0 0 1 0\n"
+        self.refused([first + replay], "before its segment's START")
+
+    def test_each_window_has_its_steps_interval(self):
+        w = window(0, 0, 0, 0.0, 0.5, 1, [])
+        # two ranks with different intervals for the same step
+        self.refused([wlog(0, w, 1, 0), wlog(1, window(1, 0, 0, 0.25, 0.5, 1, []), 1, 0)],
+                     "WINDOW sequences")
+        # a rank with no grid of the level writes the step's interval, with no entries
+        self.write([wlog(0, w, 1, 0), wlog(1, window(1, 0, 0, 0.0, 0.5, 0, []), 1, 0)])
+        fl.read_floor_log(self.d, 2)
+        self.refused([wlog(0, window(0, 0, 0, 0.0, 0.0, 0, []), 1, 0)], "hold together")
+        self.refused([wlog(0, window(0, 0, 0, 1.0, 2.0, 0, []), 1, 0)], "ends after its CHECK")
+        # successive steps of a level: later cycles, later and non-overlapping intervals
+        self.refused([wlog(0, w + window(0, 0, 1, 0.25, 0.75, 0, []), 2, 0)], "does not follow")
+        self.refused([wlog(0, window(0, 0, 1, 0.0, 0.5, 0, []) + window(0, 0, 0, 0.5, 1.0, 0, []), 2, 0)],
+                     "does not follow")
+        self.write([wlog(0, w + window(0, 0, 1, 0.5, 1.0, 0, []) + window(0, 1, 0, 0.0, 0.25, 0, [])
+                         + window(0, 1, 1, 0.25, 0.5, 0, []), 4, 0)])   # nested subcycles
+        self.assertEqual(fl.read_floor_log(self.d, 1)["windows"], 4)
+
+    def test_two_runs_windows_compared(self):
+        a = wlog(0, window(0, 0, 0, 0.0, 0.5, 2, [7, 9]) + window(0, 0, 1, 0.5, 1.0, 2, [9]), 2, 3)
+        self.write([a])
+        ra = fl.read_floor_log(self.d, 1)
+        self.assertEqual(fl.compare_windows(ra, ra), [])
+        # the same earliest times (a tie at t0 for 7 and 9), but 9 not U in the second step
+        self.write([wlog(0, window(0, 0, 0, 0.0, 0.5, 2, [7, 9]) + window(0, 0, 1, 0.5, 1.0, 2, []), 2, 2)])
+        rb = fl.read_floor_log(self.d, 1)
+        self.assertEqual(ra["window_u"], rb["window_u"])
+        self.assertEqual(fl.compare_windows(ra, rb), ["window (0, 1): 1 U only in the first, 0 only in the second"])
+        # a later first interval for 7 (the stopped arm's difference, had it occurred)
+        self.write([wlog(0, window(0, 0, 0, 0.0, 0.5, 2, [9]) + window(0, 0, 1, 0.5, 1.0, 2, [7, 9]), 2, 3)])
+        rc = fl.read_floor_log(self.d, 1)
+        self.assertIn("1 tracers' earliest U intervals differ", fl.compare_windows(ra, rc))
+
+    def test_every_coarse_hydro_key_has_its_window(self):
+        # Dots, Jan 2 19:50 UTC, item 3: the same window removed from every rank, totals adjusted
+        g = [good(r).replace(f"WINDOW {r} 7 0 0.5 1.5 0 0 1\n", "").replace(
+            "CHECK 1.5 2 2 0 3 0 0 0 1 0", "CHECK 1.5 2 2 0 3 0 0 0 0 0") for r in range(2)]
+        self.refused(g, "no window at keys [(7, 0)]")
+        # a coarse call on one rank only still needs the window on every rank
+        g1 = good(1).replace("COUNT 7 0 0 2 0\n", "").replace("CHECK 1.5 2 2 0 3 ", "CHECK 1.5 2 2 0 2 ")
+        self.write([good(0), g1])
+        fl.read_floor_log(self.d, 2)
 
     def oracle(self, entries, us, union=UNION, finest=INSIDE, ok=1):
         body = window(0, 0, 0, 0.0, 0.5, len(entries), us, ok) + detail(0, 0, 0, union, finest, entries)
