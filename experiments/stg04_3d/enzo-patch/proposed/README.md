@@ -159,7 +159,7 @@ build `7d3382ce`, every one on that temporary grid). The adapter
 refuses dumps with `OutputParticleTypeGrouping`, `StarParticleCreation` or
 `ConductionDynamicRebuildHierarchy` other than 0, any `AppendActiveParticleType`, or any
 `RebuildHierarchyCycleSkip` (`enzo_chunk.order_problems`).
-- `stg04-floor-log-v3.diff` (revision 3 of the floor log, increments 1 and 2 of
+- `stg04-floor-log-v3.diff` (revision 3 of the floor log, increments 1 to 3 of
   `docs/drafts/stg04-t1-floorlog-rev3-plan.md`; a delta against the current fallback tree, fb15,
   replacing revision 1's `Grid_FloorLog.C`; to be folded into one `stg04-floor-log.diff` in the
   series once all increments are accepted): a CALL line for every eligible call, raised cells or
@@ -172,8 +172,10 @@ refuses dumps with `OutputParticleTypeGrouping`, `StarParticleCreation` or
   finite and density positive in the whole allocation), the coefficient checked before the
   pressure and the native `ComputePressure` return after it (both only with the log on); with the
   log on, a hydro call with no context stops the run; the level's grid list checked equal on every
-  rank at the top of each substep of an eligible level (GRIDS lines); each tracer classed by the
-  ownership rule in `Stg04FloorLogOwner.h` (inside the domain, an active index, exactly one grid
+  rank at the top of each substep of an eligible level (GRIDS lines); each tracer's cell found
+  from the holder's own half-open faces (`Stg04CellOf`: the floor is only a candidate, moved at
+  most one cell, else the run stops), a grid with particles required to have its types, IDs and
+  positions, and each tracer classed by the ownership rule in `Stg04FloorLogOwner.h` (inside the domain, an active index, exactly one grid
   of the level holding the position in its half-open edges, the holder): active hit, active
   nonhit, ghost hit, ghost-held, with each tracer's earliest time per class written before each
   CHECK; a stray or non-finite position stops the run; `FloorLogDetail = 1` (tests and the
@@ -181,5 +183,20 @@ refuses dumps with `OutputParticleTypeGrouping`, `StarParticleCreation` or
   configuration and records DualEnergyFormalism, MultiSpecies, Gamma, tiny_number and
   FloorLogDetail. `Stg04Sha256.C` (FIPS 180-4, no library) hashes the grid lists. With
   `-DSTG04_TRIAL_HOOKS`, `STG04_TRIAL_FLOORLOG` plants a bad ghost density, a non-finite value in
-  the last baryon field, a bad active index or an unset call context. Reader: `t1/floorlog3.py`;
-  the ownership rule's standalone harness: `enzo-patch/tests/test_owner.C`.
+  the last baryon field, a bad active index, an unset call context or missing particle types. Increment 3, the
+  coarse-held time window: at each push of a level-L grid's particles (L below the maximum) each
+  tracer's position before and after the push is kept as a pending entry of the level-L step;
+  the step's union is every level-(L+1) grid present at the step's start and after the last
+  rebuild that can change that level (EvolveLevel's own rebuild for L, or, where it skips it on a
+  level's last substep, the next start of a level-L step or the next CHECK); every maximum-level
+  grid seen during the step must lie inside one grid of the union, or every entry is U; an entry
+  is U when its swept box (closed, widened by one finest cell, rounded outward, with every
+  periodic image that touches the domain) meets the union, touching included, or its
+  displacement is not finite or spans the domain. WINDOW and WINDOW_U lines; with detail on,
+  WINDOW_D, WINDOW_B and WINDOW_E give the oracle's inputs. Every CHECK finalizes open windows and
+  refuses a pending entry; a CHECK from inside a level step stops the run, and START refuses
+  OutputFirstTimeAtLevel, OutputOnDensity, StopFirstTimeAtDensity,
+  StopFirstTimeAtMetalEnrichedDensity, ExtraOutputs and FileDirectedOutput (the trial build's
+  `filedirected` lets the last through to test the stop). Reader: `t1/floorlog3.py`, which
+  recomputes every detailed window exactly; the ownership rule's standalone harness:
+  `enzo-patch/tests/test_owner.C`.

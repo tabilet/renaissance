@@ -1,6 +1,7 @@
-"""Reader for the floor log, revision 3 (spec §2, draft 8; increments 1 and 2 of
+"""Reader for the floor log, revision 3 (spec §2, draft 8; increments 1 to 3 of
 docs/drafts/stg04-t1-floorlog-rev3-plan.md: eligible calls, the two predicates and the tracer
-classes, §2.2 to §2.4). Each rank r writes floor_log.<r:04d>.txt:
+classes, §2.2 to §2.4, and the coarse-held time window, §2.5). Each rank r writes
+floor_log.<r:04d>.txt:
 
     START rank t cycle dual multispecies gamma tiny detail
                                 every start, new or restarted, after the pinned configuration
@@ -20,16 +21,36 @@ classes, §2.2 to §2.4). Each rank r writes floor_log.<r:04d>.txt:
                                 with detail on (tests and the oracle only): every tracer of the
                                 call, class A (active hit), N (active nonhit), H (ghost hit) or
                                 G (ghost-held), after the call's DIFF lines
+    WINDOW rank level cycle t0 t1 nentries nu contained
+                                each coarse level step (every level below the finest), once,
+                                when its union is complete: the tracers this rank pushed in the
+                                step, how many are U for the interval, and whether every finest
+                                grid seen lay inside the union (0: all entries are U)
+    WINDOW_U rank level cycle type id t0 t1
+                                right after its WINDOW, one per U entry
+    WINDOW_D rank level cycle nunion nfinest
+    WINDOW_B rank level cycle kind lx ly lz rx ry rz
+    WINDOW_E rank level cycle type id px py pz qx qy qz fx fy fz
+                                with detail on, after the WINDOW_U lines: the domain (kind D),
+                                the union (U) and the finest grids seen (F), and every entry's
+                                position before and after the push and its finest cell width;
+                                the reader recomputes every U entry and the containment from
+                                them, exactly
     COUNT level cycle site_eligible site_ineligible logged
                                 before each CHECK, one per (level, cycle) key of the stretch
     RAISED_A type id t | RAISED_G type id t | UNRESOLVED type id t
                                 then, in that order and each sorted by (type, id): each tracer's
                                 earliest active hit, ghost hit and ghost-held call of the stretch
-    CHECK t cycle ncall ndiff ncount nraised_a nraised_g nunresolved
-                                every output, on every rank
+    CHECK t cycle ncall ndiff ncount nraised_a nraised_g nunresolved nwindow nwindow_u
+                                every output, on every rank, after every open window is
+                                finalized (no entry may be pending at an output)
     STRAY rank n type id x y z  a tracer outside its grid's allocation: the run stopped
 
-Every DIFF line is recomputed from its own values (Dots, Jan 2 11:36 UTC, item 2): the branch
+The earliest-time lines must agree with the calls (Dots, Jan 2 13:50 UTC, item 1): a class has
+lines exactly when some call of the stretch has a tracer of that class, each time is a time of such
+a call, and the earliest is the earliest such call; with detail on, each map must equal the one the
+TR lines give (A to RAISED_A, H to RAISED_G, G to UNRESOLVED) exactly. Every DIFF line is
+recomputed from its own values (Dots, Jan 2 11:36 UTC, item 2): the branch
 inputs give p0 and pmin exactly, in the build's order, the two bits are the two strict
 comparisons, the density is positive, the cell is inside the allocation and its active flag is
 its position against the active bounds, and no cell appears twice in a call. Cell totals that
@@ -41,7 +62,8 @@ import math
 import os
 import re
 
-START_N, GRIDS_N, CALL_N, DIFF_N, TR_N, COUNT_N, CHECK_N = 8, 5, 32, 14, 8, 5, 8
+START_N, GRIDS_N, CALL_N, DIFF_N, TR_N, COUNT_N, CHECK_N = 8, 5, 32, 14, 8, 5, 10
+WINDOW_N, WINDOW_U_N, WINDOW_D_N, WINDOW_B_N, WINDOW_E_N = 8, 7, 5, 10, 14
 TAGS = ("RAISED_A", "RAISED_G", "UNRESOLVED")
 CLASSES = "ANHG"
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
@@ -70,16 +92,59 @@ def _inside(ijk, first, act):
     return all(s <= x < s + m for x, s, m in zip(ijk, first, act))
 
 
+def _box_meets(a, b):
+    return all(not (a[1][d] < b[0][d] or b[1][d] < a[0][d]) for d in range(3))
+
+
+def _box_inside(a, b):
+    return all(a[0][d] >= b[0][d] and a[1][d] <= b[1][d] for d in range(3))
+
+
+def _window_oracle(w):
+    """The window's U entries and containment, recomputed from its detail lines (§2.5)."""
+    (dl, dr), = w["D"]
+    width = [dr[d] - dl[d] for d in range(3)]
+    ok = int(all(any(_box_inside(f, u) for u in w["U"]) for f in w["F"]))
+    uset = set()
+    for key, p, q, fine in w["E"]:
+        if not ok:
+            uset.add(key)
+            continue
+        lo, hi, fail = [0.0] * 3, [0.0] * 3, False
+        for d in range(3):
+            if not (math.isfinite(p[d]) and math.isfinite(q[d])) or not abs(q[d] - p[d]) < width[d]:
+                fail = True
+                break
+            lo[d] = math.nextafter(min(p[d], q[d]) - fine[d], -math.inf)
+            hi[d] = math.nextafter(max(p[d], q[d]) + fine[d], math.inf)
+        if fail:
+            uset.add(key)
+            continue
+        hit = False
+        for s in ((x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)):
+            c = ([lo[d] + s[d] * width[d] for d in range(3)], [hi[d] + s[d] * width[d] for d in range(3)])
+            if any(c[1][d] < dl[d] or c[0][d] > dr[d] for d in range(3)):
+                continue
+            if any(_box_meets(c, u) for u in w["U"]):
+                hit = True
+                break
+        if hit:
+            uset.add(key)
+    return uset, ok
+
+
 def _stretch():
     return {"calls": 0, "diffs": 0, "keys": {}, "cells": [0] * 6, "tracers": [0] * 4,
-            "times": set(), "ids": {k: {} for k in TAGS}, "tag": -1, "grids": []}
+            "times": set(), "ids": {k: {} for k in TAGS}, "tag": -1, "grids": [],
+            "windows": [], "wu": 0, "window_u": {},
+            "tr_first": {k: {} for k in TAGS}, "class_times": {k: set() for k in TAGS}}
 
 
 class _Call:
     """A CALL whose DIFF and TR lines are being read."""
 
-    def __init__(self, n, geo, cells, tr, C, detail):
-        self.n, self.geo, self.C = n, geo, C
+    def __init__(self, n, geo, cells, tr, C, detail, t):
+        self.n, self.geo, self.C, self.t = n, geo, C, t
         self.owe_diff = cells[0] + cells[1] + cells[3] + cells[4]
         self.want = [cells[0], cells[1], cells[3], cells[4]]
         self.got = [0, 0, 0, 0]
@@ -96,6 +161,18 @@ class _Call:
             raise ValueError(f"{where}: CALL {self.n} owes {self.owe_tr} TR lines")
 
 
+def _window_close(win, where):
+    """A detailed window's recomputation against its own WINDOW and WINDOW_U lines."""
+    uset, ok = _window_oracle(win)
+    if ok != win["ok"]:
+        raise ValueError(f"{where}: WINDOW {win['key']}: containment {win['ok']}, the oracle's {ok}")
+    if uset != win["ids"]:
+        raise ValueError(f"{where}: WINDOW {win['key']}: {len(win['ids'])} U entries, the oracle's "
+                         f"{len(uset)} ({len(win['ids'] - uset)} not the oracle's, "
+                         f"{len(uset - win['ids'])} missed)")
+    return None
+
+
 def _scan_rank(path, rank, expect):
     """One rank's log as a list of segments {"start", "config", "checks": [(t, cycle, stretch)]}."""
     if not os.path.exists(path):
@@ -104,6 +181,7 @@ def _scan_rank(path, rank, expect):
     call = None
     counts = None
     grids = {}                       # level -> (cycle, ngrids) of the segment's last GRIDS
+    win = None                       # the WINDOW whose WINDOW_U lines are being read
     with open(path, newline="") as fh:
         for no, ln in enumerate(fh, 1):
             where = f"{path}:{no}"
@@ -116,6 +194,9 @@ def _scan_rank(path, rank, expect):
             if call is not None and kind not in ("DIFF", "TR"):
                 call.close(where)
                 call = None
+            if win is not None and kind not in win["next"]:
+                raise ValueError(f"{where}: WINDOW {win['key']} owes {win['owe']} "
+                                 f"{win['next'][0]} lines")
             if kind == "START":
                 if len(a) != START_N or _i(a[0], "rank", where) != rank:
                     raise ValueError(f"{where}: a malformed START")
@@ -129,11 +210,13 @@ def _scan_rank(path, rank, expect):
                 for k, v in (expect or {}).items():
                     if cfg.get(k) != v:
                         raise ValueError(f"{where}: START {k} is {cfg.get(k)!r}, the run's is {v!r}")
-                if seg is not None and (st["calls"] or counts or st["tag"] >= 0 or st["grids"]):
+                if seg is not None and (st["calls"] or counts or st["tag"] >= 0 or st["grids"]
+                                        or st["windows"]):
                     seg["tail_stretch"] = st          # cut after its last CHECK: a tail, counted
                 seg = {"start": (_f(a[1], "time", where), _i(a[2], "cycle", where)),
                        "config": cfg, "checks": [], "tail_stretch": None, "n": 0}
                 counts, grids = None, {}
+                seg["wkeys"] = set()
                 segs.append(seg)
                 st = _stretch()
                 continue
@@ -182,7 +265,10 @@ def _scan_rank(path, rank, expect):
                 tr = [_i(a[k], "tracer count", where) for k in range(27, 32)]
                 if tr[0] != sum(tr[1:]):
                     raise ValueError(f"{where}: the tracer classes do not add up to the grid's tracers")
-                call = _Call(n, (alloc, first, act), cells, tr, C, cfg["detail"])
+                call = _Call(n, (alloc, first, act), cells, tr, C, cfg["detail"], t)
+                for q, tag in ((1, "RAISED_A"), (3, "RAISED_G"), (4, "UNRESOLVED")):
+                    if tr[q]:
+                        st["class_times"][tag].add(t)
                 st["tracers"] = [x + y for x, y in zip(st["tracers"], tr[1:])]
                 st["times"].add(t)
                 st["calls"] += 1
@@ -230,13 +316,19 @@ def _scan_rank(path, rank, expect):
                 cls = a[4]
                 ijk = tuple(_i(a[k], "index", where) for k in (5, 6, 7))
                 alloc, first, actd = call.geo
-                if cls not in CLASSES or key in call.ids or any(x >= d for x, d in zip(ijk, alloc)):
+                if len(cls) != 1 or cls not in CLASSES or key in call.ids or any(
+                        x >= d for x, d in zip(ijk, alloc)):
                     raise ValueError(f"{where}: a TR line with an unknown class, a repeated tracer "
                                      "or a cell outside the allocation")
                 if cls in "AN" and not _inside(ijk, first, actd):
                     raise ValueError(f"{where}: an active class in a ghost cell")
                 call.ids.add(key)
                 call.tr_got[CLASSES.index(cls)] += 1
+                tag = {"A": "RAISED_A", "H": "RAISED_G", "G": "UNRESOLVED"}.get(cls)
+                if tag is not None:
+                    m = st["tr_first"][tag]
+                    if key not in m or call.t < m[key]:
+                        m[key] = call.t
                 call.owe_tr -= 1
                 if not call.owe_tr and call.tr_got != call.tr_want:
                     raise ValueError(f"{where}: CALL {call.n}'s TR lines do not match its tracer classes")
@@ -254,6 +346,103 @@ def _scan_rank(path, rank, expect):
                 if t not in st["times"]:
                     raise ValueError(f"{where}: {kind} at a time no CALL of the stretch has")
                 ids[key] = t
+                continue
+            if kind == "WINDOW":
+                if counts is not None or st["tag"] >= 0:
+                    raise ValueError(f"{where}: a WINDOW after the stretch's COUNT lines")
+                if len(a) != WINDOW_N or _i(a[0], "rank", where) != rank:
+                    raise ValueError(f"{where}: a malformed WINDOW")
+                lv, cy = _i(a[1], "level", where), _i(a[2], "cycle", where)
+                t0, t1 = _f(a[3], "t0", where), _f(a[4], "t1", where)
+                ne, nu, ok = (_i(a[k], "window count", where) for k in (5, 6, 7))
+                if ok not in (0, 1) or nu > ne or (not ok and nu != ne) or (ne and not t1 > t0):
+                    raise ValueError(f"{where}: a WINDOW whose counts, containment or interval "
+                                     "do not hold together")
+                if (lv, cy) in seg["wkeys"]:
+                    raise ValueError(f"{where}: a second WINDOW for level {lv} cycle {cy}")
+                seg["wkeys"].add((lv, cy))
+                st["windows"].append((lv, cy, ok))
+                win = {"key": (lv, cy), "times": (a[3], a[4]), "t0": t0, "owe": nu, "ids": set(),
+                       "ne": ne, "ok": ok, "detail": cfg["detail"], "D": [], "U": [], "F": [],
+                       "E": [], "ekeys": set()}
+                win["next"] = ("WINDOW_U",) if nu else ("WINDOW_D",)
+                if not nu and not win["detail"]:
+                    win = None
+                continue
+            if kind == "WINDOW_D":
+                if win is None or win["next"] != ("WINDOW_D",) or not win["detail"]:
+                    raise ValueError(f"{where}: a WINDOW_D owed by no WINDOW, or without detail")
+                if (len(a) != WINDOW_D_N or _i(a[0], "rank", where) != rank
+                        or (_i(a[1], "level", where), _i(a[2], "cycle", where)) != win["key"]):
+                    raise ValueError(f"{where}: a WINDOW_D that is not its WINDOW's")
+                win["want"] = {"D": 1, "U": _i(a[3], "union count", where),
+                               "F": _i(a[4], "finest count", where)}
+                win["owe"] = 1 + win["want"]["U"] + win["want"]["F"]
+                win["next"] = ("WINDOW_B",)
+                continue
+            if kind == "WINDOW_B":
+                if win is None or win["next"] != ("WINDOW_B",):
+                    raise ValueError(f"{where}: a WINDOW_B owed by no WINDOW_D")
+                if (len(a) != WINDOW_B_N or _i(a[0], "rank", where) != rank
+                        or (_i(a[1], "level", where), _i(a[2], "cycle", where)) != win["key"]):
+                    raise ValueError(f"{where}: a WINDOW_B that is not its WINDOW's")
+                k = a[3]
+                order = "DUF"
+                want = win["want"]
+                if k not in order or len(win[k]) >= want[k] or any(
+                        len(win[x]) < want[x] for x in order[:order.index(k)]):
+                    raise ValueError(f"{where}: a WINDOW_B of kind {k!r} out of order or too many")
+                v = [_f(a[i], "box edge", where) for i in range(4, 10)]
+                box = (v[:3], v[3:])
+                if any(not box[0][d] <= box[1][d] for d in range(3)):
+                    raise ValueError(f"{where}: a WINDOW_B box with an edge reversed")
+                win[k].append(box)
+                win["owe"] -= 1
+                if not win["owe"]:
+                    win["owe"] = win["ne"]
+                    win["next"] = ("WINDOW_E",)
+                    if not win["ne"]:
+                        win = _window_close(win, where)
+                continue
+            if kind == "WINDOW_E":
+                if win is None or win["next"] != ("WINDOW_E",):
+                    raise ValueError(f"{where}: a WINDOW_E owed by no WINDOW")
+                if (len(a) != WINDOW_E_N or _i(a[0], "rank", where) != rank
+                        or (_i(a[1], "level", where), _i(a[2], "cycle", where)) != win["key"]):
+                    raise ValueError(f"{where}: a WINDOW_E that is not its WINDOW's")
+                key = (_i(a[3], "type", where), _i(a[4], "id", where))
+                if key in win["ekeys"]:
+                    raise ValueError(f"{where}: a tracer twice among one window's entries")
+                win["ekeys"].add(key)
+                v = [float(a[i]) for i in range(5, 14)]
+                fine = v[6:]
+                if any(not (math.isfinite(x) and x > 0) for x in fine):
+                    raise ValueError(f"{where}: a WINDOW_E whose finest cell width is not positive")
+                win["E"].append((key, v[:3], v[3:6], fine))
+                win["owe"] -= 1
+                if not win["owe"]:
+                    win = _window_close(win, where)
+                continue
+            if kind == "WINDOW_U":
+                if win is None or win["next"] != ("WINDOW_U",):
+                    raise ValueError(f"{where}: a WINDOW_U owed by no WINDOW")
+                if (len(a) != WINDOW_U_N or _i(a[0], "rank", where) != rank
+                        or (_i(a[1], "level", where), _i(a[2], "cycle", where)) != win["key"]
+                        or (a[5], a[6]) != win["times"]):
+                    raise ValueError(f"{where}: a WINDOW_U that is not its WINDOW's")
+                key = (_i(a[3], "type", where), _i(a[4], "id", where))
+                if key in win["ids"]:
+                    raise ValueError(f"{where}: a tracer twice in one window")
+                win["ids"].add(key)
+                if key not in st["window_u"] or win["t0"] < st["window_u"][key]:
+                    st["window_u"][key] = win["t0"]
+                st["wu"] += 1
+                win["owe"] -= 1
+                if not win["owe"]:
+                    if win["detail"]:
+                        win["next"] = ("WINDOW_D",)
+                    else:
+                        win = None
                 continue
             if kind == "COUNT":
                 if st["tag"] >= 0:
@@ -276,7 +465,10 @@ def _scan_rank(path, rank, expect):
                 if len(a) != CHECK_N:
                     raise ValueError(f"{where}: a malformed CHECK")
                 t, cyc = _f(a[0], "time", where), _i(a[1], "cycle", where)
-                nc, nd, nk, na, ng, nu = (_i(a[k], "count", where) for k in range(2, 8))
+                nc, nd, nk, na, ng, nu, nw, nwu = (_i(a[k], "count", where) for k in range(2, 10))
+                if (nw, nwu) != (len(st["windows"]), st["wu"]):
+                    raise ValueError(f"{where}: CHECK window counts {(nw, nwu)} are not the lines' "
+                                     f"{(len(st['windows']), st['wu'])}")
                 counts = counts or {}
                 if (nc, nd, nk) != (st["calls"], st["diffs"], len(counts)):
                     raise ValueError(f"{where}: CHECK counts {(nc, nd, nk)} are not the stretch's "
@@ -284,6 +476,19 @@ def _scan_rank(path, rank, expect):
                 got = tuple(len(st["ids"][k]) for k in TAGS)
                 if (na, ng, nu) != got:
                     raise ValueError(f"{where}: CHECK tracer counts {(na, ng, nu)} are not the lines' {got}")
+                for tag in TAGS:
+                    ids, times = st["ids"][tag], st["class_times"][tag]
+                    if bool(ids) != bool(times):
+                        raise ValueError(f"{where}: {tag} lines {'without' if ids else 'missing for'} "
+                                         "calls of that class")
+                    if any(t not in times for t in ids.values()):
+                        raise ValueError(f"{where}: a {tag} time at no call with that class")
+                    if ids and min(ids.values()) != min(times):
+                        raise ValueError(f"{where}: the earliest {tag} is not the earliest call with "
+                                         "that class")
+                    if cfg["detail"] and ids != st["tr_first"][tag]:
+                        raise ValueError(f"{where}: the {tag} lines are not the detail stream's "
+                                         "earliest times")
                 hits = (st["tracers"][0], st["tracers"][2], st["tracers"][3])
                 if any(x > h for x, h in zip(got, hits)):
                     raise ValueError(f"{where}: more distinct tracers than hits in a class")
@@ -299,9 +504,11 @@ def _scan_rank(path, rank, expect):
             raise ValueError(f"{where}: an unknown line {kind!r}")
     if call is not None:
         call.close(f"{path}: at its end")
+    if win is not None:
+        raise ValueError(f"{path}: at its end, WINDOW {win['key']} owes WINDOW_U lines")
     if not segs:
         raise ValueError(f"{path}: no START")
-    if st["calls"] or counts or st["tag"] >= 0 or st["grids"]:
+    if st["calls"] or counts or st["tag"] >= 0 or st["grids"] or st["windows"]:
         segs[-1]["tail_stretch"] = st
     return segs
 
@@ -328,7 +535,9 @@ def read_floor_log(run_dir, nranks, expect=None, production=False):
     """The joined, cross-checked log of a run with `nranks` ranks. `expect` pins START's
     configuration to the run's own values (any of "dual", "multispecies", "gamma", "tiny");
     `production` refuses the per-tracer detail stream. Returns {"checks": [(t, cycle)], "calls",
-    "diffs", "cells", "tracers", "first": {tag: {(type, id): t}}, "dropped", "tail_calls"}."""
+    "diffs", "cells", "tracers", "first": {tag: {(type, id): t}}, "window_u": {(type, id): the
+    earliest t0 of a window in which it is U}, "windows" (per rank), "uncontained", "dropped",
+    "tail_calls"}."""
     if nranks < 1:
         raise ValueError("a run has at least one rank")
     names = sorted(f for f in os.listdir(run_dir) if f.startswith("floor_log."))
@@ -353,13 +562,20 @@ def read_floor_log(run_dir, nranks, expect=None, production=False):
     grd = [[c[2]["grids"] for c in j[0]] for _, j in ranks]
     if any(g != grd[0] for g in grd):
         raise ValueError(f"{run_dir}: the ranks' GRIDS lines differ")
+    wnd = [[c[2]["windows"] for c in j[0]] for _, j in ranks]
+    if any(w != wnd[0] for w in wnd):
+        raise ValueError(f"{run_dir}: the ranks' WINDOW sequences differ")
     if not chk[0]:
         raise ValueError(f"{run_dir}: no CHECK")
     cells, tracers = [0] * 6, [0] * 4
     calls = diffs = 0
     first = {k: {} for k in TAGS}
+    window_u = {}
     for _, (checks, _, _) in ranks:
         for c in checks:
+            for i, t in c[2]["window_u"].items():
+                if i not in window_u or t < window_u[i]:
+                    window_u[i] = t
             cells = [x + y for x, y in zip(cells, c[2]["cells"])]
             tracers = [x + y for x, y in zip(tracers, c[2]["tracers"])]
             calls += c[2]["calls"]
@@ -372,5 +588,7 @@ def read_floor_log(run_dir, nranks, expect=None, production=False):
             "cells": dict(zip(("branch_active", "final_active", "both_active",
                                "branch_ghost", "final_ghost", "both_ghost"), cells)),
             "tracers": dict(zip(("active_hit", "active_nonhit", "ghost_hit", "ghost_held"), tracers)),
-            "first": first,
+            "first": first, "window_u": window_u,
+            "windows": sum(len(c[2]["windows"]) for c in ranks[0][1][0]),
+            "uncontained": sum(1 for c in ranks[0][1][0] for w in c[2]["windows"] if not w[2]),
             "dropped": [j[1] for _, j in ranks], "tail_calls": [j[2] for _, j in ranks]}

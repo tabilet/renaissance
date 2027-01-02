@@ -117,3 +117,54 @@ Dots' answers, adopted:
    byte-offset semantics pinned and malformed, non-finite, duplicate and truncated records
    refused; a binary form only if the benchmark calls for it. The pancake with the floor at 1e-12
    still writes every CALL and its counts.
+
+## Increment 2 corrected and increment 3 built (Jan 2, after Dots' 13:50 UTC review)
+
+Dots' three part 2 findings and the part 1 note, fixed:
+1. **Exposure summaries.** The reader now requires, per rank and CHECK stretch, that a class has
+   earliest-time lines exactly when some call of the stretch has a tracer of that class, that each
+   time is a time of such a call, and that the earliest line is the earliest such call; with detail
+   on, the RAISED_A, RAISED_G and UNRESOLVED maps must equal exactly the earliest times the TR lines
+   give (A, H, G). Class tokens are single characters. The fixture that passed with empty summaries
+   is now a rejection, with cases for a substituted ID, a wrong class and a later valid call time.
+2. **The cell lookup.** `Stg04CellOf` (in `Stg04FloorLogOwner.h`) takes the floor of
+   (x − first face)/width as a candidate, then checks it against the grid's own half-open faces
+   (cell j is [CellLeftEdge[j], CellLeftEdge[j+1])), moving at most one cell; anything else stops.
+   `Stg04TracerClass` runs lookup, raised map and ownership together, and the harness exercises
+   that whole path: Dots' counterexample (nextafter(0.25, 0) rounds to cell 5, belongs to cell 4),
+   every face with both neighbours, opposite raised bits in the two cells at a face, and the
+   holder's left and right faces.
+3. **Particle arrays.** A grid with particles must have its types, IDs and all three position
+   arrays, or the run stops (eligible calls and coarse pushes alike); an empty grid needs none. The
+   trial build's `particlemeta` removes the types on a grid with particles and the run stops.
+4. **H2II.** The species range check now covers s[8].
+
+Increment 3, the coarse-held time window (§2.5):
+- **Entries.** At each push of a level-L grid's particles (L below the maximum), on the rank that
+  owns the grid: each tracer's position before and after `UpdateParticlePositions`, its (type, ID)
+  and the finest cell width (the grid's width over RefineBy^(max − L)). The push must not change the
+  grid's tracers or their order, and all grids of one level step must share its interval
+  [t₀, t₀ + dtFixed].
+- **The union.** Level-(L+1) grids change only at a rebuild of level L or coarser. None happens
+  inside a level-L step, so the grids present during the step are those at its start and those
+  after its closing rebuild; the union is those two sets. The closing rebuild is EvolveLevel's own
+  for L, or, on a level's last substep where EvolveLevel skips it, whatever coarser rebuild comes
+  before the next level-L step or the next output; the window is finalized then.
+- **Containment.** Every maximum-level grid seen during the step (each finest GRIDS list and the
+  grids present at open and at finalization) must lie inside one union grid; otherwise every entry
+  of the step is U.
+- **U.** An entry is U when its displacement is not finite or spans the domain in a dimension, or
+  when its swept box (closed, widened by one finest cell, rounded outward with nextafter) or any
+  periodic image of it that touches the domain meets a union grid, touching included.
+- **Lines.** WINDOW (level, cycle, t₀, t₁, entries, U count, containment) on every rank for every
+  coarse step, WINDOW_U per U entry; with detail on, WINDOW_D, WINDOW_B (domain, union, finest)
+  and WINDOW_E (positions, width), from which the reader recomputes each window exactly. CHECK
+  carries the window and U counts; every CHECK finalizes open windows and refuses a pending entry.
+  The ranks' window sequences must agree.
+- **In-level outputs.** START refuses OutputFirstTimeAtLevel, OutputOnDensity,
+  StopFirstTimeAtDensity, StopFirstTimeAtMetalEnrichedDensity, ExtraOutputs and
+  FileDirectedOutput; a CHECK from inside the top-level step stops the run (exercised with the
+  trial build's `filedirected` and an outputNow file).
+- **Not yet joined:** the reader returns each tracer's earliest U interval (`window_u`) beside the
+  per-call classes; combining them into the qualification's exposure set comes with the census
+  (increment 4), which also proves the ID inventory.
