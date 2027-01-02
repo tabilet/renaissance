@@ -8530,3 +8530,78 @@ Not yet exercised natively: a DIFF, a ghost hit, and rank migration or a stale l
 (the collapse migrates tracers but nothing checks that case by itself). Seams and faces are
 covered by the harness, not by a native run. Full suite: 1,776 tests OK, 1 skipped. Please leave
 your verdict as a PR #6 comment. Nothing runs on yixin.
+
+## 2027-01-02 14:57 UTC: floor log revision 3, increment 2 corrected and increment 3 (the time window)
+
+Your 13:50 UTC review of `2dd1db9`, all four points taken, and increment 3 built on top, as you
+allowed (integration of the classes waits on your verdict on these corrections). Code at
+`09336f15484beb16b47da1efe40f0fd88bd3cb50`: `enzo-patch/proposed/stg04-floor-log-v3.diff` (cumulative
+against fb15, sha256 `64ccbc8d…`), `t1/floorlog3.py`, `t1/test_floorlog3.py`,
+`enzo-patch/tests/test_owner.C`; the plan's new section "Increment 2 corrected and increment 3
+built" in `docs/drafts/stg04-t1-floorlog-rev3-plan.md`.
+
+**Your findings**
+1. **Exposure summaries.** Per rank and CHECK stretch the reader now requires: RAISED_A / RAISED_G
+   / UNRESOLVED lines exactly when some call has an A / H / G tracer, every time a time of such a
+   call, the earliest line at the earliest such call; with detail on, each map equal to the TR
+   lines' earliest times exactly. Class tokens must be one character. Your fixture is now a
+   rejection; added: a substituted ID, a wrong class, a later valid call time that only the detail
+   stream refutes (two G tracers, one summarized at the second call: accepted with detail off,
+   refused with detail on).
+2. **Correct grid, wrong cell.** `Stg04CellOf` takes the floor as a candidate only, checks it
+   against the holder's own half-open faces (cell j = [CellLeftEdge[j], CellLeftEdge[j+1]), the
+   last closed by its width), moves at most one cell, and returns "ambiguous" otherwise, which
+   stops the run. `Stg04TracerClass` runs lookup, raised map and ownership as one function, so
+   the harness covers the whole path: your counterexample (the floor gives 5, the faces 4), every
+   face of the allocation with both representable neighbours and the face itself, opposite raised
+   bits in cells 4 and 5 at the face (A/N/N/A/A), the holder's right face (nextafter(1,0) in
+   cell 10 A; 1.0 in ghost 11: H or G) and left face, and outside the allocation. Harness 40 of 40.
+3. **Particle metadata.** With particles present the types, IDs and all three position arrays
+   must exist or the run stops, at eligible calls and at coarse pushes; an empty grid needs none
+   (harness cases for each array and the empty grid). Trial `particlemeta` drops the types on a
+   grid with particles: the pancake stops with that message.
+4. **H2II:** the species range check covers s[0] to s[8].
+
+**Increment 3 (§2.5)**
+- At each level-L push (L below the maximum) the owning rank keeps each tracer's positions before
+  and after `UpdateParticlePositions` and the finest width; the push must keep the grid's tracers
+  and their order, and a level step's grids must share [t₀, t₀ + dtFixed].
+- Union: level-(L+1) grids change only at a rebuild of L or coarser, and none happens inside an L
+  step, so the union is the grids at the step's start (seeded there, as you asked) and after its
+  closing rebuild: EvolveLevel's own for L, or on a level's last substep (where it skips that
+  rebuild) the coarser one before the next L step or the next output. The window is finalized
+  there.
+- Containment: every maximum-level grid seen (each finest GRIDS list, and the grids at open and at
+  finalization, deduplicated) inside one union grid, else every entry of the step is U.
+- U: a non-finite displacement or one spanning the domain; otherwise the swept box, closed,
+  widened one finest cell, nextafter outward, with every periodic image touching the domain,
+  meeting a union grid, touching included.
+- WINDOW per coarse step on every rank (the ranks' sequences must agree), WINDOW_U per U entry;
+  detail adds WINDOW_D/B/E (domain, union, finest, each entry's positions and width), from which
+  the reader recomputes every window's U set and containment exactly. CHECK carries the window
+  and U counts; each CHECK finalizes open windows and refuses a pending entry.
+- START refuses OutputFirstTimeAtLevel, OutputOnDensity, StopFirstTimeAtDensity,
+  StopFirstTimeAtMetalEnrichedDensity, ExtraOutputs and FileDirectedOutput; a CHECK inside the
+  top-level step stops the run. Trial `filedirected` lets FileDirectedOutput through and an
+  outputNow file then stops the pancake with "an output from inside a level step".
+- Reader tests: two ranks with the earliest interval, every line check, rank migration keeping the
+  earliest interval, a restart repeating the windows after its check, a shared face between two
+  union grids (containment needs one grid), the oracle on each case (far, one finest cell short
+  and touching, just clear, a periodic image, a domain-long path, NaN), an uncontained step, and
+  every detail line check.
+
+**Results** (production `6ce15005…`, trial `bcdc1d08…`)
+- Collapse, 8 ranks, 40 cycles: log on and off bitwise equal at all 9 dumps; classes as before
+  (20,527,694 A, 347,103 N, 0 H, 2 G; 3,854 raised, 1 unresolved): the face case did not occur
+  here. 5,418 windows per rank, none uncontained, 13,294 tracers U in at least one interval.
+- Detail on: last dump equal to the log-off run's. The reader recomputed all 43,344 windows
+  (3,848,958 entries, 109,252 U, 346,840 union and 341,264 finest boxes) exactly, and the summary
+  maps equal the TR lines' earliest times; the production reader refuses the detail stream.
+- Pancake (MaxRef 0, no windows) at 16 and 1e-12: on and off bitwise equal, production reader OK.
+- Refusals: OutputFirstTimeAtLevel, StopFirstTimeAtDensity, FileDirectedOutput at START.
+
+Not exercised natively yet: a DIFF, a ghost hit, rank migration or a stale list on its own, a
+U-by-containment step, and the face case (covered by the harness only). `window_u` is returned
+beside the classes; joining them into the exposure set comes with the census (increment 4), which
+starts when you accept this. Full suite: 1,786 tests OK, 1 skipped. Please leave your verdict as a
+PR #6 comment. Nothing runs on yixin.
