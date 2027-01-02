@@ -1,0 +1,4 @@
+2026-12-14T12:37:40Z
+2026-12-14T12:37:41Z
+{"state": "error_stop", "reason": "redirect (301) not followed: /v1/AUTH_normanlab/Renaissance?delimiter=%2F&format=json&limit=1000&prefix=Data%2F", "candidate": null, "complete_inventory": false, "bytes_counted": 403, "attempts": 1}
+exit 1

@@ -1,0 +1,637 @@
+{
+ "binary": "/tmp/lopt/bin-fb15/enzo",
+ "binary_sha256": "025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5",
+ "comparator": {
+  "/home/claude/renaissance/experiments/stg04_3d/driver/enzo_verify.py": "24b04af5fe2dd001c930d024ef4e664d8e053d1786e6b8e8cc5b53145b5b378b",
+  "/home/claude/renaissance/experiments/stg04_3d/driver/reload_compare.py": "5c609556055c45d3c72a4a4fc525bd8132a9d24e31cd48c0779091fa2efebc8c",
+  "/home/claude/renaissance/experiments/stg04_3d/t1/qual/qualify.py": "d0b401956615eabe6a293f9f33742cf724793675b5540d009c76da06e560a0d5"
+ },
+ "counts": {
+  "stopped": {
+   "enzo_10.log": {
+    "repeated_identity": 0,
+    "writer_reorders": 0
+   },
+   "enzo_20.log": {
+    "repeated_identity": 0,
+    "writer_reorders": 0
+   },
+   "enzo_30.log": {
+    "repeated_identity": 0,
+    "writer_reorders": 0
+   }
+  },
+  "unbroken": {
+   "enzo.log": {
+    "repeated_identity": 0,
+    "writer_reorders": 0
+   }
+  }
+ },
+ "disk_free_gb_after": 19.4,
+ "disk_free_gb_before": 21.6,
+ "dumps": {
+  "stopped": [
+   {
+    "cycle": 0,
+    "files": {
+     "DD0000": "8d895315f93d07003857ea37743891c24c428c12c24f69dd2aa48205b4e60454",
+     "DD0000.boundary": "1f208f81e85aab939517dd4f4a49fcef1aba08a05ddd87d22f26fb511cabe5d0",
+     "DD0000.boundary.hdf": "6c40adf4a025f1927c2e0fe69e5d672e4205cc059045b841a1fb9c808fc0bb7b",
+     "DD0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0000.cpu0000": "c5ec6d0104f7a7566692a0d4cb0d9bbf062ca8091706c75edb3365c28219eebb",
+     "DD0000.cpu0001": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0002": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0003": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0004": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0005": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0006": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0007": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.hierarchy": "2a06d78a2721ec6e30327b67c7026fbeb2076f19e6e67b82d3fccd51a72e7d44",
+     "DD0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/stopped/DD0000/DD0000",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "200.00000000000006",
+    "time": "0.816510846329632"
+   },
+   {
+    "cycle": 5,
+    "files": {
+     "DD0001": "13c1146a53af0a96629fa0b7bf4330fce1a96d6ee9240aacb6ecfd4f878b3357",
+     "DD0001.boundary": "72bb9aae9ef9e07072b4bb395e8e63ddf4d422973a02a358206fa75f677b5617",
+     "DD0001.boundary.hdf": "1d8a7aca84df49db34ba4bd888438ffc64ac2e69a22329581f9d1fc893aabc9e",
+     "DD0001.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0001.cpu0000": "e264a102c6b57b8841d1290442ca15327542696d9666b6bfed75d7e49ebc967e",
+     "DD0001.cpu0001": "2d1cc8deef3a7596b3e5d982749ad7862b9c1b7ce164874a7bc66b588b451a40",
+     "DD0001.cpu0002": "72f46188df37e6d173b7f8f42201c7db8e3e4bfb173afd7241eaf4983df21ba9",
+     "DD0001.cpu0003": "1a381c7d341ee525ec62a1f2ae9aeaf29a286353ba61dc1565760360145045f9",
+     "DD0001.cpu0004": "640650e28099850004ade72beb7587998203eef6245a9a302513632a86e010b8",
+     "DD0001.cpu0005": "1d597678b0dccb48cfa24f872804c773f87f6d031c399e82f4e4a37f8c8cfa52",
+     "DD0001.cpu0006": "17df1a8c80333456a8efb5898f921870be36c93637c258fb33a4613ddda6e0e4",
+     "DD0001.cpu0007": "59c8f613dd98ac206c79d0831942ec2a442bbf2bd5dd663bdade5f314f336ade",
+     "DD0001.hierarchy": "40908c410f3e1e6750fefa98b77442dc3760cecefd3647c7b01df32012ee851c",
+     "DD0001.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/stopped/DD0001/DD0001",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "181.14034902923524",
+    "time": "0.94655740519321108"
+   },
+   {
+    "cycle": 10,
+    "files": {
+     "DD0002": "ffca7b4e1fa7c23ab0e27706f7ac821edc1820c6b7a1d2df46f73a5db198cc83",
+     "DD0002.boundary": "270adb792dc2e3298ae76ecb998729e45519d87810562ca9e00e07b78206806e",
+     "DD0002.boundary.hdf": "c0c23dd274a19272c4db18f77a184ce56a3c854655d7615aca454955d843a994",
+     "DD0002.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0002.cpu0000": "fb0fcf42245b884f66fb26c143721219af7dc8a1e0a87c6143d137a31830bdaa",
+     "DD0002.cpu0001": "8c7e76189b367e93b144ca4c166aad5462c8acf4c564a21650982f20ddb594e1",
+     "DD0002.cpu0002": "5da2e190a13ddcae0e20945e5f18b14acafc666f9b498c7b5f3d3684e7d2c2af",
+     "DD0002.cpu0003": "fd009bd50cf695dda0a7c12072490a79eddbfbe0d03678827b89c83d1473dc7c",
+     "DD0002.cpu0004": "6efb0d9e9bcf75e6c1daa3ad38e063f0c1c13b621c8ac34bc1b0d7ae26b754ff",
+     "DD0002.cpu0005": "60dffd19e042a5b89ef66b0dd346748f958535f76186c4714780bbfe457b910e",
+     "DD0002.cpu0006": "13dfceeb0c323b77f522208b2b536a3720150b69d7af9feca5ecf71aa4da9f8b",
+     "DD0002.cpu0007": "babee8b9c451996f89267c88a02eab6104da12b6017d7978b5aec79118d03278",
+     "DD0002.hierarchy": "b375d33137b7af070349f11852fa67e241a47899a233d9c2b2048632d906eaee",
+     "DD0002.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/stopped/DD0002/DD0002",
+    "phase": "1",
+    "reason": "2",
+    "redshift": "164.05028228680575",
+    "time": "1.0973165556724729"
+   },
+   {
+    "cycle": 15,
+    "files": {
+     "DD0003": "13c1e98be514cdb9adc01c902033fadd2161d55a340c12ba3c45f2e67342d1bb",
+     "DD0003.boundary": "519d340ddcab1e9ccf898b972c856f2ccada6adc0c3d5e3b1375c2625d5f9302",
+     "DD0003.boundary.hdf": "093cde884a9e7d272e6624e09a7fb0915100fafacf1cc84b1a1f95624f73998a",
+     "DD0003.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0003.cpu0000": "4b542aa6f9641e6fe7a8eda9d8bbc8411869f2aeef4abb8f1c147a438363c8d8",
+     "DD0003.cpu0001": "02cb5977ce7a38be55858ebce3b78dceb28d5dff997cb181d63da2fbaa83d2bb",
+     "DD0003.cpu0002": "67a11199b739afc9983931a39b5cf5bdebff22641b8ed98c12b4f0da0f410214",
+     "DD0003.cpu0003": "01731072de1165f074741ca9ee83cf5681defbebce4f33a044741b672e3ef995",
+     "DD0003.cpu0004": "4a0e7c2b1fe38d3cf89c897d06e8bc644fc09e06bf8fead67a7024a8add87762",
+     "DD0003.cpu0005": "d114aab3eb55543cba46ecbfea4a9c8940f7561b3ee71f0d9ded772059fcfde4",
+     "DD0003.cpu0006": "644be071b00ed0a422b64edfec53517efb4842125573377c7804f52d9230fa7c",
+     "DD0003.cpu0007": "3ff478ca9ac69bc14c86d5e87bf81d8998cbdfd5849ad0de0abbb97242f3b0a8",
+     "DD0003.hierarchy": "b6cb4209dc01e50c8e49eaaab7464751d69e8ea1fa4e12e8cfd38c256447ad98",
+     "DD0003.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/stopped/DD0003/DD0003",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "148.56376125695411",
+    "time": "1.2720872012557936"
+   },
+   {
+    "cycle": 20,
+    "files": {
+     "DD0004": "c366adfd79714349fe7bcff0ae0d2f37206debf2eccac21976739d1ad7178ad8",
+     "DD0004.boundary": "4837040df4a086c796c09b50ee65e7444eb5ee5145a44caa78aed24d8db3c8dd",
+     "DD0004.boundary.hdf": "d5f04c20793908c07526d77010c9454b3049b69b3af984ea0955f03a32fcd84d",
+     "DD0004.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0004.cpu0000": "0da790ac3c3e4c7b7a3484ce63aa6c300a76274bf6fac614b36224d2eebaf82a",
+     "DD0004.cpu0001": "28c8c69833b2f8bdb8cee2c92d7ff3d1e486d234df8c23a2302deb2a31768af3",
+     "DD0004.cpu0002": "4922d1db6c67f7e1fe0dfd4e06d791f658ed79f1b83d0b515b638c48df401a1d",
+     "DD0004.cpu0003": "13c8a307237124876b5f49d68f591c88dbd65a9ce81905d28fc41831bdfeabe5",
+     "DD0004.cpu0004": "2cbdbdccd3549229699a9ecea9d48f06b057d4a8f50051719a239f5cf43f6721",
+     "DD0004.cpu0005": "66a696f68c49fb0aa415f11ce567771fa129fa0efac4155f4a33b292ab31f3d7",
+     "DD0004.cpu0006": "63fb3443f607cb3c4f70e6d529f9c02ad56e33ea54bc377ebe2708f1cc01fec4",
+     "DD0004.cpu0007": "14e102e51f7f4b480067849c8a38b87a790d19edf261068d8c456458e75d379e",
+     "DD0004.hierarchy": "3405e08dea49de5c7be6c3aea8ca31c01463a56afe6de39808b2dc43256f6d00",
+     "DD0004.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/stopped/DD0004/DD0004",
+    "phase": "1",
+    "reason": "2",
+    "redshift": "134.5303266681924",
+    "time": "1.4746936614893884"
+   },
+   {
+    "cycle": 25,
+    "files": {
+     "DD0005": "4b2b6ff24b5cacf45ee83afe6e3546eb1d1a96d9a81984c71a8bb843f5475e80",
+     "DD0005.boundary": "85aa6b274c91cc0b24c27c71e9b431759fb98327c42e0b16ce8be2b54e834677",
+     "DD0005.boundary.hdf": "a7a882adbe01ec923a4ef4b6bc72db914ea631b93a6520580dcf9d97cc2b13d4",
+     "DD0005.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0005.cpu0000": "722ae6316f2e9307aab8fbf1272cb37187f3e4344c3d8da48e838637ee9c45de",
+     "DD0005.cpu0001": "92821528d7705e90a9caa5f0294ea0e5a1bb8a1a6edf12eab8b2af707d196771",
+     "DD0005.cpu0002": "82cbbd36ff9b5c4278038c57aee57ddb5b67e14037f05f8e61aae00d72056fdc",
+     "DD0005.cpu0003": "b2a5d8c4c96e5ca99a4681e6c51664ac2be174b32c0cc6794f3a6c78480c2afb",
+     "DD0005.cpu0004": "e2a24715dedcaff493496f0ebebc543ee8526f6689db66d0e1f33d0bab07385d",
+     "DD0005.cpu0005": "aeaac2f9c97ab710f07033ae354ca3ebda4fa1d6d8a9e65ac3b733fb0586ad20",
+     "DD0005.cpu0006": "00860f6a3dad5f22538bf3fc80b409850771282173920e89eef81d7cfc0a09ae",
+     "DD0005.cpu0007": "bdacbb26402d311e5be1069580735470b24b16a7403b5e97af791fc2dac094a7",
+     "DD0005.hierarchy": "4ea31fe1a9f2ebd7978715035ff58a1012fdfba004a2ad048bc9f27942ab5b73",
+     "DD0005.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/stopped/DD0005/DD0005",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "121.81363670248389",
+    "time": "1.709569353973533"
+   },
+   {
+    "cycle": 30,
+    "files": {
+     "DD0006": "d287d292b37f2ccdd12a5e74407ee6422252a2583299d74eba85379d798b2c87",
+     "DD0006.boundary": "6fb11a590edab4e795ed3de20b69639cc8f6bbd33a1d97cfff04e8eb666c6c7d",
+     "DD0006.boundary.hdf": "0bd06e6142f571b99c8ebb4c7980e0ce0e3aa2daf628441e07187cb72aabb3bf",
+     "DD0006.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0006.cpu0000": "691c32bf387341e12ad19a1dfff2445917e201e07077193f37d9d6b79daccfe7",
+     "DD0006.cpu0001": "a30aa9f952251975ef9b7f9e38414c46f4f8066ab745ae41f5e9aed453774e91",
+     "DD0006.cpu0002": "c96eb0fb89fa83e76b074ac67b3e5134b8e529d48ff36707f65ee1d642ceb1b9",
+     "DD0006.cpu0003": "2c57899658d808f2e808841e86323f32ebafca7803244bec9cb7313e9ac62003",
+     "DD0006.cpu0004": "c3f9fb903b1b1f70baeac771bf5e39d428fd42ff1050734699cd09e8bad72c8a",
+     "DD0006.cpu0005": "b76e3cb2986469a87ef433a0724578b758a61f64f327838a4b84b859af7c14f2",
+     "DD0006.cpu0006": "5822df15ede8566be5037eb714dc5500c0400f9cc6eca724020478145304607e",
+     "DD0006.cpu0007": "a6094cb4d70c723090be1de69de262db212c739c1a802073a8a75a014142a83f",
+     "DD0006.hierarchy": "b4c1cca9933613e35e7a7442f99d69a01724ead0512d9ae1483e902b3b7d3289",
+     "DD0006.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/stopped/DD0006/DD0006",
+    "phase": "1",
+    "reason": "2",
+    "redshift": "110.29014238668066",
+    "time": "1.9818538036962976"
+   }
+  ],
+  "unbroken": [
+   {
+    "cycle": 0,
+    "files": {
+     "DD0000": "f485240cfecc38bee702af075cc98f6453d51097d4c7833d3d8000cb83909d75",
+     "DD0000.boundary": "1f208f81e85aab939517dd4f4a49fcef1aba08a05ddd87d22f26fb511cabe5d0",
+     "DD0000.boundary.hdf": "5d7e9a294c3705373673187b3cb8ae2bbea4b00c42a26758d5e3e7c7ef583182",
+     "DD0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0000.cpu0000": "90e9931d2580409e1e1b39010279a25243112615fb82ff9fa18d27094291792d",
+     "DD0000.cpu0001": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0002": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0003": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0004": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0005": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0006": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.cpu0007": "0297a589680e11f9d14d0e5f389605e09b488242e04a71e6d1e1c0cfe6ea623c",
+     "DD0000.hierarchy": "2a06d78a2721ec6e30327b67c7026fbeb2076f19e6e67b82d3fccd51a72e7d44",
+     "DD0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/unbroken/DD0000/DD0000",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "200.00000000000006",
+    "time": "0.816510846329632"
+   },
+   {
+    "cycle": 5,
+    "files": {
+     "DD0001": "0115e4d2ba7fc7150b0dfddb44e9c8eb15d4d58aecbbb9a83524632019d61cff",
+     "DD0001.boundary": "72bb9aae9ef9e07072b4bb395e8e63ddf4d422973a02a358206fa75f677b5617",
+     "DD0001.boundary.hdf": "cacb04c597d5c4552c56b558feb99036166a7350a9802de605c757b3cafc924b",
+     "DD0001.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0001.cpu0000": "e93ef5954f81375e9907be7f503d23a7352253cd9e56510919d6100d896d99c4",
+     "DD0001.cpu0001": "bccecc655f24e90ad9e03823c5480142a7401176947f6ee53a2df4bec92bc0e6",
+     "DD0001.cpu0002": "c18ad5eea07d30ba14d7e3723aad20fcc5944b49f6ca44865c42445455cee020",
+     "DD0001.cpu0003": "839cef2f65b8efd7310ddba8c47d0e2db37eea8864ada9717039d550014c0d98",
+     "DD0001.cpu0004": "3d33a3dfd4b361215c2bea5c57d7ab78f3b3945e37e33c3540cf0a29bac8f15e",
+     "DD0001.cpu0005": "49d88f8e571525bbfc20a7182ea12cdf385ca0a3023380aca8bfc85b18546c52",
+     "DD0001.cpu0006": "ba8843cb6500d319412690d2c0f2befd4bb80f438ebbfea99907a768eb7b6662",
+     "DD0001.cpu0007": "65bf988d462a09b36e9d2145e9da5af5ecc57dd859a071d2168adc6506034355",
+     "DD0001.hierarchy": "40908c410f3e1e6750fefa98b77442dc3760cecefd3647c7b01df32012ee851c",
+     "DD0001.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/unbroken/DD0001/DD0001",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "181.14034902923524",
+    "time": "0.94655740519321108"
+   },
+   {
+    "cycle": 10,
+    "files": {
+     "DD0002": "9095eeaf25c3454b06680e38c3f2e4caff0a918000374711b30ac4e0c463c256",
+     "DD0002.boundary": "270adb792dc2e3298ae76ecb998729e45519d87810562ca9e00e07b78206806e",
+     "DD0002.boundary.hdf": "ce4a735f9c5d2a87e50a283a80cdc70e569f0bbe791a76d543339530457b43fb",
+     "DD0002.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0002.cpu0000": "9dd84cd27fdc6e26ec85c232f45373e0024779946e1b2539fff9a2c44545e91d",
+     "DD0002.cpu0001": "199f86989ffc9ed78487bcc809468c0bf2688d00266f28cad685642cbf2c5aae",
+     "DD0002.cpu0002": "63252236dfb58af67e670082c3a6f5af5bffb32794d06a854793fe722afaee71",
+     "DD0002.cpu0003": "680cffbe5aa7093ce8b50e26f13fe34b6a99d4833d8dd8dd759ad9f0a22e49fe",
+     "DD0002.cpu0004": "40c4a0e1ecae8be6a1fe897ca89f8728dd0f6cd87662955b3cfa4d76d5e2bb84",
+     "DD0002.cpu0005": "9949d3486eeef3160e6f064ce8499d0d223f343ae2ab0d6c8e8d4799fcb99761",
+     "DD0002.cpu0006": "716eabf9db3fa6a2b00d847d3540e5aad026f473dad011e3309e9d478451a23d",
+     "DD0002.cpu0007": "d029dbc68c6fdeac742efb45143c03dd47c0b9f999ad5b40e1a95b919cecb2b1",
+     "DD0002.hierarchy": "b375d33137b7af070349f11852fa67e241a47899a233d9c2b2048632d906eaee",
+     "DD0002.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/unbroken/DD0002/DD0002",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "164.05028228680575",
+    "time": "1.0973165556724729"
+   },
+   {
+    "cycle": 15,
+    "files": {
+     "DD0003": "dd03438d60a5502e1da1a02e25b5ba031e0a84cb281fbc1989ac70fcf9dc7b3a",
+     "DD0003.boundary": "519d340ddcab1e9ccf898b972c856f2ccada6adc0c3d5e3b1375c2625d5f9302",
+     "DD0003.boundary.hdf": "839b02de7cb8ef30bd49fa0364f93f611d786f37369746872156458f5c6c7d79",
+     "DD0003.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0003.cpu0000": "0d4f8525fee8a8fbb008d6b15cc73bd7c5a1f14fd9c9a895c1e1c8e5e35a147d",
+     "DD0003.cpu0001": "d791effdb55452284cf7f1591d0f2b6be61311c72fa808abee93f6a8a712b78e",
+     "DD0003.cpu0002": "f468ba59c53d7a241c707ed6950d043162d567f0d74b05a093d14bb88d05277b",
+     "DD0003.cpu0003": "7643be94c0c360b9e40af9df3fe84227370b082765aa3e208f08b121907ed2fd",
+     "DD0003.cpu0004": "d4f29837b27580b8f30daa63011661ff002c623136309ffa5d6fc4a21475b898",
+     "DD0003.cpu0005": "1245a9f6dd88cb945cf1692043bff77c943fc602166bc9e668b2b6b531295e9b",
+     "DD0003.cpu0006": "eb981b06a1e010ef7d69f2cf5141a0b6f8d465327e39ed39c210abd0a14178d4",
+     "DD0003.cpu0007": "9d9e1ea15476c9fb89215dcfdea38918cb205495b7315214f5c8ac9fca5264ca",
+     "DD0003.hierarchy": "b6cb4209dc01e50c8e49eaaab7464751d69e8ea1fa4e12e8cfd38c256447ad98",
+     "DD0003.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/unbroken/DD0003/DD0003",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "148.56376125695411",
+    "time": "1.2720872012557936"
+   },
+   {
+    "cycle": 20,
+    "files": {
+     "DD0004": "ee0de5f76787eb6a84ce76b3029005083cc7a2af1c8e2b0804f26b1b0908752f",
+     "DD0004.boundary": "4837040df4a086c796c09b50ee65e7444eb5ee5145a44caa78aed24d8db3c8dd",
+     "DD0004.boundary.hdf": "535a5f10911c82c2728b9cfbb615c88f2d6f6d69e5918b414c2a600d6787014b",
+     "DD0004.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0004.cpu0000": "73a046de4ccf925865e9c81f2d451f6d92d611df90c056f68454d1326022336c",
+     "DD0004.cpu0001": "7807c311a906e20980ec0ec1f6ef6dd9049b35edc7179d1ac83f79b6c7772f1f",
+     "DD0004.cpu0002": "0dd39f937396cb7db10186b67166e1c5a8be1ec2ee11815821a5336f6650a495",
+     "DD0004.cpu0003": "ce29e261bb03d8d17329dd65bd7bc8aa88a1e14b6dcc2fda910be118234feeae",
+     "DD0004.cpu0004": "e8ce1e0580a82844dcb86c781e5669122bf06900685ea1d2d24c129301e88f09",
+     "DD0004.cpu0005": "0b537924cf1e7dcfa9b103fb51689c5c24754bd23fcbf9d37ce2d5e8e8d7751e",
+     "DD0004.cpu0006": "1fee9c6e6dd162635e9376c7b8fbe2993ab78154fa3f58b746963d542928126b",
+     "DD0004.cpu0007": "5f7da40e622950f865dd575b4010f43f8970030db1d5b149eca3c9e422a0de7d",
+     "DD0004.hierarchy": "3405e08dea49de5c7be6c3aea8ca31c01463a56afe6de39808b2dc43256f6d00",
+     "DD0004.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/unbroken/DD0004/DD0004",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "134.5303266681924",
+    "time": "1.4746936614893884"
+   },
+   {
+    "cycle": 25,
+    "files": {
+     "DD0005": "7138e89de33008fcec39ecda1259285c48d1d9152b1fc2b2abc7a6145089c415",
+     "DD0005.boundary": "85aa6b274c91cc0b24c27c71e9b431759fb98327c42e0b16ce8be2b54e834677",
+     "DD0005.boundary.hdf": "e980b51291b894cc606e4e2292d61ac1fee2453dd923fcf693587d1c44eab6ad",
+     "DD0005.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0005.cpu0000": "f5741dcca372a04cb7f6ad720058722e036c828f42707ff2f983dfa891cb1b64",
+     "DD0005.cpu0001": "a6f2da6b186f32d1e73e102ab3f83ce165ca1d1605a74344b85630fb0f54e4c4",
+     "DD0005.cpu0002": "790f0a9af1de4e14d0e32f8378c0c8a970635b4bbc2b988ff86180030082d5a1",
+     "DD0005.cpu0003": "39fe8f7bce3e6466dec64345ec3872f94e825ad5104280ee4ae544dc6825363d",
+     "DD0005.cpu0004": "06a96bb1d6097aa6083392193e286654b2dcedff3ce89589c2cff0d0a683662c",
+     "DD0005.cpu0005": "f5652156a2cfe84273d8c7194d0156d16d6cc761495566fa7a0a6ad5d9fe180b",
+     "DD0005.cpu0006": "5b1fec3bc1e3ee5199c3446f188c3d4a87b75fffc78a41cec05dd1dcb801bec5",
+     "DD0005.cpu0007": "c2133a6d1f7ac6df3e6add675309b17c1852a310c027f7486edab97a783e179b",
+     "DD0005.hierarchy": "4ea31fe1a9f2ebd7978715035ff58a1012fdfba004a2ad048bc9f27942ab5b73",
+     "DD0005.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/unbroken/DD0005/DD0005",
+    "phase": "0",
+    "reason": "0",
+    "redshift": "121.81363670248389",
+    "time": "1.709569353973533"
+   },
+   {
+    "cycle": 30,
+    "files": {
+     "DD0006": "ff320c74bb9307b5be42401d2166fd8187901222ac59351b8cd2a898dfbda39f",
+     "DD0006.boundary": "6fb11a590edab4e795ed3de20b69639cc8f6bbd33a1d97cfff04e8eb666c6c7d",
+     "DD0006.boundary.hdf": "08f4d9cdad08ab13e6126821f215f85ecb72081903d197a73a5a3ac43f8f453e",
+     "DD0006.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+     "DD0006.cpu0000": "305bccb35fb8855c7ae05f9a28491b03f543e130f5f17ebb940fb1e8b07b4468",
+     "DD0006.cpu0001": "d15b430994fbd8b1d29e9341ca665aa07247bc9f855243d6485280d2465bec3e",
+     "DD0006.cpu0002": "e4a692ee726181a67d9a4fa9c66de940dde1318b5f2b74488bb84b6d2b9553c4",
+     "DD0006.cpu0003": "51db503c604f72333ccb90a1567397bff0d899ba32088c1014b01c7e0288d0ae",
+     "DD0006.cpu0004": "089b08ae6264f5025e226e39d6302e96059d02de3e6a17f3f03a438b83a0fe92",
+     "DD0006.cpu0005": "5035c8c58349021929bf19f9e474e8e57d70356bd7c2871e09105cf5ed1c2450",
+     "DD0006.cpu0006": "b9e8a83d267b589a96d78066f9b6c35fd1fc751881be4676dd53d10b361768dc",
+     "DD0006.cpu0007": "eb3cfe220383426c73502ab87353970f20ea1fc7f8862c344b86b62e17934ecd",
+     "DD0006.hierarchy": "b4c1cca9933613e35e7a7442f99d69a01724ead0512d9ae1483e902b3b7d3289",
+     "DD0006.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+    },
+    "path": "z8/unbroken/DD0006/DD0006",
+    "phase": "1",
+    "reason": "2",
+    "redshift": "110.29014238668066",
+    "time": "1.9818538036962976"
+   }
+  ]
+ },
+ "final_stop": 30,
+ "finished": "2026-12-25T07:46:42Z",
+ "first_leg": {
+  "cmd": [
+   "mpirun",
+   "--oversubscribe",
+   "-np",
+   "8",
+   "/tmp/lopt/bin-fb15/enzo",
+   "run.enzo"
+  ],
+  "cwd": "/tmp/lruns/qual/z8/stopped",
+  "log": "enzo_10.log",
+  "rc": 0,
+  "wall_s": 6.0
+ },
+ "fixture": "/home/claude/renaissance/experiments/stg04_3d/t1/fixtures_cosmo32.enzo",
+ "fixture_sha256": "e925e9fcef42b6e73d1b71bb04b55426fd6a3223150562cb38adac4b7b12da22",
+ "ic_sha256": {
+  "GridDensity": "50f49b787e335750e49e55a58bd897947b1e2fc530deff6e3c6415bf6df734ed",
+  "GridVelocities": "b00cf173afe5f0062c857881ff4800a415678b4751cc282bb3be82cfa23ce46d",
+  "ParticlePositions": "fa99de886183933240eb2b54b5e51ee16ff291a5de0e237a0d866296f4ca1570",
+  "ParticleVelocities": "9bd6edb5b66a9810f9e431703bb5b6f3de35bea6658fc9abe40d3b3c827c5ad1",
+  "PowerSpectrum_z=0.out": "e425cf6faea1eb2f5b9b30d43a2f7e171dfb283d928aaa5f6cf4fb4e5687c923",
+  "PowerSpectrum_z=200.out": "3970856187bbd489b25af18033f98432b41b74130dcb9aed630fb31735d7014e",
+  "cosmo.enzo": "e925e9fcef42b6e73d1b71bb04b55426fd6a3223150562cb38adac4b7b12da22",
+  "ic.inits": "415e9c97d71cb17ff8d84120c93a33ce13a806a96eabe054f736835a953648c6",
+  "inits.log": "d3987e3d04c93a395cb788789b49da176095b5f4d16de42bb26a00a3306ee635"
+ },
+ "pair": "z8",
+ "param_sha256": "6602f8f7261011fa58c79dda7f850decb573dc668177a9a9dbc6ca8ffb006da0",
+ "points": [
+  {
+   "a": "z8/unbroken/DD0000/DD0000",
+   "b": "z8/stopped/DD0000/DD0000",
+   "cycle": 0,
+   "differences": [],
+   "equal": true,
+   "kind": "matched",
+   "phases": [
+    "0",
+    "0"
+   ]
+  },
+  {
+   "a": "z8/unbroken/DD0001/DD0001",
+   "b": "z8/stopped/DD0001/DD0001",
+   "cycle": 5,
+   "differences": [],
+   "equal": true,
+   "kind": "matched",
+   "phases": [
+    "0",
+    "0"
+   ]
+  },
+  {
+   "a": "z8/unbroken/DD0002/DD0002",
+   "b": "z8/stopped/DD0002/DD0002",
+   "cycle": 10,
+   "differences": [],
+   "equal": true,
+   "kind": "diagnostic",
+   "phases": [
+    "0",
+    "1"
+   ]
+  },
+  {
+   "a": "z8/unbroken/DD0003/DD0003",
+   "b": "z8/stopped/DD0003/DD0003",
+   "cycle": 15,
+   "differences": [],
+   "equal": true,
+   "kind": "matched",
+   "phases": [
+    "0",
+    "0"
+   ]
+  },
+  {
+   "a": "z8/unbroken/DD0004/DD0004",
+   "b": "z8/stopped/DD0004/DD0004",
+   "cycle": 20,
+   "differences": [],
+   "equal": true,
+   "kind": "diagnostic",
+   "phases": [
+    "0",
+    "1"
+   ]
+  },
+  {
+   "a": "z8/unbroken/DD0005/DD0005",
+   "b": "z8/stopped/DD0005/DD0005",
+   "cycle": 25,
+   "differences": [],
+   "equal": true,
+   "kind": "matched",
+   "phases": [
+    "0",
+    "0"
+   ]
+  },
+  {
+   "a": "z8/unbroken/DD0006/DD0006",
+   "b": "z8/stopped/DD0006/DD0006",
+   "cycle": 30,
+   "differences": [],
+   "equal": true,
+   "kind": "matched",
+   "phases": [
+    "1",
+    "1"
+   ]
+  }
+ ],
+ "problems": [],
+ "ranks": 8,
+ "restarts": [
+  {
+   "edits": {
+    "StopCycle": "20"
+   },
+   "grammar": [],
+   "run": {
+    "cmd": [
+     "mpirun",
+     "--oversubscribe",
+     "-np",
+     "8",
+     "/tmp/lopt/bin-fb15/enzo",
+     "-r",
+     "DD0002/DD0002"
+    ],
+    "cwd": "/tmp/lruns/qual/z8/stopped",
+    "log": "enzo_20.log",
+    "rc": 0,
+    "wall_s": 19.0
+   },
+   "sha_after_edit": {
+    "DD0002": "ffca7b4e1fa7c23ab0e27706f7ac821edc1820c6b7a1d2df46f73a5db198cc83",
+    "DD0002.boundary": "270adb792dc2e3298ae76ecb998729e45519d87810562ca9e00e07b78206806e",
+    "DD0002.boundary.hdf": "c0c23dd274a19272c4db18f77a184ce56a3c854655d7615aca454955d843a994",
+    "DD0002.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0002.cpu0000": "fb0fcf42245b884f66fb26c143721219af7dc8a1e0a87c6143d137a31830bdaa",
+    "DD0002.cpu0001": "8c7e76189b367e93b144ca4c166aad5462c8acf4c564a21650982f20ddb594e1",
+    "DD0002.cpu0002": "5da2e190a13ddcae0e20945e5f18b14acafc666f9b498c7b5f3d3684e7d2c2af",
+    "DD0002.cpu0003": "fd009bd50cf695dda0a7c12072490a79eddbfbe0d03678827b89c83d1473dc7c",
+    "DD0002.cpu0004": "6efb0d9e9bcf75e6c1daa3ad38e063f0c1c13b621c8ac34bc1b0d7ae26b754ff",
+    "DD0002.cpu0005": "60dffd19e042a5b89ef66b0dd346748f958535f76186c4714780bbfe457b910e",
+    "DD0002.cpu0006": "13dfceeb0c323b77f522208b2b536a3720150b69d7af9feca5ecf71aa4da9f8b",
+    "DD0002.cpu0007": "babee8b9c451996f89267c88a02eab6104da12b6017d7978b5aec79118d03278",
+    "DD0002.hierarchy": "b375d33137b7af070349f11852fa67e241a47899a233d9c2b2048632d906eaee",
+    "DD0002.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "sha_before_edit": {
+    "DD0002": "5a87e7a3f8fbed4a197449e7408dd8bdadb2b52b89ede52b8aaf9221dbff8605",
+    "DD0002.boundary": "270adb792dc2e3298ae76ecb998729e45519d87810562ca9e00e07b78206806e",
+    "DD0002.boundary.hdf": "c0c23dd274a19272c4db18f77a184ce56a3c854655d7615aca454955d843a994",
+    "DD0002.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0002.cpu0000": "fb0fcf42245b884f66fb26c143721219af7dc8a1e0a87c6143d137a31830bdaa",
+    "DD0002.cpu0001": "8c7e76189b367e93b144ca4c166aad5462c8acf4c564a21650982f20ddb594e1",
+    "DD0002.cpu0002": "5da2e190a13ddcae0e20945e5f18b14acafc666f9b498c7b5f3d3684e7d2c2af",
+    "DD0002.cpu0003": "fd009bd50cf695dda0a7c12072490a79eddbfbe0d03678827b89c83d1473dc7c",
+    "DD0002.cpu0004": "6efb0d9e9bcf75e6c1daa3ad38e063f0c1c13b621c8ac34bc1b0d7ae26b754ff",
+    "DD0002.cpu0005": "60dffd19e042a5b89ef66b0dd346748f958535f76186c4714780bbfe457b910e",
+    "DD0002.cpu0006": "13dfceeb0c323b77f522208b2b536a3720150b69d7af9feca5ecf71aa4da9f8b",
+    "DD0002.cpu0007": "babee8b9c451996f89267c88a02eab6104da12b6017d7978b5aec79118d03278",
+    "DD0002.hierarchy": "b375d33137b7af070349f11852fa67e241a47899a233d9c2b2048632d906eaee",
+    "DD0002.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source": "z8/stopped/DD0002/DD0002",
+   "unchanged_by_restart": true
+  },
+  {
+   "edits": {
+    "StopCycle": "30"
+   },
+   "grammar": [],
+   "run": {
+    "cmd": [
+     "mpirun",
+     "--oversubscribe",
+     "-np",
+     "8",
+     "/tmp/lopt/bin-fb15/enzo",
+     "-r",
+     "DD0004/DD0004"
+    ],
+    "cwd": "/tmp/lruns/qual/z8/stopped",
+    "log": "enzo_30.log",
+    "rc": 0,
+    "wall_s": 33.1
+   },
+   "sha_after_edit": {
+    "DD0004": "c366adfd79714349fe7bcff0ae0d2f37206debf2eccac21976739d1ad7178ad8",
+    "DD0004.boundary": "4837040df4a086c796c09b50ee65e7444eb5ee5145a44caa78aed24d8db3c8dd",
+    "DD0004.boundary.hdf": "d5f04c20793908c07526d77010c9454b3049b69b3af984ea0955f03a32fcd84d",
+    "DD0004.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0004.cpu0000": "0da790ac3c3e4c7b7a3484ce63aa6c300a76274bf6fac614b36224d2eebaf82a",
+    "DD0004.cpu0001": "28c8c69833b2f8bdb8cee2c92d7ff3d1e486d234df8c23a2302deb2a31768af3",
+    "DD0004.cpu0002": "4922d1db6c67f7e1fe0dfd4e06d791f658ed79f1b83d0b515b638c48df401a1d",
+    "DD0004.cpu0003": "13c8a307237124876b5f49d68f591c88dbd65a9ce81905d28fc41831bdfeabe5",
+    "DD0004.cpu0004": "2cbdbdccd3549229699a9ecea9d48f06b057d4a8f50051719a239f5cf43f6721",
+    "DD0004.cpu0005": "66a696f68c49fb0aa415f11ce567771fa129fa0efac4155f4a33b292ab31f3d7",
+    "DD0004.cpu0006": "63fb3443f607cb3c4f70e6d529f9c02ad56e33ea54bc377ebe2708f1cc01fec4",
+    "DD0004.cpu0007": "14e102e51f7f4b480067849c8a38b87a790d19edf261068d8c456458e75d379e",
+    "DD0004.hierarchy": "3405e08dea49de5c7be6c3aea8ca31c01463a56afe6de39808b2dc43256f6d00",
+    "DD0004.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "sha_before_edit": {
+    "DD0004": "42426b4c73101e9473046964517c5789eec891602bab0cd5c11e5ef19ed9635e",
+    "DD0004.boundary": "4837040df4a086c796c09b50ee65e7444eb5ee5145a44caa78aed24d8db3c8dd",
+    "DD0004.boundary.hdf": "d5f04c20793908c07526d77010c9454b3049b69b3af984ea0955f03a32fcd84d",
+    "DD0004.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0004.cpu0000": "0da790ac3c3e4c7b7a3484ce63aa6c300a76274bf6fac614b36224d2eebaf82a",
+    "DD0004.cpu0001": "28c8c69833b2f8bdb8cee2c92d7ff3d1e486d234df8c23a2302deb2a31768af3",
+    "DD0004.cpu0002": "4922d1db6c67f7e1fe0dfd4e06d791f658ed79f1b83d0b515b638c48df401a1d",
+    "DD0004.cpu0003": "13c8a307237124876b5f49d68f591c88dbd65a9ce81905d28fc41831bdfeabe5",
+    "DD0004.cpu0004": "2cbdbdccd3549229699a9ecea9d48f06b057d4a8f50051719a239f5cf43f6721",
+    "DD0004.cpu0005": "66a696f68c49fb0aa415f11ce567771fa129fa0efac4155f4a33b292ab31f3d7",
+    "DD0004.cpu0006": "63fb3443f607cb3c4f70e6d529f9c02ad56e33ea54bc377ebe2708f1cc01fec4",
+    "DD0004.cpu0007": "14e102e51f7f4b480067849c8a38b87a790d19edf261068d8c456458e75d379e",
+    "DD0004.hierarchy": "3405e08dea49de5c7be6c3aea8ca31c01463a56afe6de39808b2dc43256f6d00",
+    "DD0004.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "source": "z8/stopped/DD0004/DD0004",
+   "unchanged_by_restart": true
+  }
+ ],
+ "schedule": {
+  "cycles": [
+   0,
+   29
+  ],
+  "mismatch": [],
+  "n": 30,
+  "sha256_stopped": "9f6837f508c4363d1857302434553cd3fd7cf02904a2a62ae7bf8fd3a298121a",
+  "sha256_unbroken": "9f6837f508c4363d1857302434553cd3fd7cf02904a2a62ae7bf8fd3a298121a"
+ },
+ "started": "2026-12-25T07:44:27Z",
+ "stops": [
+  10,
+  20
+ ],
+ "unbroken": {
+  "cmd": [
+   "mpirun",
+   "--oversubscribe",
+   "-np",
+   "8",
+   "/tmp/lopt/bin-fb15/enzo",
+   "run.enzo"
+  ],
+  "cwd": "/tmp/lruns/qual/z8/unbroken",
+  "log": "enzo.log",
+  "rc": 0,
+  "wall_s": 54.3
+ },
+ "unpaired_cycles": [],
+ "verdict": "pass"
+}

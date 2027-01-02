@@ -1,0 +1,11 @@
+2026-12-23T01:12:03Z
+account: peter
+$ cat /proc/self/stat
+4104876 (cat) R 4104872 4104872 4104829 0 -1 4194304 489 0 0 0 0 0 0 0 20 0 1 0 225712274 18214912 1902 18446744073709551615 97445133721600 97445138765421 140726144422176 0 0 0 0 0 0 0 0 0 17 2 0 0 0 0 0 97445143038416 97445144526712 97445240754176 140726144427561 140726144427581 140726144427581 140726144434155 0
+exit 0
+$ ps -eo pid,ppid,pgid,stat,cmd: exit 0, 287 lines
+$ findmnt -no OPTIONS /proc
+rw,nosuid,nodev,noexec,relatime
+processes running the T1 runner, a T1 build or a T1 binary:
+none
+unreadable cmdlines among this account's processes: 0

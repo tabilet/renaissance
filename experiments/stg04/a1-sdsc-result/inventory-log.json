@@ -1,0 +1,10 @@
+[
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance?delimiter=%2F&format=json&limit=1000&prefix=Data%2F",
+  "attempt": 0,
+  "status": 301,
+  "bytes": 403,
+  "t": 1520660.008,
+  "outcome": "redirect"
+ }
+]

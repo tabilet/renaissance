@@ -1,0 +1,134 @@
+diff --git a/src/enzo/Grid.h b/src/enzo/Grid.h
+index 0356aa9..c88d02f 100644
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -2704,7 +2704,10 @@ int zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 
+ /* Routine to set the tracer particle velocities from the grid velocity. */
+ 
+-  int TracerParticleSetVelocity();
++  /* STG-04 (source notes §42): FromOldFields = TRUE samples the velocity from
++     OldBaryonField, the copy (ghost zones included) made just before this
++     substep's hydro update. */
++  int TracerParticleSetVelocity(int FromOldFields = FALSE);
+ 
+ /* Creates tracer particles in this grid. */
+ 
+diff --git a/src/enzo/Grid_TracerParticleSetVelocity.C b/src/enzo/Grid_TracerParticleSetVelocity.C
+index 810580d..1419e7b 100644
+--- a/src/enzo/Grid_TracerParticleSetVelocity.C
++++ b/src/enzo/Grid_TracerParticleSetVelocity.C
+@@ -38,11 +38,15 @@ int InterpolateTracerValues(FLOAT *Position[MAX_DIMENSION],
+ 			float *Fields[],
+ 			int NumberOfFieldsToInterpolate, int FillMode);
+  
+-int grid::TracerParticleSetVelocity()
++int grid::TracerParticleSetVelocity(int FromOldFields)
+ {
+-  if (NumberOfParticles == 0 || NumberOfBaryonFields == 0 ||
+-      MyProcessorNumber != ProcessorNumber)
++  if (NumberOfParticles == 0 || MyProcessorNumber != ProcessorNumber)
+     return SUCCESS;
++  if (NumberOfBaryonFields == 0) {
++    if (FromOldFields)   /* a tracer would keep a stale velocity */
++      ENZO_FAIL("TracerParticleSetVelocity: particles on a grid with no gas fields.\n");
++    return SUCCESS;
++  }
+  
+   /* Set the left edge of the field and the cellsize. */
+  
+@@ -59,15 +63,66 @@ int grid::TracerParticleSetVelocity()
+   if ((Vel1Num = FindField(Velocity1, FieldType, NumberOfBaryonFields)) < 0) {
+     ENZO_FAIL("Could not find baryon velocity.\n");
+   }
+-  for (dim = 0; dim < GridRank; dim++)
+-    VelocityFields[dim] = BaryonField[Vel1Num+dim];
++  if (FromOldFields)   /* the velocity fields' indices checked before any use */
++    for (dim = 0; dim < GridRank; dim++)
++      if (Vel1Num + dim >= NumberOfBaryonFields || FieldType[Vel1Num+dim] != Velocity1 + dim)
++	ENZO_FAIL("TracerParticleSetVelocity: velocity fields are not contiguous.\n");
++  for (dim = 0; dim < GridRank; dim++) {
++    VelocityFields[dim] = FromOldFields ? OldBaryonField[Vel1Num+dim] : BaryonField[Vel1Num+dim];
++    if (VelocityFields[dim] == NULL)
++      ENZO_FAIL("TracerParticleSetVelocity: no old velocity field for this substep.\n");
++  }
++
++  /* STG-04 (source notes §42, Dots' 09:14 UTC review): with FromOldFields the
++     sample is checked rather than trusted. Scoped to the PPM solver T1 uses;
++     the old fields must be this substep's copy (OldTime == Time, set by
++     CopyBaryonFieldToOldBaryonField just before the hydro update); the cells
++     must be cubic and the velocity fields contiguous; every tracer's
++     interpolation stencil must lie inside the stored array (no clamping) and
++     every sampled velocity must be finite. Anything else stops the run. */
++  if (FromOldFields) {
++    if (HydroMethod != PPM_DirectEuler)
++      ENZO_FAIL("TracerParticleSetVelocity: old-field sampling is qualified for PPM only.\n");
++    if (OldTime != Time)
++      ENZO_VFAIL("TracerParticleSetVelocity: old fields are from %"GOUTSYM", the grid is at %"
++		 GOUTSYM".\n", OldTime, Time)
++    for (dim = 0; dim < GridRank; dim++) {
++      if (fabs(CellWidth[dim][0] - CellSize) > 1e-12*CellSize)
++	ENZO_FAIL("TracerParticleSetVelocity: cells are not cubic.\n");
++    }
++    /* the same arithmetic as InterpolateTracerValues, so the check is that
++       its clamp to [half, Dimension - half] would change nothing */
++    const float half = 0.50001;
++    float fact = 1.0/CellSize;
++    for (int n = 0; n < NumberOfParticles; n++) {
++      if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++	continue;
++      for (dim = 0; dim < GridRank; dim++) {
++	float x = (ParticlePosition[dim][n] - LeftEdge[dim])*fact;
++	float edge = float(GridDimension[dim]) - half;
++	if (!(isfinite(x) && x >= half && x <= edge))
++	  ENZO_VFAIL("TracerParticleSetVelocity: tracer %"PISYM" at %"GOUTSYM
++		     " on dimension %"ISYM" is outside this grid's stencil.\n",
++		     ParticleNumber[n], ParticlePosition[dim][n], dim)
++      }
++    }
++  }
+  
+   /* Interpolate the velocities from the grid for the tracer particles. */
+  
+-  InterpolateTracerValues(ParticlePosition, ParticleVelocity, ParticleType,
+-			  NumberOfParticles, LeftEdge, CellSize,
+-			  GridDimension, GridRank,
+-			  VelocityFields, GridRank, 0);
++  if (InterpolateTracerValues(ParticlePosition, ParticleVelocity, ParticleType,
++			      NumberOfParticles, LeftEdge, CellSize,
++			      GridDimension, GridRank,
++			      VelocityFields, GridRank, 0) == FAIL)
++    ENZO_FAIL("Error in InterpolateTracerValues.\n");
++
++  if (FromOldFields)
++    for (int n = 0; n < NumberOfParticles; n++)
++      if (ParticleType[n] == PARTICLE_TYPE_TRACER)
++	for (dim = 0; dim < GridRank; dim++)
++	  if (!isfinite(ParticleVelocity[dim][n]))
++	    ENZO_VFAIL("TracerParticleSetVelocity: tracer %"PISYM" sampled velocity %"
++		       GSYM".\n", ParticleNumber[n], ParticleVelocity[dim][n])
+  
+   return SUCCESS;
+ }
+diff --git a/src/enzo/UpdateParticlePositions.C b/src/enzo/UpdateParticlePositions.C
+index 63a4a72..c5773d5 100644
+--- a/src/enzo/UpdateParticlePositions.C
++++ b/src/enzo/UpdateParticlePositions.C
+@@ -37,10 +37,15 @@ int UpdateParticlePositions(grid *Grid)
+   }
+  
+   /* If there are any tracer particles (which follow fluid flow),
+-     then set their velocities now (i.e. just before particle push). */
++     then set their velocities now (i.e. just before particle push).
++     STG-04 (source notes §42): from this substep's old fields, whose ghost
++     zones were set before the hydro update; the updated fields' ghost zones
++     are stale here, so a tracer near a grid edge read mixed-time values and
++     its path depended on how the level was split into grids. */
+  
+   if (TracerParticleOn)
+-    Grid->TracerParticleSetVelocity();
++    if (Grid->TracerParticleSetVelocity(TRUE) == FAIL)
++      ENZO_FAIL("Error in grid->TracerParticleSetVelocity.\n");
+  
+   /* 2) x(n) --> x(n+1) with v(n+1/2)
+         (problem 23 is TestGravity, so don't move the particles). */

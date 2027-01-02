@@ -1,0 +1,42 @@
+[  2%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/calculate_cooling_time.c.o
+[  5%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/calculate_pressure.c.o
+[  8%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/calculate_dust_temperature.c.o
+[ 10%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/calculate_gamma.c.o
+[ 13%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/calculate_temperature.c.o
+[ 16%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/dynamic_api.c.o
+[ 18%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/grackle_units.c.o
+[ 21%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/index_helper.c.o
+[ 24%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/initialize_chemistry_data.c.o
+[ 27%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/initialize_cloudy_data.c.o
+[ 29%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/initialize_rates.c.o
+[ 32%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/initialize_UVbackground_data.c.o
+[ 35%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/set_default_chemistry_parameters.c.o
+[ 37%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/rate_functions.c.o
+[ 40%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/solve_chemistry.c.o
+[ 43%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/update_UVbackground_rates.c.o
+[ 45%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/utils.c.o
+[ 48%] Building C object src/clib/CMakeFiles/Grackle_Grackle.dir/auto_general.c.o
+[ 51%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/calc_tdust_3d_g.F.o
+[ 54%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/calc_temp1d_cloudy_g.F.o
+[ 56%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/calc_tdust_1d_g.F.o
+[ 59%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/calc_temp_cloudy_g.F.o
+[ 62%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/cool1d_cloudy_g.F.o
+[ 64%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/cool1d_cloudy_old_tables_g.F.o
+[ 67%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/cool1d_multi_g.F.o
+[ 70%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/cool_multi_time_g.F.o
+[ 72%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/interpolators_g.F.o
+[ 75%] Building Fortran object src/clib/CMakeFiles/Grackle_Grackle.dir/solve_rate_cool_g.F.o
+[ 78%] Linking Fortran static library ../../grackle/lib/libgrackle.a
+[ 78%] Built target Grackle_Grackle
+[ 81%] Building C object src/example/CMakeFiles/c_local_example.dir/c_local_example.c.o
+[ 83%] Building C object src/example/CMakeFiles/c_example.dir/c_example.c.o
+[ 86%] Building Fortran object src/example/CMakeFiles/fortran_example.dir/fortran_example.F.o
+[ 89%] Building CXX object src/example/CMakeFiles/cxx_example.dir/cxx_example.C.o
+[ 91%] Linking Fortran executable ../../examples/fortran_example
+[ 94%] Linking C executable ../../examples/c_example
+[ 97%] Linking C executable ../../examples/c_local_example
+[100%] Linking CXX executable ../../examples/cxx_example
+[100%] Built target fortran_example
+[100%] Built target c_example
+[100%] Built target c_local_example
+[100%] Built target cxx_example

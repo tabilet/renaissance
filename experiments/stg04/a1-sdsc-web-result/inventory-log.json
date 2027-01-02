@@ -1,0 +1,18 @@
+[
+ {
+  "path": "/info",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 1742,
+  "t": 1554642.08,
+  "outcome": "ok"
+ },
+ {
+  "path": "/v1/AUTH_normanlab/Renaissance/Data/",
+  "attempt": 0,
+  "status": 200,
+  "bytes": 1955,
+  "t": 1554642.255,
+  "outcome": "ok"
+ }
+]

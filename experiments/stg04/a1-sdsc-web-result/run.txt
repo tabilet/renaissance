@@ -1,0 +1,4 @@
+2026-12-14T22:04:02Z
+2026-12-14T22:04:03Z
+{"state": "rule_stop", "reason": "no unique candidate: 0 named Normal_BG, 2 normal*", "candidate": null, "complete_inventory": false, "bytes_counted": 3697, "attempts": 2}
+exit 1

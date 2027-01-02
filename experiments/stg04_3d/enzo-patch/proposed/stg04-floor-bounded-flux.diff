@@ -1,0 +1,398 @@
+diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
+index 8ca9dd1..bd5e9b0 100644
+--- a/src/enzo/Grid_FloorHistory.C
++++ b/src/enzo/Grid_FloorHistory.C
+@@ -243,3 +243,189 @@ int grid::FloorHistoryFlush(void)
+   }
+   return SUCCESS;
+ }
++
++/* STG-04 source notes §42: consistent, bounded transport of the floor scalar
++   (FloorHistoryBoundedColour = 1). PPM reconstructs the floor scalar and the
++   density separately and the Riemann solver takes the colour flux as the face
++   velocity times the colour face state, so phi = Floor_Colour/density can leave
++   [0, 1] where the density varies. Here the floor scalar's flux is the mass
++   flux times an upwind face value of phi with a minmod slope (Larrouturou
++   1991), so each sweep keeps phi within its neighbours' range under the
++   Courant limit. Only the floor scalar's flux changes; no hydro flux does. */
++
++void FloorHistoryBoundedFlux(int idim, int jdim, int is, int ie, float *dslice,
++			     float *cslice, float *df, float *cf, float *dx)
++{
++  for (int j = 0; j < jdim; j++) {
++    float *d = dslice + j*idim, *c = cslice + j*idim, *m = df + j*idim, *f = cf + j*idim;
++    /* The bound needs each donor to send out no more than its own mass in
++       this sweep (Dots, 05:41 UTC review, item 2); hydro positivity checks
++       only the net update. Cells is-2 .. ie are read; active cells is-1 ..
++       ie-1 have both faces here, the ghost donor is-2 one. Fail closed. */
++    for (int u = is - 3; u <= ie + 1; u++)
++      if (!(isfinite(d[u]) && d[u] > 0 && isfinite(c[u])))
++	ENZO_VFAIL("FloorHistoryBoundedFlux: cell %"ISYM" has density %"GSYM
++		   " and floor scalar %"GSYM".\n", u, d[u], c[u])
++    for (int i = is - 1; i <= ie; i++)
++      if (!isfinite(m[i]))
++	ENZO_VFAIL("FloorHistoryBoundedFlux: mass flux at face %"ISYM" is not finite.\n", i)
++    for (int u = is - 2; u <= ie; u++) {
++      float out = 0;
++      if (u + 1 <= ie && m[u+1] > 0) out += m[u+1];
++      if (u >= is - 1 && m[u] < 0) out -= m[u];
++      if (out > d[u])
++	ENZO_VFAIL("FloorHistoryBoundedFlux: cell %"ISYM" sends out %"GSYM
++		   " of its mass %"GSYM" in one sweep.\n", u, out, d[u])
++    }
++    for (int i = is - 1; i <= ie; i++) {       /* face i lies between cells i-1 and i */
++      int u = (m[i] >= 0) ? i - 1 : i;
++      float pu = c[u]/d[u], a = pu - c[u-1]/d[u-1], b = c[u+1]/d[u+1] - pu;
++      /* monotonized central slope: minmod(2a, 2b, (a+b)/2) */
++      float s = 0;
++      if (a*b > 0) {
++	float c = 0.5*(a + b), m2 = 2*((fabs(a) < fabs(b)) ? a : b);
++	s = (fabs(c) < fabs(m2)) ? c : m2;
++      }
++      float nu = fabs(m[i])/d[u];
++      if (nu > 1) nu = 1;
++      float pf = pu + ((m[i] >= 0) ? 0.5 : -0.5)*(1 - nu)*s;
++      f[i] = m[i]*dx[i]*pf;
++    }
++  }
++}
++
++/* STG-04 source notes §42, prolongation option (a): with
++   FloorHistoryBoundedColour = 1, new fine cells and fine ghost zones take the
++   floor scalar as child density times phi_k, where phi_k = phi_P + sum over
++   dimensions of a monotonized central slope times the child's offset from
++   the density-weighted centre of its parent's children, the deviation scaled
++   down (Barth-Jespersen) so that every phi_k lies within the parent's and its
++   face neighbours' phi. Since sum_k rho_k (phi_k - phi_P) = 0 by the choice of
++   centre, sum_k rho_k phi_k V_k = phi_P sum_k rho_k V_k, which is the parent's
++   floor scalar mass wherever the density interpolation is conservative.
++   ParentTemp arrays have one extra coarse cell on each side; fine cell i of the
++   temporary field lies in coarse cell i/r + 1. */
++
++double FloorHistoryProlongClosureWorst = 0;   /* largest |sum rho_k/r^3 - rho_P|/rho_P seen */
++
++/* Parents whose phi lies outside [0, 1] or outside its neighbours' range by at
++   most this much are accepted, and every such acceptance is counted and logged
++   (PROLONG_TOL), since such a parent still gives children just outside the
++   bound. The tolerance is a numerical bound to be approved, not a pass
++   (Dots' 07:47 UTC review). */
++const double FloorHistoryProlongPhiTolerance = 1e-12;
++double FloorHistoryProlongToleranceWorst = 0;
++long long FloorHistoryProlongToleranceCount = 0;
++
++static int FloorHistoryGoodDensity(float d) { return isfinite(d) && d > 0; }
++
++void FloorHistoryBoundedProlong(int PTDim[], int TDim[], int Ref[], float *pd,
++				float *pc, float *fd, float *fc, int flat)
++{
++  int nx = PTDim[0], ny = PTDim[1], nz = PTDim[2];
++  if (nx < 3 || ny < 3 || nz < 3 || Ref[0] < 1 || Ref[1] < 1 || Ref[2] < 1 ||
++      TDim[0] != (nx-2)*Ref[0] || TDim[1] != (ny-2)*Ref[1] || TDim[2] != (nz-2)*Ref[2])
++    ENZO_VFAIL("FloorHistoryBoundedProlong: parent block %"ISYM"x%"ISYM"x%"ISYM
++	       ", refinement %"ISYM" %"ISYM" %"ISYM", fine block %"ISYM"x%"ISYM"x%"ISYM".\n",
++	       nx, ny, nz, Ref[0], Ref[1], Ref[2], TDim[0], TDim[1], TDim[2])
++#define PI_(i, j, k) (((k)*ny + (j))*nx + (i))
++#define FI_(i, j, k) (((k)*TDim[1] + (j))*TDim[0] + (i))
++  for (int K = 1; K < nz - 1; K++)
++    for (int J = 1; J < ny - 1; J++)
++      for (int I = 1; I < nx - 1; I++) {
++	int P = PI_(I, J, K), nb[3][2] = {{PI_(I-1, J, K), PI_(I+1, J, K)},
++					    {PI_(I, J-1, K), PI_(I, J+1, K)},
++					    {PI_(I, J, K-1), PI_(I, J, K+1)}};
++	/* every parent and face-neighbour state checked before any division */
++	if (!(FloorHistoryGoodDensity(pd[P]) && isfinite(pc[P])))
++	  ENZO_VFAIL("FloorHistoryBoundedProlong: parent density %"GSYM", scalar %"GSYM".\n",
++		     pd[P], pc[P])
++	for (int d = 0; d < 3; d++)
++	  for (int e = 0; e < 2; e++)
++	    if (!(FloorHistoryGoodDensity(pd[nb[d][e]]) && isfinite(pc[nb[d][e]])))
++	      ENZO_VFAIL("FloorHistoryBoundedProlong: neighbour density %"GSYM", scalar %"GSYM
++			 ".\n", pd[nb[d][e]], pc[nb[d][e]])
++	double phiP = double(pc[P])/pd[P], lo = phiP, hi = phiP, s[3];
++	for (int d = 0; d < 3; d++) {
++	  double pm = double(pc[nb[d][0]])/pd[nb[d][0]], pp = double(pc[nb[d][1]])/pd[nb[d][1]];
++	  if (!(isfinite(pm) && isfinite(pp) && isfinite(phiP)))
++	    ENZO_FAIL("FloorHistoryBoundedProlong: a scalar ratio is not finite.\n");
++	  double a = phiP - pm, b = pp - phiP;
++	  lo = fmin(lo, fmin(pm, pp));
++	  hi = fmax(hi, fmax(pm, pp));
++	  s[d] = 0;
++	  if (a*b > 0) {
++	    double c = 0.5*(a + b), m2 = 2*((fabs(a) < fabs(b)) ? a : b);
++	    s[d] = (fabs(c) < fabs(m2)) ? c : m2;
++	  }
++	}
++	int i0 = (I-1)*Ref[0], j0 = (J-1)*Ref[1], k0 = (K-1)*Ref[2];
++	double m = 0, xm[3] = {0, 0, 0};
++	for (int k = 0; k < Ref[2]; k++)
++	  for (int j = 0; j < Ref[1]; j++)
++	    for (int i = 0; i < Ref[0]; i++) {
++	      float r = fd[FI_(i0+i, j0+j, k0+k)];
++	      if (!FloorHistoryGoodDensity(r))     /* each child, not only their sum */
++		ENZO_VFAIL("FloorHistoryBoundedProlong: child density %"GSYM".\n", r)
++	      m += r;
++	      xm[0] += r*((i + 0.5)/Ref[0] - 0.5);
++	      xm[1] += r*((j + 0.5)/Ref[1] - 0.5);
++	      xm[2] += r*((k + 0.5)/Ref[2] - 0.5);
++	    }
++	for (int d = 0; d < 3; d++)
++	  xm[d] /= m;
++	/* Fine ghost zones take the parent's phi flat (no slope). */
++	if (flat)
++	  s[0] = s[1] = s[2] = 0;
++	double dmax = 0, dmin = 0;
++	for (int k = 0; k < Ref[2]; k++)
++	  for (int j = 0; j < Ref[1]; j++)
++	    for (int i = 0; i < Ref[0]; i++) {
++	      double dev = s[0]*((i + 0.5)/Ref[0] - 0.5 - xm[0]) +
++		s[1]*((j + 0.5)/Ref[1] - 0.5 - xm[1]) + s[2]*((k + 0.5)/Ref[2] - 0.5 - xm[2]);
++	      dmax = fmax(dmax, dev);
++	      dmin = fmin(dmin, dev);
++	    }
++	lo = fmax(lo, 0.0);
++	hi = fmin(hi, 1.0);
++	double over = fmax(phiP - hi, lo - phiP);
++	if (over > FloorHistoryProlongPhiTolerance)
++	  ENZO_VFAIL("FloorHistoryBoundedProlong: parent phi %"GSYM" lies outside [%"GSYM
++		     ", %"GSYM"] by %"GSYM".\n", phiP, lo, hi, over)
++	if (over > 0) {
++	  /* every use is logged with its excess scalar mass, so the per-rank
++	     record is complete, not only the worst */
++	  FloorHistoryProlongToleranceCount++;
++	  if (over > FloorHistoryProlongToleranceWorst)
++	    FloorHistoryProlongToleranceWorst = over;
++	  fprintf(stderr, "PROLONG_TOL %"ISYM" %.17g %.17g %lld\n", MyProcessorNumber, over,
++		  over*m/(Ref[0]*Ref[1]*Ref[2]), FloorHistoryProlongToleranceCount);
++	}
++	{
++	  double close = m/(Ref[0]*Ref[1]*Ref[2]) - pd[P];
++	  if (fabs(close) > FloorHistoryProlongClosureWorst*pd[P]) {
++	    FloorHistoryProlongClosureWorst = fabs(close)/pd[P];
++	    fprintf(stderr, "PROLONG_CLOSURE %"GSYM"\n", FloorHistoryProlongClosureWorst);
++	  }
++	}
++	double alpha = 1;
++	if (over > 0) alpha = 0;
++	else {
++	  if (dmax > 0) alpha = fmin(alpha, (hi - phiP)/dmax);
++	  if (dmin < 0) alpha = fmin(alpha, (lo - phiP)/dmin);
++	  if (alpha < 0) alpha = 0;
++	}
++	for (int k = 0; k < Ref[2]; k++)
++	  for (int j = 0; j < Ref[1]; j++)
++	    for (int i = 0; i < Ref[0]; i++) {
++	      double dev = s[0]*((i + 0.5)/Ref[0] - 0.5 - xm[0]) +
++		s[1]*((j + 0.5)/Ref[1] - 0.5 - xm[1]) + s[2]*((k + 0.5)/Ref[2] - 0.5 - xm[2]);
++	      int f = FI_(i0+i, j0+j, k0+k);
++	      fc[f] = fd[f]*(phiP + alpha*dev);
++	      if (!isfinite(fc[f]))
++		ENZO_VFAIL("FloorHistoryBoundedProlong: child scalar %"GSYM".\n", fc[f])
++	    }
++      }
++#undef PI_
++#undef FI_
++}
+diff --git a/src/enzo/Grid_InterpolateBoundaryFromParent.C b/src/enzo/Grid_InterpolateBoundaryFromParent.C
+index 88245cd..7137543 100644
+--- a/src/enzo/Grid_InterpolateBoundaryFromParent.C
++++ b/src/enzo/Grid_InterpolateBoundaryFromParent.C
+@@ -79,6 +79,9 @@ extern "C" void FORTRAN_NAME(combine3d)(
+  
+ /* InterpolateBoundaryFromParent function */
+ int MakeFieldConservative(field_type field); 
++void FloorHistoryBoundedProlong(int PTDim[], int TDim[], int Ref[], float *pd,
++				float *pc, float *fd, float *fc, int flat);
++
+ int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
+ {
+  
+@@ -382,7 +385,18 @@ int grid::InterpolateBoundaryFromParent(grid *ParentGrid)
+ 	 is done for the entire current grid, not just it's boundaries.
+ 	 (skip density since we did it already) */
+ 
+-      if (FieldType[field] != Density && FieldType[field] != DebugField) {
++      /* STG-04 §42: the floor scalar by bounded, conservative prolongation.
++	 While the acceleration field is attached its field types replace the
++	 baryon ones, so the floor scalar is not seen then; any other case the
++	 bounded scheme does not cover stops the run rather than falling back. */
++      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour) {
++	if (GridRank != 3 || AccelerationHack == TRUE)
++	  ENZO_FAIL("FloorHistoryBoundedColour needs a 3D grid with its own fields.\n");
++	FloorHistoryBoundedProlong(ParentTempDim, TempDim, Refinement,
++				   ParentTemp[densfield], ParentTemp[field],
++				   TemporaryDensityField, TemporaryField, 1);
++      }
++      else if (FieldType[field] != Density && FieldType[field] != DebugField) {
+ 	//      if (FieldType[field] != Density) {
+ 	FORTRAN_NAME(interpolate)(&GridRank,
+ 				  ParentTemp[field], ParentTempDim,
+diff --git a/src/enzo/Grid_InterpolateFieldValues.C b/src/enzo/Grid_InterpolateFieldValues.C
+index 611da5c..7bf89e0 100644
+--- a/src/enzo/Grid_InterpolateFieldValues.C
++++ b/src/enzo/Grid_InterpolateFieldValues.C
+@@ -81,6 +81,9 @@ int MakeFieldConservative(field_type field);
+ 
+ /* InterpolateBoundaryFromParent function */
+ 
++void FloorHistoryBoundedProlong(int PTDim[], int TDim[], int Ref[], float *pd,
++				float *pc, float *fd, float *fc, int flat);
++
+ int grid::InterpolateFieldValues(grid *ParentGrid
+         , LevelHierarchyEntry * OldFineLevel, TopGridData * MetaData
+         )
+@@ -358,7 +361,18 @@ int grid::InterpolateFieldValues(grid *ParentGrid
+       
+       //      fprintf(stdout, "grid:: InterpolateBoundaryFromParent[4], field = %d\n", field); 
+ 
+-      if (FieldType[field] != Density && FieldType[field] != DebugField) {
++      /* STG-04 §42: the floor scalar by bounded, conservative prolongation.
++	 While the acceleration field is attached its field types replace the
++	 baryon ones, so the floor scalar is not seen then; any other case the
++	 bounded scheme does not cover stops the run rather than falling back. */
++      if (FieldType[field] == FloorColour && FloorHistoryBoundedColour) {
++	if (GridRank != 3 || AccelerationHack == TRUE)
++	  ENZO_FAIL("FloorHistoryBoundedColour needs a 3D grid with its own fields.\n");
++	FloorHistoryBoundedProlong(ParentTempDim, TempDim, Refinement,
++				   ParentTemp[densfield], ParentTemp[field],
++				   TemporaryDensityField, TemporaryField, 0);
++      }
++      else if (FieldType[field] != Density && FieldType[field] != DebugField) {
+ 	//      if (FieldType[field] != Density) {
+ 	FORTRAN_NAME(interpolate)(&GridRank,
+ 				  ParentTemp[field], ParentTempDim,
+diff --git a/src/enzo/Grid_xEulerSweep.C b/src/enzo/Grid_xEulerSweep.C
+index 6021bf6..ed3f6d1 100644
+--- a/src/enzo/Grid_xEulerSweep.C
++++ b/src/enzo/Grid_xEulerSweep.C
+@@ -30,6 +30,9 @@
+ #include "euler_sweep.h"
+ //#include "fortran.def"
+ 
++void FloorHistoryBoundedFlux(int idim, int jdim, int is, int ie, float *dslice,
++			     float *cslice, float *df, float *cf, float *dx);
++
+ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[], 
+ 		      Elong_int GridGlobalStart[], float *CellWidthTemp[], 
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+@@ -292,6 +295,14 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 
+   } // ENDCASE
+ 
++  /* STG-04 §42: the floor scalar's flux from the mass flux (Grid_FloorHistory.C) */
++  /* by field identity: the diagnostic build puts T1Colour before it */
++  if (FloorHistoryBoundedColour)
++    for (int nc = 0; nc < NumberOfColours; nc++)
++      if (FieldType[colnum[nc]] == FloorColour)
++	FloorHistoryBoundedFlux(GridDimension[0], GridDimension[1], is, ie, dslice,
++				colslice + nc*size, df, colf + nc*size, CellWidthTemp[0]);
++
+   /* Compute Eulerian fluxes and update zone-centered quantities */
+ 
+   FORTRAN_NAME(euler)(dslice, eslice, grslice, geslice, uslice, vslice, wslice,
+diff --git a/src/enzo/Grid_yEulerSweep.C b/src/enzo/Grid_yEulerSweep.C
+index 284449b..d0bcb66 100644
+--- a/src/enzo/Grid_yEulerSweep.C
++++ b/src/enzo/Grid_yEulerSweep.C
+@@ -30,6 +30,9 @@
+ #include "euler_sweep.h"
+ //#include "fortran.def"
+ 
++void FloorHistoryBoundedFlux(int idim, int jdim, int is, int ie, float *dslice,
++			     float *cslice, float *df, float *cf, float *dx);
++
+ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[], 
+ 		      Elong_int GridGlobalStart[], float *CellWidthTemp[], 
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+@@ -292,6 +295,14 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 
+   } // ENDCASE
+ 
++  /* STG-04 §42: the floor scalar's flux from the mass flux (Grid_FloorHistory.C) */
++  /* by field identity: the diagnostic build puts T1Colour before it */
++  if (FloorHistoryBoundedColour)
++    for (int nc = 0; nc < NumberOfColours; nc++)
++      if (FieldType[colnum[nc]] == FloorColour)
++	FloorHistoryBoundedFlux(GridDimension[1], GridDimension[2], is, ie, dslice,
++				colslice + nc*size, df, colf + nc*size, CellWidthTemp[1]);
++
+ 
+   /* Compute Eulerian fluxes and update zone-centered quantities */
+ 
+diff --git a/src/enzo/Grid_zEulerSweep.C b/src/enzo/Grid_zEulerSweep.C
+index 9104bda..c222d90 100644
+--- a/src/enzo/Grid_zEulerSweep.C
++++ b/src/enzo/Grid_zEulerSweep.C
+@@ -30,6 +30,9 @@
+ #include "euler_sweep.h"
+ //#include "fortran.def"
+ 
++void FloorHistoryBoundedFlux(int idim, int jdim, int is, int ie, float *dslice,
++			     float *cslice, float *df, float *cf, float *dx);
++
+ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[], 
+ 		      Elong_int GridGlobalStart[], float *CellWidthTemp[], 
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+@@ -289,6 +292,14 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 
+   } // ENDCASE
+ 
++  /* STG-04 §42: the floor scalar's flux from the mass flux (Grid_FloorHistory.C) */
++  /* by field identity: the diagnostic build puts T1Colour before it */
++  if (FloorHistoryBoundedColour)
++    for (int nc = 0; nc < NumberOfColours; nc++)
++      if (FieldType[colnum[nc]] == FloorColour)
++	FloorHistoryBoundedFlux(GridDimension[2], GridDimension[0], is, ie, dslice,
++				colslice + nc*size, df, colf + nc*size, CellWidthTemp[2]);
++
+   /* Compute Eulerian fluxes and update zone-centered quantities */
+ 
+   FORTRAN_NAME(euler)(dslice, eslice, grslice, geslice, uslice, vslice, wslice,
+diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
+index a55b642..161701c 100644
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -696,6 +696,7 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+ 		  &MinimumPressureSupportParameter);
+     ret += sscanf(line, "FloorHistory = %"ISYM, &FloorHistory);
+     ret += sscanf(line, "FloorHistoryThreshold = %"FSYM, &FloorHistoryThreshold);
++    ret += sscanf(line, "FloorHistoryBoundedColour = %"ISYM, &FloorHistoryBoundedColour);
+     ret += sscanf(line, "FloorHistoryTracerAttribute = %"ISYM,
+ 		  &FloorHistoryTracerAttribute);
+     ret += sscanf(line, "WriteFletcher32 = %"ISYM, &WriteFletcher32);
+diff --git a/src/enzo/SetDefaultGlobalValues.C b/src/enzo/SetDefaultGlobalValues.C
+index 675bd7a..9f3f947 100644
+--- a/src/enzo/SetDefaultGlobalValues.C
++++ b/src/enzo/SetDefaultGlobalValues.C
+@@ -562,6 +562,7 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
+   MinimumPressureSupportParameter  = 100.0;
+   FloorHistory                     = FALSE;
+   FloorHistoryThreshold            = 1.0e-3;
++  FloorHistoryBoundedColour        = 0;
+   FloorHistoryTracerAttribute      = -1;
+   WriteFletcher32                  = FALSE;
+   WriteDatasetDigests              = FALSE;
+diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
+index b7b28fe..2ddd5a2 100644
+--- a/src/enzo/WriteParameterFile.C
++++ b/src/enzo/WriteParameterFile.C
+@@ -656,6 +656,8 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+ 	  FloorHistory);
+   fprintf(fptr, "FloorHistoryThreshold            = %"GSYM"\n",
+ 	  FloorHistoryThreshold);
++  fprintf(fptr, "FloorHistoryBoundedColour        = %"ISYM"\n",
++	  FloorHistoryBoundedColour);
+   fprintf(fptr, "FloorHistoryTracerAttribute      = %"ISYM"\n",
+ 	  FloorHistoryTracerAttribute);
+   fprintf(fptr, "WriteFletcher32                  = %"ISYM"\n",
+diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
+index 6a7142b..9a9abb7 100644
+--- a/src/enzo/global_data.h
++++ b/src/enzo/global_data.h
+@@ -537,6 +537,7 @@ EXTERN float MinimumPressureSupportParameter;
+ 
+ EXTERN int FloorHistory;
+ EXTERN float FloorHistoryThreshold;
++EXTERN int FloorHistoryBoundedColour;   /* §42: consistent bounded floor scalar flux */
+ EXTERN int FloorHistoryTracerAttribute;
+ EXTERN int WriteFletcher32;
+ EXTERN int WriteDatasetDigests;

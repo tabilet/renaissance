@@ -1,0 +1,26 @@
+[
+ {
+  "path": "/api/v1/collection?limit=500&offset=0&sort=name",
+  "attempt": 0,
+  "status": null,
+  "bytes": 0,
+  "t": 1515918.268,
+  "outcome": "connection:gaierror"
+ },
+ {
+  "path": "/api/v1/collection?limit=500&offset=0&sort=name",
+  "attempt": 1,
+  "status": null,
+  "bytes": 0,
+  "t": 1515923.632,
+  "outcome": "connection:gaierror"
+ },
+ {
+  "path": "/api/v1/collection?limit=500&offset=0&sort=name",
+  "attempt": 2,
+  "status": null,
+  "bytes": 0,
+  "t": 1515943.808,
+  "outcome": "connection:gaierror"
+ }
+]

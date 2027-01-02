@@ -1,0 +1,198 @@
+{
+ "budget": 250,
+ "references": {
+  "B": 250,
+  "R4": {
+   "total": [
+    166.0,
+    166.0
+   ],
+   "sheet_only": [
+    29.0,
+    29.0
+   ],
+   "spend": 250,
+   "flagged_share": 0.0,
+   "n_sheet_only": 30
+  },
+  "R5": {
+   "total": [
+    195.0,
+    195.0
+   ],
+   "sheet_only": [
+    8.0,
+    8.0
+   ],
+   "spend": 250,
+   "flagged_share": 0.024,
+   "n_sheet_only": 30
+  }
+ },
+ "candidates": {
+  "V1": {
+   "params": {
+    "name": "V1",
+    "mu": {
+     "all": [
+      0.44046672111695434,
+      0.5600665555407734,
+      0.08286430784635472
+     ]
+    },
+    "sd": {
+     "all": [
+      0.4410793413490001,
+      0.5658326394265655,
+      0.18141780770036453
+     ]
+    },
+    "weights": {
+     "contraction": 0.909422879232466,
+     "flux_net": 1.5437999563427258,
+     "frame_speed": -0.19907717479593107
+    }
+   },
+   "counts": {
+    "total": [
+     198.0,
+     198.0
+    ],
+    "sheet_only": [
+     18.0,
+     18.0
+    ],
+    "spend": 250,
+    "flagged_share": 0.016,
+    "n_sheet_only": 30
+   },
+   "qualifies": false,
+   "checks": {
+    "total_at_least_R5": true,
+    "sheet_above_R5": true,
+    "sheet_within_margin_of_R4": false
+   },
+   "zero_weight_identity": true
+  },
+  "V2": {
+   "params": {
+    "name": "V2",
+    "mu": {
+     "all": [
+      0.9313722913449809,
+      0.5606792441783058,
+      0.08225406106822349
+     ],
+     "1": [
+      0.3425330429507012,
+      0.5006406640064075,
+      0.0744954868286638
+     ],
+     "2": [
+      0.8529635213399756,
+      0.596376377144555,
+      0.06330520080797548
+     ],
+     "3": [
+      1.7192627430629874,
+      0.5720322639635366,
+      0.12290503828031625
+     ]
+    },
+    "sd": {
+     "all": [
+      1.1443004316198244,
+      0.5896828692138211,
+      0.18077181010368343
+     ],
+     "1": [
+      0.37741897756945,
+      0.5631777925330503,
+      0.16904163108401457
+     ],
+     "2": [
+      0.7452921553589223,
+      0.6019269142508712,
+      0.15393667999662772
+     ],
+     "3": [
+      1.689916444686347,
+      0.5941062736327628,
+      0.22386884413856037
+     ]
+    },
+    "weights": {
+     "contraction": 0.909422879232466,
+     "flux_net": 1.5437999563427258,
+     "frame_speed": -0.19907717479593107
+    }
+   },
+   "counts": {
+    "total": [
+     198.0,
+     198.0
+    ],
+    "sheet_only": [
+     26.0,
+     26.0
+    ],
+    "spend": 250,
+    "flagged_share": 0.02,
+    "n_sheet_only": 30
+   },
+   "qualifies": false,
+   "checks": {
+    "total_at_least_R5": true,
+    "sheet_above_R5": true,
+    "sheet_within_margin_of_R4": false
+   },
+   "zero_weight_identity": true
+  },
+  "V3": {
+   "params": {
+    "name": "V3",
+    "mu": {
+     "all": [
+      0.44046672111695434,
+      0.5600665555407734,
+      0.08286430784635472
+     ]
+    },
+    "sd": {
+     "all": [
+      0.4410793413490001,
+      0.5658326394265655,
+      0.18141780770036453
+     ]
+    },
+    "weights": {
+     "flux_net": 1.5437999563427258,
+     "contraction": 0.909422879232466,
+     "frame_speed": -0.19907717479593107
+    }
+   },
+   "counts": {
+    "total": [
+     198.0,
+     198.0
+    ],
+    "sheet_only": [
+     18.0,
+     18.0
+    ],
+    "spend": 250,
+    "flagged_share": 0.016,
+    "n_sheet_only": 30
+   },
+   "qualifies": false,
+   "checks": {
+    "total_at_least_R5": true,
+    "sheet_above_R5": true,
+    "sheet_within_margin_of_R4": false
+   },
+   "zero_weight_identity": true
+  }
+ },
+ "chosen": null,
+ "records_sha256": "49b556cf8000d603bd030a4c85fd8d79f5bc3fea826b9438f41fbfeedb18ffd6"
+}

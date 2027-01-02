@@ -1,0 +1,83 @@
+{
+ "schema_version": 1,
+ "amendment": "A1 amendment 2 (SDSC Cloud web listings)",
+ "host": "cloud.sdsc.edu",
+ "container": "/v1/AUTH_normanlab/Renaissance",
+ "root": "Data/",
+ "cap_bytes": 50000000,
+ "started_utc": "2026-12-14T22:04:02+00:00",
+ "state": "rule_stop",
+ "reason": "no unique candidate: 0 named Normal_BG, 2 normal*",
+ "run_folders_seen": [
+  "Data/Normal_region/",
+  "Data/Normal_region1/",
+  "Data/RarePeak/",
+  "Data/Void_region/",
+  "Data/Void_region1/"
+ ],
+ "candidate": null,
+ "candidate_by": null,
+ "top_objects": [],
+ "rd_folders": [],
+ "other_folders": [],
+ "folders": {},
+ "objects": [],
+ "identification": null,
+ "targets": null,
+ "partial": [
+  {
+   "where": "all pages",
+   "listing": "coverage",
+   "note": "no page is shown to be exhaustive: coverage unverified"
+  }
+ ],
+ "notes": [],
+ "coverage": {
+  "verified": false,
+  "advertised_limit": 10000,
+  "note": "advertised by /info; not evidence that a page is exhaustive"
+ },
+ "size_note": "sizes are intervals: the listing prints Swift human_readable() values",
+ "reference": {
+  "source": "rensimlab.github.io/simulations/normal_bg.html (2026-12-14)",
+  "hosted": [
+   {
+    "z": 22.0,
+    "size": 109.54
+   },
+   {
+    "z": 18.0,
+    "size": 119.46
+   },
+   {
+    "z": 16.0,
+    "size": 128.05
+   },
+   {
+    "z": 15.0,
+    "size": 133.78
+   },
+   {
+    "z": 14.0,
+    "size": 140.57
+   },
+   {
+    "z": 12.5,
+    "size": 153.2
+   },
+   {
+    "z": 12.0,
+    "size": 158.26
+   },
+   {
+    "z": 11.9,
+    "size": 159.24
+   }
+  ]
+ },
+ "transport_note": "Counted: every byte this client reads from each connection after TLS decryption (status line, headers, chunk framing and body, before any decompression), including error, partial and retried responses, on one counter. Each receive asks for at most the remaining allowance; once an error or redirect is recognized there are no further body reads. Not counted: TCP and TLS overhead; kernel and TLS buffers may hold bytes that the client never reads.",
+ "finished_utc": "2026-12-14T22:04:03+00:00",
+ "bytes_counted": 3697,
+ "attempts": 2,
+ "complete_inventory": false
+}

@@ -1,0 +1,1326 @@
+diff --git a/src/enzo/CheckForOutput.C b/src/enzo/CheckForOutput.C
+index dfb8744..82826f6 100644
+--- a/src/enzo/CheckForOutput.C
++++ b/src/enzo/CheckForOutput.C
+@@ -58,6 +58,8 @@ int WriteAllData(char *basename, int filenumber, HierarchyEntry *TopGrid,
+ 
+ double ReturnWallTime(void);
+ void my_exit(int status);
++int CommunicationBroadcastValue(Eint32 *Value, int BroadcastProcessor);  /* STG-04 patch */
++int CommunicationBroadcastValue(Eint64 *Value, int BroadcastProcessor);
+ 
+ 
+ int CheckForOutput(HierarchyEntry *TopGrid, TopGridData &MetaData,
+@@ -133,9 +135,24 @@ int CheckForOutput(HierarchyEntry *TopGrid, TopGridData &MetaData,
+ 	   FractionalCPUTime, ReturnWallTime()-MetaData.StartCPUTime, 
+ 	   MetaData.CPUTime, 
+ 	   MetaData.StopCPUTime, MetaData.LastCycleCPUTime);
+-  if (MetaData.CPUTime + MetaData.LastCycleCPUTime > 
+-      FractionalCPUTime*MetaData.StopCPUTime && MetaData.StartCPUTime > 0 &&
+-      MetaData.WroteData == FALSE) {
++
++  /* STG-04 floor-history patch: one CPU-time decision for every rank.
++     Each rank's CPUTime and LastCycleCPUTime come from its own wall clock
++     (EvolveHierarchy), so near StopCPUTime the ranks could disagree, and
++     only some would enter Group_WriteAllData, whose barriers every rank
++     must reach. The root's predicate is broadcast, as EvolveHierarchy
++     broadcasts Stop: every rank evaluates it and reaches this broadcast on
++     every call that gets here (the restart branch above returns on every
++     rank alike), and every rank then takes the same branch below. */
++
++  double LocalCPUTime = MetaData.CPUTime;
++  int CPUTimeDump = (LocalCPUTime + MetaData.LastCycleCPUTime >
++		     FractionalCPUTime*MetaData.StopCPUTime &&
++		     MetaData.StartCPUTime > 0 &&
++		     MetaData.WroteData == FALSE) ? TRUE : FALSE;
++  CommunicationBroadcastValue(&CPUTimeDump, ROOT_PROCESSOR);
++
++  if (CPUTimeDump) {
+     MetaData.CycleLastDataDump = MetaData.CycleNumber;
+     SavedCPUTime = MetaData.CPUTime;
+     MetaData.CPUTime = 0.0;
+diff --git a/src/enzo/EvolveHierarchy.C b/src/enzo/EvolveHierarchy.C
+index bbe0601..5a1d9ae 100644
+--- a/src/enzo/EvolveHierarchy.C
++++ b/src/enzo/EvolveHierarchy.C
+@@ -70,6 +70,7 @@ int EvolveLevel(TopGridData *MetaData, LevelHierarchyEntry *LevelArray[],
+     ,FLOAT dt0, SiblingGridList *SiblingGridListStorage[]
+ 		);
+ 
++int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level);
+ int WriteAllData(char *basename, int filenumber,
+ 		 HierarchyEntry *TopGrid, TopGridData &MetaData,
+ 		 ExternalBoundary *Exterior, 
+@@ -608,6 +609,16 @@ int EvolveHierarchy(HierarchyEntry &TopGrid, TopGridData &MetaData,
+ 
+     PrintMemoryUsage("Post loop rebuild");
+ 
++    /* STG-04 floor-history patch: after the rebuild every tracer sits in the
++       leaf grid that holds it; decide there before any scheduled output. */
++
++    if (FloorHistory) {
++      if (Restart == TRUE)
++        ENZO_FAIL("FloorHistory with a wall-time restart dump is not allowed.");
++      if (FloorHistoryDecideAtLeaves(LevelArray, 0) == FAIL)
++        ENZO_FAIL("Error in FloorHistoryDecideAtLeaves.");
++    }
++
+ #ifdef USE_MPI
+     treb1 = MPI_Wtime();
+ #endif
+diff --git a/src/enzo/EvolveLevel.C b/src/enzo/EvolveLevel.C
+index 7501e8c..291f1ea 100644
+--- a/src/enzo/EvolveLevel.C
++++ b/src/enzo/EvolveLevel.C
+@@ -122,6 +122,7 @@ int  RebuildHierarchy(TopGridData *MetaData,
+ 		      LevelHierarchyEntry *LevelArray[], int level);
+ int  ReportMemoryUsage(char *header = NULL);
+ int  UpdateParticlePositions(grid *Grid);
++int FloorHistoryFlagTracersOnGrid(HierarchyEntry *Grid);  /* STG-04 patch */
+ int  CheckEnergyConservation(HierarchyEntry *Grids[], int grid,
+ 			     int NumberOfGrids, int level, float dt);
+ int GenerateGridArray(LevelHierarchyEntry *LevelArray[], int level,
+@@ -574,6 +575,15 @@ int EvolveLevel(TopGridData *MetaData, LevelHierarchyEntry *LevelArray[],
+          */
+            
+ 
++     /* STG-04 floor-history patch: before transport, flag the tracers already
++        in uncovered active cells with phi >= FloorHistoryThreshold, so that
++        gas that dilutes during this step is not missed. Cells under this
++        grid's subgrids are left to the leaf check (FloorHistoryLeaves.C). */
++
++     if (FloorHistory)
++       if (FloorHistoryFlagTracersOnGrid(Grids[grid1]) == FAIL)
++         ENZO_FAIL("Error in FloorHistoryFlagTracersOnGrid.");
++
+      if( UseHydro) {
+         if( HydroMethod != HD_RK && HydroMethod != MHD_RK ){
+             Grids[grid1]->GridData->SolveHydroEquations(LevelCycleCount[level],
+@@ -670,6 +680,13 @@ int EvolveLevel(TopGridData *MetaData, LevelHierarchyEntry *LevelArray[],
+     for (grid1 = 0; grid1 < NumberOfGrids; grid1++) {
+       Grids[grid1]->GridData->MultiSpeciesHandler();
+ 
++      /* STG-04 floor-history patch: after this step's update and before the
++         particle push, the same check at the tracers' current positions. */
++
++      if (FloorHistory)
++        if (FloorHistoryFlagTracersOnGrid(Grids[grid1]) == FAIL)
++          ENZO_FAIL("Error in FloorHistoryFlagTracersOnGrid.");
++
+       /* Update particle positions (if present). */
+  
+       UpdateParticlePositions(Grids[grid1]->GridData);
+diff --git a/src/enzo/FloorHistoryInitialize.C b/src/enzo/FloorHistoryInitialize.C
+new file mode 100644
+index 0000000..f2edf53
+--- /dev/null
++++ b/src/enzo/FloorHistoryInitialize.C
+@@ -0,0 +1,93 @@
++/***********************************************************************
++/
++/  ADD THE STG-04 FLOOR SCALAR (FloorColour) IF IT IS MISSING
++/
++/  PURPOSE:
++/    With FloorHistory on, give every grid a FloorColour field, zero
++/    everywhere, labelled "Floor_Colour", and add it to the external
++/    boundary, for a new run of any problem type. A restart from a dump
++/    that already holds the field (by its FieldType, which the hierarchy
++/    file stores) adds nothing. Modelled on RadiativeTransferInitialize.
++/
++/  RETURNS: SUCCESS or FAIL
++/
++************************************************************************/
++
++#include <stdio.h>
++#include "ErrorExceptions.h"
++#include "macros_and_parameters.h"
++#include "typedefs.h"
++#include "global_data.h"
++#include "Fluxes.h"
++#include "GridList.h"
++#include "ExternalBoundary.h"
++#include "Grid.h"
++#include "Hierarchy.h"
++#include "LevelHierarchy.h"
++#include "TopGridData.h"
++
++int FloorHistoryInitialize(HierarchyEntry &TopGrid, TopGridData &MetaData,
++			   ExternalBoundary &Exterior,
++			   LevelHierarchyEntry *LevelArray[])
++{
++
++  if (!FloorHistory)
++    return SUCCESS;
++
++  /* Outputs written from an unsynchronized state would record flags that
++     the evolution has not yet decided (Dots 5521021, 2acd7d6): wall-time
++     restart dumps skip the level-0 rebuild, and file-directed output writes
++     from inside EvolveLevel. Both are refused; chunks stop on StopCPUTime
++     and their stop redshift instead. */
++
++  if (MetaData.dtRestartDump > 0 || MetaData.CycleSkipRestartDump > 0)
++    ENZO_FAIL("FloorHistory needs dtRestartDump and CycleSkipRestartDump off.");
++  if (FileDirectedOutput)
++    ENZO_FAIL("FloorHistory needs FileDirectedOutput = 0.");
++
++  /* The tracer leaf search wraps positions by whole periods (source notes
++     §42), which is only right in a periodic domain. */
++  for (int dim = 0; dim < MetaData.TopGridRank; dim++)
++    if (MetaData.LeftFaceBoundaryCondition[dim] != periodic ||
++	MetaData.RightFaceBoundaryCondition[dim] != periodic)
++      ENZO_VFAIL("FloorHistory needs periodic boundaries; dimension %"ISYM" is not.\n", dim)
++
++  if (FloorHistoryThreshold <= 0 || FloorHistoryThreshold > 1)
++    ENZO_VFAIL("FloorHistoryThreshold = %"GSYM" must be in (0, 1].\n",
++	       FloorHistoryThreshold)
++
++  int i, level, OldNumberOfBaryonFields, ExistingTypes[MAX_NUMBER_OF_BARYON_FIELDS];
++  for (i = 0; i < MAX_NUMBER_OF_BARYON_FIELDS; i++)
++    ExistingTypes[i] = FieldUndefined;
++
++  OldNumberOfBaryonFields = LevelArray[0]->GridData->ReturnNumberOfBaryonFields();
++  LevelArray[0]->GridData->ReturnFieldType(ExistingTypes);
++  for (i = 0; i < OldNumberOfBaryonFields; i++)
++    if (ExistingTypes[i] == FloorColour)
++      return SUCCESS;
++
++  if (OldNumberOfBaryonFields + 1 + 1 > MAX_NUMBER_OF_BARYON_FIELDS)
++    ENZO_FAIL("FloorHistory exceeds MAX_NUMBER_OF_BARYON_FIELDS.  "
++	      "Please increase and re-compile.");
++
++  int TypesToAdd[1] = {FloorColour};
++  LevelHierarchyEntry *Temp;
++  for (level = 0; level < MAX_DEPTH_OF_HIERARCHY; level++)
++    for (Temp = LevelArray[level]; Temp; Temp = Temp->NextGridThisLevel)
++      if (Temp->GridData->AddFields(TypesToAdd, 1) == FAIL)
++	ENZO_FAIL("Error in grid->AddFields.");
++
++  if (Exterior.AddField(FloorColour) == FAIL)
++    ENZO_FAIL("Error in ExternalBoundary->AddField.");
++
++  DataLabel[OldNumberOfBaryonFields] = (char*) "Floor_Colour";
++  DataUnits[OldNumberOfBaryonFields] = NULL;
++
++  if (MyProcessorNumber == ROOT_PROCESSOR)
++    fprintf(stdout, "FloorHistoryInitialize: added Floor_Colour as field %"ISYM
++	    " (threshold %"GSYM", tracer attribute %"ISYM")\n",
++	    OldNumberOfBaryonFields, FloorHistoryThreshold,
++	    FloorHistoryTracerAttribute);
++
++  return SUCCESS;
++}
+diff --git a/src/enzo/FloorHistoryLeaves.C b/src/enzo/FloorHistoryLeaves.C
+new file mode 100644
+index 0000000..39c1dc8
+--- /dev/null
++++ b/src/enzo/FloorHistoryLeaves.C
+@@ -0,0 +1,237 @@
++/***********************************************************************
++/
++/  STG-04 FLOOR-HISTORY PATCH: TRACER DECISIONS ON THE SYNCHRONIZED LEAF
++/
++/  PURPOSE:
++/    FloorHistoryDecideAtLeaves(LevelArray, level): called at the start of
++/    RebuildHierarchy(level), where every level >= level has been brought
++/    to the same time (flux correction and projection from finer grids are
++/    done) and nothing has yet been collected, moved or regridded; and once
++/    more after the level-0 rebuild, before output. For every tracer on a
++/    grid at a level >= level, it finds the finest grid at a level >= level
++/    whose active region holds the tracer (at its position wrapped as
++    particle transfer wraps it), which is the leaf there, and
++/    sets the sticky flag if that leaf cell has phi >= FloorHistoryThreshold.
++/    The leaf may be on another rank: such tracers are sent to the leaf's
++/    owner as (leaf grid, position) queries and the answers come back.
++/    A tracer that no grid at these levels holds is left alone: its leaf is
++/    a coarser grid, which this rebuild does not touch, and it is decided
++/    when that coarser level rebuilds. At level 0 such a tracer is an error. No decision is taken from a covered
++/    parent cell or an interpolated ghost zone.
++/
++/    FloorHistoryFlagTracersOnGrid(Grid): the local check that EvolveLevel
++/    runs before transport and before the particle push, on the grid's
++/    uncovered active cells only.
++/
++/  RETURNS: SUCCESS or FAIL
++/
++************************************************************************/
++
++#ifdef USE_MPI
++#include "mpi.h"
++#endif /* USE_MPI */
++
++#include <stdio.h>
++#include <math.h>
++#include <map>
++#include <vector>
++#include "ErrorExceptions.h"
++#include "macros_and_parameters.h"
++#include "typedefs.h"
++#include "global_data.h"
++#include "Fluxes.h"
++#include "GridList.h"
++#include "ExternalBoundary.h"
++#include "Grid.h"
++#include "Hierarchy.h"
++#include "LevelHierarchy.h"
++
++/* Queries carry positions as doubles, which is exact for 32- and 64-bit
++   positions. A 128-bit position could round across a grid edge and be
++   decided on the wrong leaf, so such builds are refused. */
++#ifdef CONFIG_PFLOAT_16
++#error "The STG-04 floor-history patch needs 32- or 64-bit particle positions."
++#endif
++
++int FloorHistoryFlagTracersOnGrid(HierarchyEntry *Grid)
++{
++  std::vector<grid*> covers;
++  for (HierarchyEntry *c = Grid->NextGridNextLevel; c; c = c->NextGridThisLevel)
++    covers.push_back(c->GridData);
++  return Grid->GridData->FloorHistoryFlagTracers(int(covers.size()),
++						 covers.empty() ? NULL : &covers[0]);
++}
++
++/* The lookup position. The particle push leaves positions unwrapped until
++   particle transfer, which runs after this decision; the lookup applies the
++   same wrap as that transfer (Grid_CommunicationTransferParticlesOpt.C:84-91,
++   one domain width) to a copy, and maps a point on the domain's right face to
++   the left face, the same point under periodicity, so that the half-open
++   grid test finds it. The stored position is never changed. */
++
++static void FloorHistoryWrap(FLOAT pos[])
++{
++  for (int dim = 0; dim < MAX_DIMENSION; dim++) {
++    FLOAT w = DomainRightEdge[dim] - DomainLeftEdge[dim];
++    if (w <= 0)
++      continue;
++    /* A run with one root grid never wraps particles
++       (CommunicationTransferParticles returns at once), so a tracer can be
++       more than one period outside the domain: wrap by whole periods. */
++    if (pos[dim] >= DomainRightEdge[dim] || pos[dim] < DomainLeftEdge[dim])
++      pos[dim] -= w * floor((pos[dim] - DomainLeftEdge[dim]) / w);
++    if (pos[dim] >= DomainRightEdge[dim])
++      pos[dim] = DomainLeftEdge[dim];
++    if (pos[dim] < DomainLeftEdge[dim])
++      pos[dim] = DomainLeftEdge[dim];
++  }
++}
++
++/* The finest grid at a level >= RootLevel holding pos, or NULL. Start
++   from the tracer's own grid: climb to the first ancestor (not above
++   RootLevel) that holds pos, then descend through the children. If no
++   ancestor holds it, search the grids at RootLevel. */
++
++static HierarchyEntry *FloorHistoryLeaf(HierarchyEntry *Own, int OwnLevel,
++					int RootLevel, FLOAT pos[],
++					LevelHierarchyEntry *LevelArray[])
++{
++  HierarchyEntry *h = Own;
++  int lev = OwnLevel;
++  while (h != NULL && !h->GridData->PointInGrid(pos)) {
++    if (lev == RootLevel) { h = NULL; break; }
++    h = h->ParentGrid;
++    lev--;
++  }
++  if (h == NULL) {
++    for (LevelHierarchyEntry *t = LevelArray[RootLevel]; t; t = t->NextGridThisLevel)
++      if (t->GridData->PointInGrid(pos)) { h = t->GridHierarchyEntry; break; }
++    if (h == NULL)
++      return NULL;
++  }
++  int descended = TRUE;
++  while (descended) {
++    descended = FALSE;
++    for (HierarchyEntry *c = h->NextGridNextLevel; c; c = c->NextGridThisLevel)
++      if (c->GridData->PointInGrid(pos)) { h = c; descended = TRUE; break; }
++  }
++  return h;
++}
++
++int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level)
++{
++  if (!FloorHistory || FloorHistoryTracerAttribute < 0)
++    return SUCCESS;
++
++  /* One enumeration of the grids at levels >= level, the same on every
++     rank, so that a grid can be named by its index in a query. */
++
++  std::vector<HierarchyEntry*> grids;
++  std::vector<int> levels;
++  std::map<grid*, int> index;
++  int lev, n, g;
++  for (lev = level; lev < MAX_DEPTH_OF_HIERARCHY; lev++)
++    for (LevelHierarchyEntry *t = LevelArray[lev]; t; t = t->NextGridThisLevel) {
++      index[t->GridData] = int(grids.size());
++      grids.push_back(t->GridHierarchyEntry);
++      levels.push_back(lev);
++    }
++
++  /* Local decisions, and queries for leaves owned elsewhere: per query,
++     the leaf's index, the asking grid's index, the particle's index and
++     its position. */
++
++  std::vector<std::vector<double> > send(NumberOfProcessors);
++  FLOAT pos[MAX_DIMENSION];
++  for (g = 0; g < int(grids.size()); g++) {
++    grid *G = grids[g]->GridData;
++    if (G->ReturnProcessorNumber() != MyProcessorNumber || !G->FloorHistoryAttributeOn())
++      continue;
++    for (n = 0; n < G->ReturnNumberOfParticles(); n++) {
++      if (!G->FloorHistoryIsTracer(n))
++	continue;
++      G->FloorHistoryGetPosition(n, pos);
++      FloorHistoryWrap(pos);
++      HierarchyEntry *leaf = FloorHistoryLeaf(grids[g], levels[g], level, pos, LevelArray);
++      if (leaf == NULL) {
++	/* At level 0 every wrapped position lies on a root grid; a miss is an
++	   error, never a clean observation. Above level 0 the leaf is coarser
++	   and that level's rebuild decides it. */
++	if (level == 0)
++	  ENZO_VFAIL("FloorHistory: tracer %"ISYM" on a level-%"ISYM" grid has no "
++		     "root grid at (%"GOUTSYM", %"GOUTSYM", %"GOUTSYM").\n", n,
++		     levels[g], pos[0], pos[1], pos[2])
++	continue;
++      }
++      int owner = leaf->GridData->ReturnProcessorNumber();
++      if (owner == MyProcessorNumber) {
++	if (leaf->GridData->FloorHistoryAffectedAt(pos) == 1)
++	  G->FloorHistorySetFlag(n);
++      } else {
++	std::vector<double> &q = send[owner];
++	q.push_back(double(index[leaf->GridData]));
++	q.push_back(double(g));
++	q.push_back(double(n));
++	for (int dim = 0; dim < MAX_DIMENSION; dim++)
++	  q.push_back(double(pos[dim]));
++      }
++    }
++  }
++
++#ifdef USE_MPI
++  if (NumberOfProcessors > 1) {
++
++    const int QLEN = 3 + MAX_DIMENSION, ALEN = 2;
++    int p, k;
++    std::vector<MPI_Arg> scount(NumberOfProcessors), rcount(NumberOfProcessors),
++      sdisp(NumberOfProcessors), rdisp(NumberOfProcessors);
++    for (p = 0; p < NumberOfProcessors; p++)
++      scount[p] = MPI_Arg(send[p].size());
++    MPI_Alltoall(&scount[0], 1, MPI_INT, &rcount[0], 1, MPI_INT, MPI_COMM_WORLD);
++    std::vector<double> sbuf, rbuf;
++    int stot = 0, rtot = 0;
++    for (p = 0; p < NumberOfProcessors; p++) {
++      sdisp[p] = stot; stot += scount[p];
++      rdisp[p] = rtot; rtot += rcount[p];
++      sbuf.insert(sbuf.end(), send[p].begin(), send[p].end());
++    }
++    rbuf.resize(rtot > 0 ? rtot : 1);
++    if (sbuf.empty()) sbuf.push_back(0);
++    MPI_Alltoallv(&sbuf[0], &scount[0], &sdisp[0], MPI_DOUBLE,
++		  &rbuf[0], &rcount[0], &rdisp[0], MPI_DOUBLE, MPI_COMM_WORLD);
++
++    /* Answer the queries this rank owns the leaves of: (asking grid,
++       particle) for each affected tracer, sent back to the asker. */
++
++    std::vector<std::vector<double> > answer(NumberOfProcessors);
++    for (p = 0; p < NumberOfProcessors; p++)
++      for (k = rdisp[p]; k + QLEN <= rdisp[p] + rcount[p]; k += QLEN) {
++	int leafg = int(rbuf[k]);
++	for (int dim = 0; dim < MAX_DIMENSION; dim++)
++	  pos[dim] = FLOAT(rbuf[k + 3 + dim]);
++	if (grids[leafg]->GridData->FloorHistoryAffectedAt(pos) == 1) {
++	  answer[p].push_back(rbuf[k + 1]);
++	  answer[p].push_back(rbuf[k + 2]);
++	}
++      }
++    for (p = 0; p < NumberOfProcessors; p++)
++      scount[p] = MPI_Arg(answer[p].size());
++    MPI_Alltoall(&scount[0], 1, MPI_INT, &rcount[0], 1, MPI_INT, MPI_COMM_WORLD);
++    sbuf.clear();
++    stot = rtot = 0;
++    for (p = 0; p < NumberOfProcessors; p++) {
++      sdisp[p] = stot; stot += scount[p];
++      rdisp[p] = rtot; rtot += rcount[p];
++      sbuf.insert(sbuf.end(), answer[p].begin(), answer[p].end());
++    }
++    rbuf.assign(rtot > 0 ? rtot : 1, 0.0);
++    if (sbuf.empty()) sbuf.push_back(0);
++    MPI_Alltoallv(&sbuf[0], &scount[0], &sdisp[0], MPI_DOUBLE,
++		  &rbuf[0], &rcount[0], &rdisp[0], MPI_DOUBLE, MPI_COMM_WORLD);
++    for (k = 0; k + ALEN <= rtot; k += ALEN)
++      grids[int(rbuf[k])]->GridData->FloorHistorySetFlag(int(rbuf[k + 1]));
++  }
++#endif /* USE_MPI */
++
++  return SUCCESS;
++}
+diff --git a/src/enzo/Grid.h b/src/enzo/Grid.h
+index 0356aa9..4e49c4f 100644
+--- a/src/enzo/Grid.h
++++ b/src/enzo/Grid.h
+@@ -654,6 +654,17 @@ gradient force to gravitational force for one-zone collapse test. */
+    
+    int SetMinimumSupport(float &MinimumSupportEnergyCoefficient);
+ 
++/* STG-04 floor-history patch (Grid_FloorHistory.C). */
++
++   int FloorHistoryMark(float *FlooredPressure);
++   int FloorHistoryFlush(void);
++   int FloorHistoryFlagTracers(int NumberOfCovers, grid *Covers[]);
++   int FloorHistoryIsTracer(int n);
++   void FloorHistoryGetPosition(int n, FLOAT pos[]);
++   void FloorHistorySetFlag(int n);
++   int FloorHistoryAffectedAt(FLOAT pos[]);
++   int FloorHistoryAttributeOn(void);
++
+ /* Debugging support. */
+ 
+    int DebugCheck(const char *message = "Debug");
+diff --git a/src/enzo/Grid_CorrectForRefinedFluxes.C b/src/enzo/Grid_CorrectForRefinedFluxes.C
+index bf916a5..f809e56 100644
+--- a/src/enzo/Grid_CorrectForRefinedFluxes.C
++++ b/src/enzo/Grid_CorrectForRefinedFluxes.C
+@@ -431,7 +431,14 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
+           && FieldType[field] != Density
+           && FieldType[field] != TotalEnergy
+           && FieldType[field] != InternalEnergy
+-          && FieldType[field] < ElectronDensity 
++          /* STG-04 floor-history patch: the floor scalar (rho*phi) gets its
++             own fine-minus-coarse correction, like density, in either
++             FluxCorrection mode, so the transported floor mass is conserved
++             across coarse-fine faces. It is never divided by density, and
++             as the last field corrected it cannot trigger the undo of the
++             gas fields. */
++          && (FieldType[field] < ElectronDensity ||
++              FieldType[field] == FloorColour)
+           && FieldType[field] != DrivingField1
+           && FieldType[field] != DrivingField2
+           && FieldType[field] != DrivingField3
+@@ -548,7 +555,20 @@ int grid::CorrectForRefinedFluxes(fluxes *InitialFluxes,
+ 		       its own. Undoing every field of the cell instead would also drop its gas, 
+ 			   metal and momentum corrections. */
+ 
+-		    if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
++		    /* STG-04 floor-history patch: the floor scalar is bounded
++		       below by zero, not min_color, so exact zeros stay zero;
++		       its correction never touches another field. */
++
++		    if (FieldType[field] == FloorColour) {
++		      if (CorrectLeftBaryonField &&
++			  BaryonField[field][FieldIndex] < 0)
++			BaryonField[field][FieldIndex] = 0;
++		      if (CorrectRightBaryonField &&
++			  BaryonField[field][FieldIndex+Offset] < 0)
++			BaryonField[field][FieldIndex+Offset] = 0;
++		    }
++
++		    else if (FieldTypeIsDensity(FieldType[field]) == TRUE &&
+ 			FieldType[field] != Density) {
+ 		      if (CorrectLeftBaryonField &&
+ 			  BaryonField[field][FieldIndex] <= 0)
+diff --git a/src/enzo/Grid_FloorHistory.C b/src/enzo/Grid_FloorHistory.C
+new file mode 100644
+index 0000000..8ca9dd1
+--- /dev/null
++++ b/src/enzo/Grid_FloorHistory.C
+@@ -0,0 +1,245 @@
++/***********************************************************************
++/
++/  GRID CLASS (STG-04 FLOOR-HISTORY PATCH)
++/
++/  PURPOSE:
++/    (a) FloorHistoryMark: where the minimum-pressure floor raised the
++/        pressure that this hydro step's sweeps use, set the floor scalar
++/        phi to 1 (FloorColour = rho, since colour fields are stored as
++/        densities) and set the sticky flag on the tracers in those cells.
++/        Called from SolvePPM_DE right after ComputePressure, before the
++/        sweeps, only on the grids where the floor is applied
++/        (UseMinimumPressureSupport, level >= MaximumRefinementLevel).
++/    (b) FloorHistoryFlagTracers(NumberOfCovers, Covers): set the sticky
++/        flag on this grid's tracers that sit in uncovered active cells with
++/        phi >= FloorHistoryThreshold. EvolveLevel calls it before transport
++/        and before the particle push. Tracers under a subgrid or outside the
++/        active region are left to FloorHistoryDecideAtLeaves
++/        (FloorHistoryLeaves.C), which decides every tracer on its finest
++/        covering active cell, across ranks, at the start of each
++/        RebuildHierarchy and after the level-0 rebuild before output.
++/        Writing a dump never changes a flag, and the output paths that
++/        write from an unsynchronized state are refused with FloorHistory on
++/        (FloorHistoryInitialize.C).
++/
++/    The flag is a particle attribute, FloorHistoryTracerAttribute; it is
++/    set to 1.0 and never cleared. Unflagged tracers keep the value they
++/    were created with (FLOAT_UNDEFINED), so flagged means >= 0.5.
++/
++/  RETURNS: SUCCESS or FAIL
++/
++************************************************************************/
++
++#include <stdio.h>
++#include <math.h>
++#include "ErrorExceptions.h"
++#include "macros_and_parameters.h"
++#include "typedefs.h"
++#include "global_data.h"
++#include "Fluxes.h"
++#include "GridList.h"
++#include "ExternalBoundary.h"
++#include "Grid.h"
++
++int FindField(int field, int farray[], int numfields);
++
++/* Index of the cell holding a particle, or -1 if it is outside the active
++   region of this grid (or, with IncludeGhostZones, outside the whole grid
++   including its ghost zones). */
++
++static int FloorHistoryCellIndex(FLOAT *Position[], int n, int GridRank,
++				 FLOAT GridLeftEdge[], FLOAT CellWidth,
++				 int GridStartIndex[], int GridEndIndex[],
++				 int GridDimension[], int IncludeGhostZones)
++{
++  int dim, lo, hi, ind[MAX_DIMENSION] = {0, 0, 0};
++  for (dim = 0; dim < GridRank; dim++) {
++    ind[dim] = int(floor((Position[dim][n] - GridLeftEdge[dim]) / CellWidth))
++      + GridStartIndex[dim];
++    lo = IncludeGhostZones ? 0 : GridStartIndex[dim];
++    hi = IncludeGhostZones ? GridDimension[dim] - 1 : GridEndIndex[dim];
++    if (ind[dim] < lo || ind[dim] > hi)
++      return -1;
++  }
++  return (ind[2]*GridDimension[1] + ind[1])*GridDimension[0] + ind[0];
++}
++
++static int FloorHistoryAttributeOK(void)
++{
++  if (FloorHistoryTracerAttribute < 0)
++    return FALSE;
++  if (FloorHistoryTracerAttribute >= NumberOfParticleAttributes)
++    ENZO_VFAIL("FloorHistoryTracerAttribute = %"ISYM" but only %"ISYM
++	       " particle attributes exist.\n", FloorHistoryTracerAttribute,
++	       NumberOfParticleAttributes)
++  return TRUE;
++}
++
++int grid::FloorHistoryMark(float *FlooredPressure)
++{
++
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++    return SUCCESS;
++
++  int FloorNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++  if (FloorNum < 0)
++    ENZO_FAIL("FloorHistory is on but the FloorColour field is missing.\n");
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++
++  int i, n, dim, size = 1;
++  for (dim = 0; dim < GridRank; dim++)
++    size *= GridDimension[dim];
++
++  /* The same pressure without the floor: everything else in ComputePressure
++     (dual energy, the H2 gamma correction) is applied to both alike, so the
++     floor acted exactly where the floored pressure is the larger. */
++
++  float *Unfloored = new float[size];
++  if (this->ComputePressure(Time, Unfloored, 0) == FAIL)
++    ENZO_FAIL("Error in grid->ComputePressure.\n");
++
++  char *Acted = new char[size];
++  for (i = 0; i < size; i++) {
++    Acted[i] = (FlooredPressure[i] > Unfloored[i]) ? 1 : 0;
++    if (Acted[i])
++      BaryonField[FloorNum][i] = BaryonField[DensNum][i];  /* phi = 1 */
++  }
++  delete [] Unfloored;
++
++  if (FloorHistoryAttributeOK()) {
++    for (n = 0; n < NumberOfParticles; n++) {
++      if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++	continue;
++      i = FloorHistoryCellIndex(ParticlePosition, n, GridRank, GridLeftEdge,
++				CellWidth[0][0], GridStartIndex, GridEndIndex,
++				GridDimension, FALSE);
++      if (i >= 0 && Acted[i])
++	ParticleAttribute[FloorHistoryTracerAttribute][n] = 1.0;
++    }
++  }
++
++  delete [] Acted;
++  return SUCCESS;
++}
++
++int grid::FloorHistoryFlagTracers(int NumberOfCovers, grid *Covers[])
++{
++
++  /* Flag this grid's tracers that sit in an active cell not covered by any
++     of Covers (this grid's subgrids) and with phi >= FloorHistoryThreshold.
++     A tracer outside the active region or under a subgrid is left alone:
++     it is decided on its leaf by FloorHistoryDecideAtLeaves. */
++
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0 ||
++      NumberOfParticles == 0 || !FloorHistoryAttributeOK())
++    return SUCCESS;
++
++  int FloorNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++  if (FloorNum < 0)
++    ENZO_FAIL("FloorHistory is on but the FloorColour field is missing.\n");
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++
++  int i, n, c, dim, covered;
++  FLOAT pos[MAX_DIMENSION];
++  for (n = 0; n < NumberOfParticles; n++) {
++    if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++      continue;
++    for (dim = 0; dim < MAX_DIMENSION; dim++)
++      pos[dim] = (dim < GridRank) ? ParticlePosition[dim][n] : 0;
++    covered = FALSE;
++    for (c = 0; c < NumberOfCovers && !covered; c++)
++      if (Covers[c]->PointInGrid(pos))
++	covered = TRUE;
++    if (covered)
++      continue;
++    i = FloorHistoryCellIndex(ParticlePosition, n, GridRank, GridLeftEdge,
++			      CellWidth[0][0], GridStartIndex, GridEndIndex,
++			      GridDimension, FALSE);
++    if (i >= 0 && BaryonField[FloorNum][i] >=
++	FloorHistoryThreshold * BaryonField[DensNum][i])
++      ParticleAttribute[FloorHistoryTracerAttribute][n] = 1.0;
++  }
++
++  return SUCCESS;
++}
++
++/* Small accessors for the leaf decision (FloorHistoryLeaves.C). */
++
++int grid::FloorHistoryAttributeOn(void)
++{
++  return FloorHistoryAttributeOK();
++}
++
++int grid::FloorHistoryIsTracer(int n)
++{
++  return (ParticleType[n] == PARTICLE_TYPE_TRACER) ? TRUE : FALSE;
++}
++
++void grid::FloorHistoryGetPosition(int n, FLOAT pos[])
++{
++  for (int dim = 0; dim < MAX_DIMENSION; dim++)
++    pos[dim] = (dim < GridRank) ? ParticlePosition[dim][n] : 0;
++}
++
++void grid::FloorHistorySetFlag(int n)
++{
++  ParticleAttribute[FloorHistoryTracerAttribute][n] = 1.0;
++}
++
++/* On the grid's own processor: 1 if the active cell holding pos has
++   phi >= FloorHistoryThreshold, 0 if not, -1 if pos is outside the active
++   region or the grid is not local. */
++
++int grid::FloorHistoryAffectedAt(FLOAT pos[])
++{
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++    return -1;
++  int FloorNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++  if (FloorNum < 0)
++    return -1;
++  int dim, ind[MAX_DIMENSION] = {0, 0, 0};
++  for (dim = 0; dim < GridRank; dim++) {
++    ind[dim] = int(floor((pos[dim] - GridLeftEdge[dim]) / CellWidth[dim][0]))
++      + GridStartIndex[dim];
++    if (ind[dim] < GridStartIndex[dim] || ind[dim] > GridEndIndex[dim])
++      return -1;
++  }
++  int i = (ind[2]*GridDimension[1] + ind[1])*GridDimension[0] + ind[0];
++  return (BaryonField[FloorNum][i] >=
++	  FloorHistoryThreshold * BaryonField[DensNum][i]) ? 1 : 0;
++}
++
++/* STG-04 T1, third attempt (source notes §41, §42): at the start of each
++   hydro step, on every grid, phi strictly between 0 and 1e-20 (Floor_Colour
++   above 0 and below 1e-20 of the density) is set to 0. The sweeps keep
++   Floor_Colour >= 0 rather than at the tiny colour minimum, so numerical
++   diffusion carried it down to ~1e-35, where interp3d.F's limiter (its
++   1e-35 regularization) failed and Enzo stopped with an interpolation error
++   when it refined. Zeros stay zero. A negative Floor_Colour is left as it
++   is, for the sweeps' zero bound, which the diagnostic build measures; a
++   non-finite one, or a density that is not finite and positive, stops the
++   run. The diagnostic build counts the mass this removes on active cells
++   no subgrid covers (T1FlushRemoved). */
++
++int grid::FloorHistoryFlush(void)
++{
++  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++    return SUCCESS;
++  int FloorNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++  if (FloorNum < 0)
++    ENZO_FAIL("FloorHistory is on but the FloorColour field is missing.\n");
++  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
++  int i, dim, size = 1;
++  for (dim = 0; dim < GridRank; dim++)
++    size *= GridDimension[dim];
++  for (i = 0; i < size; i++) {
++    double c = BaryonField[FloorNum][i], d = BaryonField[DensNum][i];
++    if (!(d > 0) || d - d != 0 || c - c != 0)
++      ENZO_VFAIL("FloorHistoryFlush: density %"GSYM" or Floor_Colour %"GSYM
++		 " at cell %"ISYM" is not finite and positive.\n", d, c, i)
++    if (c > 0 && c < 1e-20 * d)
++      BaryonField[FloorNum][i] = 0;
++  }
++  return SUCCESS;
++}
+diff --git a/src/enzo/Grid_SolveHydroEquations.C b/src/enzo/Grid_SolveHydroEquations.C
+index 825e685..b334d98 100644
+--- a/src/enzo/Grid_SolveHydroEquations.C
++++ b/src/enzo/Grid_SolveHydroEquations.C
+@@ -510,6 +510,17 @@ int grid::SolveHydroEquations(int CycleNumber, int NumberOfSubgrids,
+        the right thing for < 3 dimensions. */
+     /* note: Start/EndIndex are zero based */
+         
++    /* STG-04 floor-history patch: the floor scalar is advected as a colour,
++       always the last one, so that the Euler sweeps can exempt it from the
++       tiny colour minimum (Grid_xEulerSweep.C). */
++
++    int FloorColourNum = FindField(FloorColour, FieldType, NumberOfBaryonFields);
++    if (FloorColourNum != -1) {
++      if (NumberOfColours >= MAX_COLOR)
++	ENZO_FAIL("No room for the floor scalar in the colour list.");
++      colnum[NumberOfColours++] = FloorColourNum;
++    }
++
+     if (HydroMethod == PPM_DirectEuler)
+       this->SolvePPM_DE(CycleNumber, NumberOfSubgrids, SubgridFluxes,
+                         CellWidthTemp, GridGlobalStart, GravityOn,
+diff --git a/src/enzo/Grid_SolvePPM_DE.C b/src/enzo/Grid_SolvePPM_DE.C
+index ff97b24..12450fe 100644
+--- a/src/enzo/Grid_SolvePPM_DE.C
++++ b/src/enzo/Grid_SolvePPM_DE.C
+@@ -57,9 +57,21 @@ int grid::SolvePPM_DE(int CycleNumber, int NumberOfSubgrids,
+   for (int dim = 0; dim < GridRank; dim++)
+     size *= GridDimension[dim];
+   
++  if (FloorHistory)                            /* STG-04 T1, source notes §41 */
++    if (this->FloorHistoryFlush() == FAIL)
++      ENZO_FAIL("Error in grid->FloorHistoryFlush.");
++
+   float *Pressure = new float[size]();
+   this->ComputePressure(Time, Pressure, MinimumSupportEnergyCoefficient);
+ 
++  /* STG-04 floor-history patch: where the floor raised the pressure used
++     by this step's sweeps, set phi = 1 and flag the tracers there, before
++     the sweeps advect phi. */
++
++  if (FloorHistory && MinimumSupportEnergyCoefficient > 0)
++    if (this->FloorHistoryMark(Pressure) == FAIL)
++      ENZO_FAIL("Error in grid->FloorHistoryMark.");
++
+ #ifdef ECUDA
+   cuPPMParameter PPMPara;
+   cuPPMData PPMData;
+diff --git a/src/enzo/Grid_xEulerSweep.C b/src/enzo/Grid_xEulerSweep.C
+index ac8611b..6021bf6 100644
+--- a/src/enzo/Grid_xEulerSweep.C
++++ b/src/enzo/Grid_xEulerSweep.C
+@@ -35,6 +35,13 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+ {
+ 
++  /* STG-04 floor-history patch: the floor scalar, if present, is the last
++     colour (Grid_SolveHydroEquations.C); it is exempt from the tiny colour
++     minimum so that exact zeros stay zero. */
++
++  int nfloorcol = (NumberOfColours > 0 &&
++                   FieldType[colnum[NumberOfColours-1]] == FloorColour) ? 1 : 0;
++
+   int dim = 0, idim = 1, jdim = 2;
+   int dim_p1 = dim+1;   // To match definition in calcdiss
+   int ierr = 0;
+@@ -216,7 +223,8 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 			   &ConservativeReconstruction, &PositiveReconstruction,
+ 			   &dtFixed, &Gamma, &PressureFree, 
+ 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
+-			   wls, wrs, &NumberOfColours, colslice, colls, colrs);
++			   wls, wrs, &NumberOfColours, colslice, colls, colrs,
++			   &nfloorcol);
+ 
+   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
+ 
+@@ -293,7 +301,7 @@ int grid::xEulerSweep(int k, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      &PPMDiffusionParameter, &GravityOn, &DualEnergyFormalism, 
+ 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
+ 		      df, ef, uf, vf, wf, gef, ges,
+-		      &NumberOfColours, colslice, colf, &SmallRho);
++		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol);
+ 
+   /* If necessary, recompute the pressure to correctly set ge and e */
+ 
+diff --git a/src/enzo/Grid_yEulerSweep.C b/src/enzo/Grid_yEulerSweep.C
+index 24305c4..284449b 100644
+--- a/src/enzo/Grid_yEulerSweep.C
++++ b/src/enzo/Grid_yEulerSweep.C
+@@ -35,6 +35,13 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+ {
+ 
++  /* STG-04 floor-history patch: the floor scalar, if present, is the last
++     colour (Grid_SolveHydroEquations.C); it is exempt from the tiny colour
++     minimum so that exact zeros stay zero. */
++
++  int nfloorcol = (NumberOfColours > 0 &&
++                   FieldType[colnum[NumberOfColours-1]] == FloorColour) ? 1 : 0;
++
+   int dim = 1, idim = 0, jdim = 2;
+   int dim_p1 = dim+1;   // To match definition in calcdiss
+ 
+@@ -216,7 +223,8 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 			   &ConservativeReconstruction, &PositiveReconstruction,
+ 			   &dtFixed, &Gamma, &PressureFree, 
+ 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
+-			   wls, wrs, &NumberOfColours, colslice, colls, colrs);
++			   wls, wrs, &NumberOfColours, colslice, colls, colrs,
++			   &nfloorcol);
+ 
+   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
+ 
+@@ -294,7 +302,7 @@ int grid::yEulerSweep(int i, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      &PPMDiffusionParameter, &GravityOn, &DualEnergyFormalism, 
+ 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
+ 		      df, ef, uf, vf, wf, gef, ges,
+-		      &NumberOfColours, colslice, colf, &SmallRho);
++		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol);
+ 
+   /* If necessary, recompute the pressure to correctly set ge and e */
+ 
+diff --git a/src/enzo/Grid_zEulerSweep.C b/src/enzo/Grid_zEulerSweep.C
+index 2a51a3e..9104bda 100644
+--- a/src/enzo/Grid_zEulerSweep.C
++++ b/src/enzo/Grid_zEulerSweep.C
+@@ -35,6 +35,13 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      int GravityOn, int NumberOfColours, int colnum[], float *pressure)
+ {
+ 
++  /* STG-04 floor-history patch: the floor scalar, if present, is the last
++     colour (Grid_SolveHydroEquations.C); it is exempt from the tiny colour
++     minimum so that exact zeros stay zero. */
++
++  int nfloorcol = (NumberOfColours > 0 &&
++                   FieldType[colnum[NumberOfColours-1]] == FloorColour) ? 1 : 0;
++
+   int dim = 2, idim = 0, jdim = 1;
+   int dim_p1 = dim+1;   // To match definition in calcdiss
+ 
+@@ -213,7 +220,8 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 			   &ConservativeReconstruction, &PositiveReconstruction,
+ 			   &dtFixed, &Gamma, &PressureFree, 
+ 			   dls, drs, pls, prs, gels, gers, uls, urs, vls, vrs,
+-			   wls, wrs, &NumberOfColours, colslice, colls, colrs);
++			   wls, wrs, &NumberOfColours, colslice, colls, colrs,
++			   &nfloorcol);
+ 
+   /* Compute (Lagrangian part of the) Riemann problem at each zone boundary */
+ 
+@@ -290,7 +298,7 @@ int grid::zEulerSweep(int j, int NumberOfSubgrids, fluxes *SubgridFluxes[],
+ 		      &PPMDiffusionParameter, &GravityOn, &DualEnergyFormalism, 
+ 		      &DualEnergyFormalismEta1, &DualEnergyFormalismEta2,
+ 		      df, ef, uf, vf, wf, gef, ges,
+-		      &NumberOfColours, colslice, colf, &SmallRho);
++		      &NumberOfColours, colslice, colf, &SmallRho, &nfloorcol);
+ 
+   /* If necessary, recompute the pressure to correctly set ge and e */
+ 
+diff --git a/src/enzo/Group_WriteAllData.C b/src/enzo/Group_WriteAllData.C
+index 9b4e2c4..83c547e 100644
+--- a/src/enzo/Group_WriteAllData.C
++++ b/src/enzo/Group_WriteAllData.C
+@@ -649,6 +649,17 @@ int Group_WriteAllData(char *basename, int filenumber,
+ 
+ #endif
+ 
++  /* STG-04 floor-history patch, part (c): each write attempt of this file
++     starts a fresh digest sidecar, so a retried write leaves no stale lines. */
++
++  if (WriteDatasetDigests) {
++    char sidecar[MAX_LINE_LENGTH+16];
++    snprintf(sidecar, MAX_LINE_LENGTH+16, "%s.digests", groupfilename);
++    FILE *dfp = fopen(sidecar, "w");
++    if (dfp == NULL || fclose(dfp) != 0)
++      ENZO_VFAIL("Error starting digest file %s.\n", sidecar)
++  }
++
+   // WS: Output forcing spectrum
+   if (MyProcessorNumber == ROOT_PROCESSOR) {
+     if (DrivenFlowProfile) {
+diff --git a/src/enzo/New_Grid_WriteGrid.C b/src/enzo/New_Grid_WriteGrid.C
+index 06adaad..df3549e 100644
+--- a/src/enzo/New_Grid_WriteGrid.C
++++ b/src/enzo/New_Grid_WriteGrid.C
+@@ -50,6 +50,62 @@ void WriteListOfInts(FILE *fptr, int N, int nums[]);
+ int WriteStringAttr(hid_t dset_id, char *Alabel, char *String, FILE *log_fptr);
+ int FindField(int field, int farray[], int numfields);
+ 
++/* STG-04 floor-history patch, part (c): write-time checks, both prepared and
++   off by default; T1 chooses one (plan section 2, verification step 3).
++   WriteFletcher32 = 1: each dataset is written chunked (one chunk) with
++   HDF5's Fletcher32 checksum filter, which HDF5 verifies on every read.
++   WriteDatasetDigests = 1: before each H5Dwrite, a 64-bit FNV-1a digest of
++   the buffer handed to HDF5 is appended to "<file>.digests", one line per
++   dataset: file, dataset path, memory type size in bytes, element count,
++   digest. The reader hashes the values read back as that memory type. */
++
++hid_t FloorPatchCreationList(int ndims, hsize_t *dims)
++{
++  if (!WriteFletcher32)
++    return H5P_DEFAULT;
++  for (int d = 0; d < ndims; d++)
++    if (dims[d] == 0)
++      return H5P_DEFAULT;      /* an empty dataset cannot be chunked */
++  hid_t dcpl = H5Pcreate(H5P_DATASET_CREATE);
++  if (dcpl < 0 || H5Pset_chunk(dcpl, ndims, dims) < 0 ||
++      H5Pset_fletcher32(dcpl) < 0)
++    ENZO_FAIL("Error setting up the Fletcher32 filter.");
++  return dcpl;
++}
++
++void FloorPatchCloseList(hid_t dcpl)
++{
++  if (dcpl != H5P_DEFAULT)
++    H5Pclose(dcpl);
++}
++
++int FloorPatchDigest(hid_t dset_id, hid_t mem_type, hsize_t count,
++		     const void *buffer)
++{
++  if (!WriteDatasetDigests)
++    return SUCCESS;
++  size_t tsize = H5Tget_size(mem_type);
++  const unsigned char *b = (const unsigned char *) buffer;
++  unsigned long long h = 14695981039346656037ULL;
++  for (hsize_t n = 0; n < count*tsize; n++) {
++    h ^= (unsigned long long) b[n];
++    h *= 1099511628211ULL;
++  }
++  char fname[MAX_LINE_LENGTH], dname[MAX_LINE_LENGTH], side[MAX_LINE_LENGTH+16];
++  if (H5Fget_name(dset_id, fname, MAX_LINE_LENGTH) < 0 ||
++      H5Iget_name(dset_id, dname, MAX_LINE_LENGTH) < 0)
++    ENZO_FAIL("Error naming a dataset for its digest.");
++  snprintf(side, MAX_LINE_LENGTH+16, "%s.digests", fname);
++  FILE *fp = fopen(side, "a");
++  if (fp == NULL)
++    ENZO_VFAIL("Error opening digest file %s.\n", side)
++  if (fprintf(fp, "%s %s %llu %llu %016llx\n", fname, dname,
++	      (unsigned long long) tsize, (unsigned long long) count, h) < 0 ||
++      fclose(fp) != 0)
++    ENZO_VFAIL("Error writing digest file %s.\n", side)
++  return SUCCESS;
++}
++
+ int GetUnits(float *DensityUnits, float *LengthUnits,
+ 	     float *TemperatureUnits, float *TimeUnits,
+ 	     float *VelocityUnits, FLOAT Time);
+@@ -803,8 +859,11 @@ int grid::Group_WriteGrid(FILE *fptr, char *base_name, int grid_id, HDF5_hid_t f
+       file_dsp_id = H5Screate_simple((Eint32) 1, TempIntArray, NULL);
+       if( file_dsp_id == h5_error ){ENZO_FAIL("Can't create particle_type dataspace");}
+ 
+-      dset_id =  H5Dcreate(group_id, "particle_type", HDF5_FILE_INT, file_dsp_id, H5P_DEFAULT);
++      hid_t dcpl = FloorPatchCreationList(1, TempIntArray);
++      dset_id =  H5Dcreate(group_id, "particle_type", HDF5_FILE_INT, file_dsp_id, dcpl);
++      FloorPatchCloseList(dcpl);
+       if( dset_id == h5_error ){ENZO_FAIL("Can't create particle_type dataset");}
++      FloorPatchDigest(dset_id, HDF5_INT, TempIntArray[0], ParticleType);
+ 
+       h5_status = H5Dwrite(dset_id, HDF5_INT, H5S_ALL, H5S_ALL, H5P_DEFAULT,
+           (VOIDP) ParticleType);
+@@ -928,10 +987,17 @@ int grid::write_dataset(int ndims, hsize_t *dims, const char *name,
+     if( file_dsp_id == h5_error )
+         ENZO_VFAIL("Error creating dataspace for %s", name)
+ 
+-    dset_id =  H5Dcreate(group, name, data_type, file_dsp_id, H5P_DEFAULT);
++    hsize_t count = 1;
++    for (dim = 0; dim < ndims; dim++)
++      count *= dims[dim];
++    hid_t dcpl = FloorPatchCreationList(ndims, dims);
++    dset_id =  H5Dcreate(group, name, data_type, file_dsp_id, dcpl);
++    FloorPatchCloseList(dcpl);
+     if( dset_id == h5_error )
+         ENZO_VFAIL("Error creating dataset %s", name)
+ 
++    FloorPatchDigest(dset_id, data_type, count, temp);
++
+     h5_status = H5Dwrite(dset_id, data_type, H5S_ALL, H5S_ALL, H5P_DEFAULT,
+                         (VOIDP) temp);
+     if( h5_status == h5_error )
+diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
+index 7d0a0eb..a55b642 100644
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -694,6 +694,12 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+ 		  &UseMinimumPressureSupport);
+     ret += sscanf(line, "MinimumPressureSupportParameter = %"FSYM,
+ 		  &MinimumPressureSupportParameter);
++    ret += sscanf(line, "FloorHistory = %"ISYM, &FloorHistory);
++    ret += sscanf(line, "FloorHistoryThreshold = %"FSYM, &FloorHistoryThreshold);
++    ret += sscanf(line, "FloorHistoryTracerAttribute = %"ISYM,
++		  &FloorHistoryTracerAttribute);
++    ret += sscanf(line, "WriteFletcher32 = %"ISYM, &WriteFletcher32);
++    ret += sscanf(line, "WriteDatasetDigests = %"ISYM, &WriteDatasetDigests);
+     ret += sscanf(line, "RefineByJeansLengthSafetyFactor = %"FSYM,
+ 		  &RefineByJeansLengthSafetyFactor);
+     ret += sscanf(line, "JeansRefinementColdTemperature = %"FSYM,
+diff --git a/src/enzo/RebuildHierarchy.C b/src/enzo/RebuildHierarchy.C
+index 9aae166..ec4fee0 100644
+--- a/src/enzo/RebuildHierarchy.C
++++ b/src/enzo/RebuildHierarchy.C
+@@ -92,6 +92,8 @@ int MustCollectParticlesToLevelZero = FALSE;  // Set only in NestedCosmologySimu
+ #define NO_RH_PERF
+ 
+ 
++int FloorHistoryDecideAtLeaves(LevelHierarchyEntry *LevelArray[], int level);
++
+ /* RebuildHierarchy function */
+  
+ int RebuildHierarchy(TopGridData *MetaData,
+@@ -151,6 +153,16 @@ int RebuildHierarchy(TopGridData *MetaData,
+   counter[0] ++;
+ #endif /* MPI_INSTRUMENTATION */
+ 
++  /* --------------------------------------------------------------------- */
++  /* STG-04 floor-history patch: levels >= level are synchronized here and
++     nothing has been collected or regridded yet. Decide every tracer on
++     these levels on the finest active cell that covers it, on any rank,
++     before derefinement can lose that state (FloorHistoryLeaves.C). */
++
++  if (FloorHistory)
++    if (FloorHistoryDecideAtLeaves(LevelArray, level) == FAIL)
++      ENZO_FAIL("Error in FloorHistoryDecideAtLeaves.");
++
+   /* --------------------------------------------------------------------- */
+   /* For each grid on this level collect all the particles below it.
+      Notice that this must be done even for static hierarchy's.  */
+diff --git a/src/enzo/SetDefaultGlobalValues.C b/src/enzo/SetDefaultGlobalValues.C
+index 2b2d30d..675bd7a 100644
+--- a/src/enzo/SetDefaultGlobalValues.C
++++ b/src/enzo/SetDefaultGlobalValues.C
+@@ -560,6 +560,11 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
+   ZEUSQuadraticArtificialViscosity = 2.0;
+   UseMinimumPressureSupport        = FALSE;
+   MinimumPressureSupportParameter  = 100.0;
++  FloorHistory                     = FALSE;
++  FloorHistoryThreshold            = 1.0e-3;
++  FloorHistoryTracerAttribute      = -1;
++  WriteFletcher32                  = FALSE;
++  WriteDatasetDigests              = FALSE;
+  
+   //MinimumSlopeForRefinement        = 0.3;          // 30% change in value
+   MinimumShearForRefinement        = 1.0;          //AK
+diff --git a/src/enzo/WriteParameterFile.C b/src/enzo/WriteParameterFile.C
+index fab74cf..b7b28fe 100644
+--- a/src/enzo/WriteParameterFile.C
++++ b/src/enzo/WriteParameterFile.C
+@@ -652,6 +652,16 @@ int WriteParameterFile(FILE *fptr, TopGridData &MetaData, char *name = NULL)
+ 	  UseMinimumPressureSupport);
+   fprintf(fptr, "MinimumPressureSupportParameter  = %"FSYM"\n",
+ 	  MinimumPressureSupportParameter);
++  fprintf(fptr, "FloorHistory                     = %"ISYM"\n",
++	  FloorHistory);
++  fprintf(fptr, "FloorHistoryThreshold            = %"GSYM"\n",
++	  FloorHistoryThreshold);
++  fprintf(fptr, "FloorHistoryTracerAttribute      = %"ISYM"\n",
++	  FloorHistoryTracerAttribute);
++  fprintf(fptr, "WriteFletcher32                  = %"ISYM"\n",
++	  WriteFletcher32);
++  fprintf(fptr, "WriteDatasetDigests              = %"ISYM"\n",
++	  WriteDatasetDigests);
+   fprintf(fptr, "RefineByJeansLengthSafetyFactor  = %"FSYM"\n",
+ 	  RefineByJeansLengthSafetyFactor);
+   fprintf(fptr, "JeansRefinementColdTemperature  = %"FSYM"\n",
+diff --git a/src/enzo/enzo.C b/src/enzo/enzo.C
+index bfb466c..b1539a3 100644
+--- a/src/enzo/enzo.C
++++ b/src/enzo/enzo.C
+@@ -244,6 +244,10 @@ int FOF(TopGridData *MetaData, LevelHierarchyEntry *LevelArray[],
+ int GetNodeFreeMemory(void);
+ #endif
+ 
++int FloorHistoryInitialize(HierarchyEntry &TopGrid, TopGridData &MetaData,
++			   ExternalBoundary &Exterior,
++			   LevelHierarchyEntry *LevelArray[]);
++
+ #ifdef TRANSFER
+ int RadiativeTransferInitialize(char *ParameterFile, 
+ 				HierarchyEntry &TopGrid, 
+@@ -785,6 +789,14 @@ Eint32 MAIN_NAME(Eint32 argc, char *argv[])
+   }
+ #endif
+ 
++  /* STG-04 floor-history patch: add the floor scalar if it is missing
++     (a new run of any problem type; a restart already carries it). */
++
++  if (FloorHistoryInitialize(TopGrid, MetaData, Exterior, LevelArray) == FAIL) {
++    fprintf(stderr, "Error in FloorHistoryInitialize.\n");
++    my_exit(EXIT_FAILURE);
++  }
++
+   PrintMemoryUsage("Call evolve hierarchy");
+ 
+ #ifdef USE_PYTHON
+diff --git a/src/enzo/euler.F b/src/enzo/euler.F
+index 5a67082..45727a7 100644
+--- a/src/enzo/euler.F
++++ b/src/enzo/euler.F
+@@ -10,7 +10,7 @@ c
+      &            idim, jdim, i1, i2, j1, j2, dt, 
+      &            gamma, idiff, gravity, idual, eta1, eta2,
+      &            df, ef, uf, vf, wf, gef, ges,
+-     &            ncolor, colslice, colf, dfloor
++     &            ncolor, colslice, colf, dfloor, nfloorcol
+      &                 )
+ c
+ c  SOLVES THE EULERIAN CONSERVATION LAWS USING FLUXES FROM THE RIEMANN SOLVER
+@@ -85,7 +85,7 @@ c
+ c  argument declarations
+ c
+       INTG_PREC gravity, i1, i2, idiff, idim, idual, j1, j2, 
+-     &       jdim, ncolor
++     &       jdim, ncolor, nfloorcol
+       R_PREC    dt, eta1, eta2, gamma, dfloor
+       R_PREC diffcoef(idim,jdim),  dslice(idim,jdim),      dx(idim   ),
+      &       eslice(idim,jdim), grslice(idim,jdim), geslice(idim,jdim),
+@@ -181,7 +181,13 @@ c             colslice(i,j,n) = (colslice(i,j,n)*dslice(i,j) +
+ c     &         (colf(i,j,n)-colf(i+1,j,n))/dx(i)      )/dnu(i) ! c*d conserved
+              colslice(i,j,n) =  colslice(i,j,n)              +
+      &            (colf(i,j,n)-colf(i+1,j,n)) ! c conserved
+-             colslice(i,j,n) = max(colslice(i,j,n), min_color)
++c            STG-04 floor-history patch: the last nfloorcol colours (the
++c            floor scalar) keep exact zeros; they are bounded below by 0.
++             if (n .le. ncolor-nfloorcol) then
++                colslice(i,j,n) = max(colslice(i,j,n), min_color)
++             else
++                colslice(i,j,n) = max(colslice(i,j,n), 0._RKIND)
++             endif
+           enddo
+        enddo
+ c
+diff --git a/src/enzo/euler_sweep.h b/src/enzo/euler_sweep.h
+index 8ba46be..aa2b288 100644
+--- a/src/enzo/euler_sweep.h
++++ b/src/enzo/euler_sweep.h
+@@ -28,7 +28,8 @@ extern "C" void FORTRAN_NAME(inteuler)(
+ 		float *dt, float *gamma, int *ipresfree, float *dls, float *drs, 
+ 		float *pls, float *prs, float *gels, float *gers, float *uls, 
+ 		float *urs, float *vls, float *vrs, float *wls, float *wrs, 
+-		int *ncolor, float *colslice, float *colls, float *colrs);
++		int *ncolor, float *colslice, float *colls, float *colrs,
++		int *nfloorcol);
+ 
+ extern "C" void FORTRAN_NAME(twoshock)(
+ 		float *dls, float *drs, float *pls, float *prs, 
+@@ -85,4 +86,5 @@ extern "C" void FORTRAN_NAME(euler)(
+ 		int *gravity, int *idual, float *eta1, float *eta2, float *df, 
+ 		float *ef, float *uf, float *vf, float *wf, float *gef,
+ 		float *ges,
+-		int *ncolor, float *colslice, float *colf, float *dfloor);
++		int *ncolor, float *colslice, float *colf, float *dfloor,
++		int *nfloorcol);
+diff --git a/src/enzo/global_data.h b/src/enzo/global_data.h
+index a6d1199..6a7142b 100644
+--- a/src/enzo/global_data.h
++++ b/src/enzo/global_data.h
+@@ -531,6 +531,16 @@ EXTERN float ZEUSQuadraticArtificialViscosity;
+ EXTERN int UseMinimumPressureSupport;
+ EXTERN float MinimumPressureSupportParameter;
+ 
++/* STG-04 floor-history patch: FloorHistory turns on the floor scalar
++   (FloorColour); FloorHistoryThreshold is phi_c; FloorHistoryTracerAttribute
++   is the particle attribute that holds the sticky tracer flag (-1: none). */
++
++EXTERN int FloorHistory;
++EXTERN float FloorHistoryThreshold;
++EXTERN int FloorHistoryTracerAttribute;
++EXTERN int WriteFletcher32;
++EXTERN int WriteDatasetDigests;
++
+ /* Parameters for statically refined regions. */
+ EXTERN FLOAT StaticRefineRegionLeftEdge[MAX_STATIC_REGIONS][MAX_DIMENSION];
+ EXTERN FLOAT StaticRefineRegionRightEdge[MAX_STATIC_REGIONS][MAX_DIMENSION];
+diff --git a/src/enzo/inteuler.F b/src/enzo/inteuler.F
+index f7e06e7..3a42b4b 100644
+--- a/src/enzo/inteuler.F
++++ b/src/enzo/inteuler.F
+@@ -10,7 +10,7 @@ c
+      &            dt, gamma, ipresfree,
+      &            dls, drs, pls, prs, gels, gers,
+      &            uls, urs, vls, vrs, wls, wrs,
+-     &            ncolor, colslice, colls, colrs
++     &            ncolor, colslice, colls, colrs, nfloorcol
+      &                    )
+ c
+ c  COMPUTES LEFT AND RIGHT EULERIAN INTERFACE VALUES FOR RIEMANN SOLVER
+@@ -78,7 +78,8 @@ c
+ c  argument declarations
+ c
+       INTG_PREC gravity, i1, i2, idim, idual, iflatten, ipresfree, 
+-     &        isteep, j1, j2, jdim, ncolor, iconsrec, iposrec
++     &        isteep, j1, j2, jdim, ncolor, iconsrec, iposrec,
++     &        nfloorcol
+       R_PREC  dt, eta1, eta2, gamma
+       R_PREC  dslice(idim,jdim),     dxi(idim     ),  pslice(idim,jdim),
+      &        uslice(idim,jdim),  vslice(idim,jdim),  wslice(idim,jdim),
+@@ -543,12 +544,21 @@ c
+          dls(i,j) = max(dls(i,j), tiny)
+          drs(i,j) = max(drs(i,j), tiny)
+       enddo
+-      do ic = 1,ncolor
++c     STG-04 floor-history patch: the last nfloorcol colours (the floor
++c     scalar, 0 or 1 of them) are bounded below by zero, not color_floor,
++c     so that a scalar that is exactly zero stays exactly zero.
++      do ic = 1,ncolor-nfloorcol
+          do i = i1,i2+1
+             colls(i,j,ic) = max(colls(i,j,ic), color_floor)
+             colrs(i,j,ic) = max(colrs(i,j,ic), color_floor)
+          enddo
+       enddo
++      do ic = ncolor-nfloorcol+1,ncolor
++         do i = i1,i2+1
++            colls(i,j,ic) = max(colls(i,j,ic), 0._RKIND)
++            colrs(i,j,ic) = max(colrs(i,j,ic), 0._RKIND)
++         enddo
++      enddo
+ c
+ c     If approximating pressure free conditions, then the density should be
+ c       reset to the pre-corrected state.
+diff --git a/src/enzo/sources.cmake b/src/enzo/sources.cmake
+index 8e0ce1e..245b6f3 100644
+--- a/src/enzo/sources.cmake
++++ b/src/enzo/sources.cmake
+@@ -196,6 +196,8 @@ set(ENZO_CORE_SOURCES
+     ExtraOutput.C
+     ExtractSection.C
+     FastFourierTransform.C
++    FloorHistoryInitialize.C
++    FloorHistoryLeaves.C
+     FastFourierTransformPrepareComplex.C
+     FastFourierTransformSGIMATH.C
+     EvolveLevel.C
+@@ -475,6 +477,7 @@ set(ENZO_CORE_SOURCES
+     Grid_FindAverageTemperature.C
+     Grid_FindMassiveParticles.C
+     Grid_FindMinimumParticleMass.C
++    Grid_FloorHistory.C
+     Grid_FindNewStarParticles.C
+     Grid_FindShocks.C
+     Grid_FinishFFT.C
+diff --git a/src/enzo/typedefs.h b/src/enzo/typedefs.h
+index 0ce0347..377d5c2 100644
+--- a/src/enzo/typedefs.h
++++ b/src/enzo/typedefs.h
+@@ -180,7 +180,11 @@ const field_type
+   ImPsi = 102,
+   FDMDensity = 103,
+ 
+-  FieldUndefined  = 104;
++  /* STG-04 floor-history patch: conserved floor scalar (a colour field,
++     stored as a density, rho*phi) */
++  FloorColour = 104,
++
++  FieldUndefined  = 105;
+ 
+ /*
+ enum field_type {Density, TotalEnergy, InternalEnergy, Pressure,

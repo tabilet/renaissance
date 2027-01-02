@@ -78,6 +78,10 @@ Out of scope:
 
 - Producing cosmological simulations or observational data -> the external
   groups that own them; this project only qualifies and tests them (M05, M16).
+  Exception: M22 (STG-04) runs one minimal 3D Enzo calculation on yixin,
+  bounded to T0 to T3 and one main realization under
+  `docs/drafts/stg04-3d-minimal-run-plan.md`; each step needs Peter's own
+  approval, and nothing else of that kind is in scope.
 - Developing stellar-evolution solvers -> their upstream projects (GENEC,
   MESA); this project pins, runs and normalizes their output (S05).
 - Requesting, transferring or soliciting external data, or contacting authors

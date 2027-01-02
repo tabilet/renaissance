@@ -1,0 +1,72 @@
+[  2%] Generating version.cc, _version.cc
+[  4%] Building CXX object CMakeFiles/MUSIC.dir/src/Numerics.cc.o
+[  6%] Building CXX object CMakeFiles/MUSIC.dir/src/convolution_kernel.cc.o
+[  9%] Building CXX object CMakeFiles/MUSIC.dir/src/constraints.cc.o
+[ 11%] Building CXX object CMakeFiles/MUSIC.dir/src/densities.cc.o
+[ 13%] Building CXX object CMakeFiles/MUSIC.dir/src/cosmology_parameters.cc.o
+[ 16%] Building CXX object CMakeFiles/MUSIC.dir/src/logger.cc.o
+[ 18%] Building CXX object CMakeFiles/MUSIC.dir/src/defaults.cc.o
+[ 20%] Building CXX object CMakeFiles/MUSIC.dir/src/main.cc.o
+[ 23%] Building CXX object CMakeFiles/MUSIC.dir/src/output.cc.o
+[ 25%] Building CXX object CMakeFiles/MUSIC.dir/src/perturbation_theory.cc.o
+[ 27%] Building CXX object CMakeFiles/MUSIC.dir/src/poisson.cc.o
+[ 30%] Building CXX object CMakeFiles/MUSIC.dir/src/random.cc.o
+[ 32%] Building CXX object CMakeFiles/MUSIC.dir/src/region_generator.cc.o
+/srv/kinet-data/renaissance/stg04-3d/src/MUSIC/src/region_generator.cc: In constructor ‘region_box_plugin::region_box_plugin(config_file&)’:
+/srv/kinet-data/renaissance/stg04-3d/src/MUSIC/src/region_generator.cc:113:31: warning: ignoring return value of ‘_FIter std::remove_if(_FIter, _FIter, _Predicate) [with _FIter = __gnu_cxx::__normal_iterator<char*, __cxx11::basic_string<char> >; _Predicate = int (*)(int) noexcept]’, declared with attribute ‘nodiscard’ [-Wunused-result]
+  113 |                 std::remove_if(temp.begin(), temp.end(), isspace);
+      |                 ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/c++/15/algorithm:63,
+                 from /srv/kinet-data/renaissance/stg04-3d/src/MUSIC/src/region_generator.cc:19:
+/usr/include/c++/15/bits/stl_algo.h:806:5: note: declared here
+  806 |     remove_if(_ForwardIterator __first, _ForwardIterator __last,
+      |     ^~~~~~~~~
+/srv/kinet-data/renaissance/stg04-3d/src/MUSIC/src/region_generator.cc:124:31: warning: ignoring return value of ‘_FIter std::remove_if(_FIter, _FIter, _Predicate) [with _FIter = __gnu_cxx::__normal_iterator<char*, __cxx11::basic_string<char> >; _Predicate = int (*)(int) noexcept]’, declared with attribute ‘nodiscard’ [-Wunused-result]
+  124 |                 std::remove_if(temp.begin(), temp.end(), isspace);
+      |                 ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/15/bits/stl_algo.h:806:5: note: declared here
+  806 |     remove_if(_ForwardIterator __first, _ForwardIterator __last,
+      |     ^~~~~~~~~
+/srv/kinet-data/renaissance/stg04-3d/src/MUSIC/src/region_generator.cc:140:31: warning: ignoring return value of ‘_FIter std::remove_if(_FIter, _FIter, _Predicate) [with _FIter = __gnu_cxx::__normal_iterator<char*, __cxx11::basic_string<char> >; _Predicate = int (*)(int) noexcept]’, declared with attribute ‘nodiscard’ [-Wunused-result]
+  140 |                 std::remove_if(temp.begin(), temp.end(), isspace);
+      |                 ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/15/bits/stl_algo.h:806:5: note: declared here
+  806 |     remove_if(_ForwardIterator __first, _ForwardIterator __last,
+      |     ^~~~~~~~~
+/srv/kinet-data/renaissance/stg04-3d/src/MUSIC/src/region_generator.cc:153:31: warning: ignoring return value of ‘_FIter std::remove_if(_FIter, _FIter, _Predicate) [with _FIter = __gnu_cxx::__normal_iterator<char*, __cxx11::basic_string<char> >; _Predicate = int (*)(int) noexcept]’, declared with attribute ‘nodiscard’ [-Wunused-result]
+  153 |                 std::remove_if(temp.begin(), temp.end(), isspace);
+      |                 ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/15/bits/stl_algo.h:806:5: note: declared here
+  806 |     remove_if(_ForwardIterator __first, _ForwardIterator __last,
+      |     ^~~~~~~~~
+[ 34%] Building CXX object CMakeFiles/MUSIC.dir/src/transfer_function.cc.o
+[ 34%] Generating version.cc, _version.cc
+[ 37%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_arepo.cc.o
+[ 39%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_art.cc.o
+[ 41%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_cart.cc.o
+[ 44%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_enzo.cc.o
+[ 46%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_gadget2.cc.o
+[ 48%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_gadget2_2comp.cc.o
+[ 51%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_gadget_tetmesh.cc.o
+[ 53%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_gamer2.cc.o
+[ 55%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_generic.cc.o
+[ 58%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_grafic2.cc.o
+[ 60%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_pasta.cc.o
+[ 62%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_swift.cc.o
+[ 65%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_tipsy.cc.o
+[ 67%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/output_tipsy_resample.cc.o
+[ 69%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/random_music.cc.o
+[ 72%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/random_music_wnoise_generator.cc.o
+[ 74%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/random_panphasia.cc.o
+[ 76%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/region_convex_hull.cc.o
+[ 79%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/region_ellipsoid.cc.o
+[ 81%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/region_multibox.cc.o
+[ 83%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/transfer_CLASS.cc.o
+[ 86%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/transfer_bbks.cc.o
+[ 88%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/transfer_camb.cc.o
+[ 90%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/transfer_eisenstein.cc.o
+[ 93%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/transfer_linger++.cc.o
+[ 95%] Building CXX object CMakeFiles/MUSIC.dir/src/plugins/transfer_music.cc.o
+[ 97%] Building CXX object CMakeFiles/MUSIC.dir/version.cc.o
+[100%] Linking CXX executable MUSIC
+[100%] Built target MUSIC

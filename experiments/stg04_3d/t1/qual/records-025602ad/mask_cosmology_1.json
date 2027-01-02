@@ -1,0 +1,93 @@
+{
+ "binary": "/tmp/lopt/bin-fbm16/enzo",
+ "binary_sha256": "c00f956c7f1297333bc6a0ed92d50566d6672ecd63330e3cc210a485c77f25b6",
+ "case": "cosmology",
+ "field": {
+  "equal": true,
+  "restarted": {
+   "entries": 1,
+   "sha256": "5f270686ff940aeb63d5958634980b27ac1ec0187efe010a93fccca7df7f6da9"
+  },
+  "unbroken": {
+   "entries": 1,
+   "sha256": "5f270686ff940aeb63d5958634980b27ac1ec0187efe010a93fccca7df7f6da9"
+  }
+ },
+ "final": 30,
+ "finished": "2026-12-25T09:50:01Z",
+ "fixture_sha256": "e925e9fcef42b6e73d1b71bb04b55426fd6a3223150562cb38adac4b7b12da22",
+ "flag": {
+  "equal": true,
+  "flagged_cells": [
+   170052,
+   170052
+  ],
+  "restarted": {
+   "entries": 3,
+   "sha256": "825f025099850d4575b762bd38a98ab5952a053146a478e000b4656e42d16686"
+  },
+  "unbroken": {
+   "entries": 3,
+   "sha256": "825f025099850d4575b762bd38a98ab5952a053146a478e000b4656e42d16686"
+  }
+ },
+ "problems": [],
+ "ranks": 1,
+ "runs": [
+  {
+   "cmd": [
+    "mpirun",
+    "--oversubscribe",
+    "-x",
+    "STG04_TRIAL_MASKS",
+    "-np",
+    "1",
+    "/tmp/lopt/bin-fbm16/enzo",
+    "run.enzo"
+   ],
+   "rc": 0
+  },
+  {
+   "cmd": [
+    "mpirun",
+    "--oversubscribe",
+    "-x",
+    "STG04_TRIAL_MASKS",
+    "-np",
+    "1",
+    "/tmp/lopt/bin-fbm16/enzo",
+    "run.enzo"
+   ],
+   "rc": 0
+  },
+  {
+   "cmd": [
+    "mpirun",
+    "--oversubscribe",
+    "-x",
+    "STG04_TRIAL_MASKS",
+    "-np",
+    "1",
+    "/tmp/lopt/bin-fbm16/enzo",
+    "-r",
+    "DD0004/DD0004"
+   ],
+   "rc": 0
+  }
+ ],
+ "script_sha256": "7c637d5057c838dbbbf990cbad9cab7549fcdc6fcf145d9ff5b17c4493cd740a",
+ "stop": 17,
+ "stop_dump": {
+  "cycle": "17",
+  "path": "cosmology_1/stopped/DD0004/DD0004",
+  "phase": "1",
+  "reason": "2"
+ },
+ "time": "1.3495558364664078",
+ "verdict": "pass",
+ "writer_reorders": {
+  "stopped/seg1": 0,
+  "stopped/seg2": 0,
+  "unbroken/seg1": 0
+ }
+}

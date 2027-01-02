@@ -1,0 +1,21 @@
+diff --git a/src/enzo/ReadParameterFile.C b/src/enzo/ReadParameterFile.C
+index 7d0a0eb..10394c5 100644
+--- a/src/enzo/ReadParameterFile.C
++++ b/src/enzo/ReadParameterFile.C
+@@ -1769,7 +1769,15 @@ int ReadParameterFile(FILE *fptr, TopGridData &MetaData, float *Initialdt)
+ 
+ 
+   // Check if Grackle is being used, and read in parameters if so
+-  if (GrackleReadParameters(fptr, MetaData.Time) == FAIL){
++  /* STG-04 (restart-grackle): Grackle converts its rate tables to code units
++     with the units at the time it is initialized. In a comoving run those
++     units change with the expansion factor, so a restart initialized at the
++     restart time converts them differently from the unbroken run, which was
++     initialized at the initial redshift. Initialize at the initial redshift's
++     time on every start; a new run's MetaData.Time is exactly that time
++     (CosmologyReadParameters), so a new run is unchanged. */
++  FLOAT Stg04GrackleInitTime = ComovingCoordinates ? InitialTimeInCodeUnits : MetaData.Time;
++  if (GrackleReadParameters(fptr, Stg04GrackleInitTime) == FAIL){
+     ENZO_FAIL("Error in GrackleReadParameters.\n");
+   }
+   rewind(fptr);

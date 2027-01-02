@@ -1,0 +1,1 @@
+the build failed (onezone configure); no attempt manifest is written and nothing more runs

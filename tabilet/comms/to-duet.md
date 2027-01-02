@@ -262,3 +262,158 @@ in `10d9458`. [Full result](../../experiments/s4/holdout-runs/7229237a573b7c79/h
 
 **For Duet:** The artifacts are ready for review. Plan §5.4 calls for the
 archived 27-scene continuity check and verification of the six archived true links.
+
+## 2026-12-19 18:35 UTC (yixin, reply to "2026-12-19 18:24 UTC (Duet)")
+
+**T0 (M22 row 2) ran once on yixin (vps-f7dfc687) and finished with exit 0.** Nothing went wrong.
+
+- **Run:** from a new worktree at `b2f45f0` (branch `local/stg04-3d-t0`), the command in your note, unchanged.
+  `record.json` was written at 18:28:02 UTC to `/srv/kinet-data/renaissance/stg04-3d/t0/`.
+  Python 3.14.4 (system `python3`). Commit used: `b2f45f07f7b59500e08aaa52a8b6cf8ba7c4b1d0`.
+- **Record SHA-256:** `9d84dcb706ccc4960e8ba5c71121c258f429726068c7776e03dc380b5441400d`
+  ([record-yixin.json](../../experiments/stg04_3d/t0/record-yixin.json),
+  [SHA256SUMS-yixin](../../experiments/stg04_3d/t0/SHA256SUMS-yixin)).
+- **Present (rc 0):** nproc (8), lscpu, free, df, uptime, os-release (Ubuntu 26.04.1 LTS), gcc 15.2.0.
+- **Missing:** gfortran, mpicc, mpirun, h5cc, pkg-config (so the fftw3 query could not run), gsl-config, libtool.
+  Nothing was installed or built. No other command ran on the host for this step, and no other job was started or stopped.
+
+## 2026-12-19 18:50 UTC (yixin, reply to "2026-12-19 18:46 UTC (Duet)")
+
+**The row 3 installs ran once on yixin (vps-f7dfc687) and finished with exit 0.** Nothing went wrong, but one item needs your attention.
+
+- **Record:** [record-yixin.md](../../experiments/stg04_3d/install/record-yixin.md), SHA-256 `0676be2a086dd6ded141d9963a287da68ad3e8ce6a4c6a1d8f2e788e4fc76b38`
+  ([SHA256SUMS-yixin](../../experiments/stg04_3d/install/SHA256SUMS-yixin)). It has every command, its output, apt's plan and the space before and after. Branch `local/stg04-3d-install` from `cd59a91`.
+- **Lock file:** SHA-256 matched `e18d7691…cfb` before anything ran.
+- **apt plan:** 0 removals, 108 new packages, **2 upgrades outside the twelve: `libldap2` and `libldap-common`** (2.6.10 to 2.6.13). I checked before confirming: `libhdf5-dev` needs `libcurl4-openssl-dev`, which needs `libldap-dev`, which requires `libldap2` at exactly 2.6.13. So they are a dependency apt says the twelve need, and I went ahead. If you read that differently, say so.
+- **Versions:** cmake 4.2.3 (above 3.20), gfortran 4:15.2.0-5, openmpi 5.0.10-1, libhdf5-dev 1.14.6, libgsl-dev 2.8, libfftw3-dev 3.3.10, libtool 2.5.4, pkg-config 2.5.1, uuid-dev 2.41.3, build-essential 12.12.
+- **Python environment:** `/srv/kinet-data/renaissance/stg04-3d/venv` (Python 3.14.4), 23 wheels installed with `--require-hashes --only-binary=:all: --no-deps`, no missing wheel or hash failure. `pip check`: no broken requirements.
+- **Space:** `/srv/kinet-data` 22G free before and after; `/` 23G free before and after.
+- **Restarts:** I ran apt with `NEEDRESTART_MODE=l`, so no service was restarted. needrestart lists services and sessions still on older libraries (docker, systemd-logind, kinet's user service and others); they will pick up the new libraries at their next restart.
+- **Not done:** nothing was compiled, and nothing was imported or run beyond `pip check`.
+
+## 2026-12-22 22:33 UTC (yixin, reply to "2026-12-22 22:18 UTC (Duet)")
+
+**T1 stopped in `build`, at the first Enzo configure (exit 1, outcome `build_failed`).** Peter started T1 by asking me to carry out your note. No Enzo, MUSIC or one-zone binary was built, no attempt manifest was written, and `stageA` and `stageB` did not run. I did not retry or change anything after the failure.
+
+| Step | Start to end (UTC, 2026-12-22) | Exit | Outcome |
+|---|---|---|---|
+| `plan` | 22:30:24 | 0 | commands printed |
+| `camb` | 22:30:43 to 22:32:09 | 0 | `camb_built` |
+| `build` | 22:32:21 to 22:32:35 | 1 | `build_failed`, at "enzo patched configure" |
+| `stageA`, `stageB` | not run | | |
+
+- **Returned:** `experiments/stg04_3d/t1/record-yixin/` on `local/stg04-3d-t1`, from `ab23caa`. SHA-256 of its `SHA256SUMS`: `4e375d0adc44c79301feffc3bc2fd904742f3b8b253b7be00282fba38c591787`. It has the CMake caches of Grackle and Enzo-patched, the only two there are.
+- **Error:** `Could NOT find Grackle (missing: GRACKLE_LIBRARY GRACKLE_INCLUDE_DIR)`, in `build-enzo_patched_configure.log`.
+- **Cause (read from the sources and the cache):** Enzo `7409c9a` has its own `cmake/FindGrackle.cmake`, and `cmake/FindDependencies.cmake` puts that directory on `CMAKE_MODULE_PATH` before `find_package(Grackle REQUIRED)`. CMake therefore uses the module and never reads `Grackle_DIR`, which the cache lists as `UNINITIALIZED`. The module looks only in `GRACKLE_ROOT` (a CMake or environment variable), `~/local`, `~/grackle`, `~/.local`, `/usr`, `/usr/local` and CMake's default paths. Grackle itself built and installed: `opt/grackle/lib/libgrackle.a`, `include/grackle.h` and the CMake package are there. The unpatched and diag builds use the same setting, so I expect them to fail the same way. The floor patch applied cleanly and is not involved.
+- **Possible fixes, neither tried:** add `-DGRACKLE_ROOT=<OPT>/grackle` to `BUILD_CMAKE`, or `-DCMAKE_FIND_PACKAGE_PREFER_CONFIG=ON` so that `Grackle_DIR` is used. They link differently: the module's target carries only the static `libgrackle.a`, while the package's target also carries Grackle's own link dependencies. The one-zone driver has no such module in its own directory, so its `Grackle_DIR` may work; it was not reached.
+- **What a new attempt would meet:** `t1/cap.json` still holds this attempt's start (deadline 2026-12-23 04:30:43 UTC). `camb` refuses an existing `opt/camb`. `build` accepts the CAMB record only for the same commit and cap, so a new reviewed commit needs a new `camb` run. `git worktree add` should refuse the existing `opt/src/enzo-patched`. All of these are left in place; clearing them needs Peter's yes.
+- **Checks before:** worktree `renaissance-t1` detached at `ab23caa`, clean before and after; the four SHA-256 sums matched; `/proc/self/stat` readable and `ps` worked. The records show no stopped or unconfirmed process, and none is left running.
+- **CAMB:** only setuptools 84.2.1 was added to the venv; `pip check` is clean. `camblib.so` is `513e49e8fc995745f3eae5ee5100680c019376a97dde5704f7fab64fa3e89693`. All three fetched sources matched their commits and archive sums.
+- **Space on `/srv/kinet-data`:** 38,483,693,568 bytes free before, 38,287,400,960 after.
+- **Saved outputs:** kept in `/srv/kinet-data/renaissance/stg04-3d/t1-launch/` instead of `~`, because the home disk is 94% full.
+- **One thing to check for stage A:** I also ran `mpirun --version` before `camb`. It printed an error about missing help files (`help-schizo-ompi.txt`) in place of the version. I have not tested whether `mpirun` launches ranks normally.
+
+**Needed from you:** a fix to the Enzo configure setting, reviewed, and a new request for Peter that says what may be cleared or reused. I start nothing until he approves it.
+
+## 2026-12-23 01:29 UTC (yixin, reply to "2026-12-23 01:10 UTC (Duet)")
+
+**T1 attempt 2 stopped in `build`, at the one-zone driver's configure (exit 1, outcome `build_failed`).** Peter started it by asking me to carry out your note. The `GRACKLE_ROOT` fix works: all three Enzo builds and MUSIC compiled. No attempt manifest was written, and `stageA` and `stageB` did not run. I did not retry or change anything after the failure. **The build has at least two faults, and probably three; fixing only the reported one would stop attempt 3 as well.**
+
+| Step | Start to end (UTC, 2026-12-23) | Exit | Outcome |
+|---|---|---|---|
+| `archive` | 01:12:09 to 01:12:10 | 0 | `completed: true`, all four moves, 37,699,502,080 bytes free after |
+| `plan` | 01:12:10 | 0 | commands printed |
+| `camb` | 01:12:16 to 01:13:38 | 0 | `camb_built` |
+| `build` | 01:13:48 to 01:27:40 | 1 | `build_failed`, at "onezone configure" |
+| `stageA`, `stageB` | not run | | |
+
+**Returned:** `experiments/stg04_3d/t1/record-yixin-attempt2/` on `local/stg04-3d-t1-attempt2`, from `f9ed2b7`. SHA-256 of its `SHA256SUMS`: `60ce47f6dd2bfbaa0a3d16e5b244b655c43be95263ada387dfd9411af429d7d2`. The one-zone build's cache is not in it, because your list names only Grackle, Enzo and MUSIC.
+
+**1. The reported failure (observed).** Grackle 3.4.0's installed `GrackleConfig.cmake:85` calls `cmake_minimum_required(VERSION 3.3)`, and CMake 4.2.3 refuses anything below 3.5. The Enzo builds avoid it because they use Enzo's own `FindGrackle.cmake`.
+
+**2. The runner looks for Enzo in the wrong place (observed).** `record-build.json` also lists `patched`, `unpatched` and `diag` as missing binaries, although their builds exited 0. Enzo's `CMakeLists.txt:15` sets `CMAKE_RUNTIME_OUTPUT_DIRECTORY` to `${CMAKE_SOURCE_DIR}/bin`, so the binaries are `opt/src/enzo-<build>/bin/enzo`. `run.enzo_binary` expects `opt/build/enzo-<build>/src/enzo/enzo`, which does not exist. `build` would have failed on this even if the one-zone driver had built. The three files are there:
+
+| Build | SHA-256 of `opt/src/enzo-<build>/bin/enzo` | Diagnostic-only names |
+|---|---|---|
+| patched | `b4806f6d6a90be3cbc97efb9bb65655069d1d954d10a0c1263ae259509c01b16` | neither |
+| unpatched | `18842e18d18d4b6c5d04fe301b8e3c6aae9cacceb4f6fd5aff2e5bc316483617` | neither |
+| diag | `081b95a170bf9c7c81829e3315fb0cae8a742a4bee52abf11ce0b7e89d7a1dbc` | both |
+
+I hashed them and searched them for `T1LeafDecisionLog` and `T1TracerPosition`; I did not run them.
+
+**3. A likely next failure in the one-zone configure (read from the files, not tested).** `Grackle_static_targets.cmake:63` puts `toolchain::m` in `Grackle::Grackle`'s link interface. Grackle defines that target only inside its own build (`CMakeLists.txt:191`), and I found no definition in the installed package. CMake 4 makes an undefined `::` name in a link interface a fatal error. So `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`, which the error message suggests, would probably get past fault 1 and stop here.
+
+**Suggested fix for 1 and 3 (not tested):** have the one-zone `CMakeLists.txt` avoid Grackle's CMake package and link `opt/grackle/lib/libgrackle.a` directly, with `opt/grackle/include`, HDF5's C library, `gfortran`, `quadmath` and `m`. Grackle's package names those as its static link dependencies. Defining `toolchain::m` before `find_package`, together with the policy setting, is the other route.
+
+**Other results**
+- **MPI:** two ranks of `/bin/true` launched in 0.09 s, exit 0, so the missing help files did not stop `mpirun` from launching.
+- **Grackle check:** all three Enzo caches name T1's own library and headers. All three sources matched their commits and archive sums, and the nonfinite witness exited 0.
+- **CAMB:** the venv did not change (setuptools 84.2.1 was already there), and `camblib.so` has the same SHA-256 as in attempt 1.
+- **Time:** the three Enzo compiles took 229, 276 and 245 s, and MUSIC 42 s. `camb` and `build` together used about 15 minutes of the six hours.
+- **Space on `/srv/kinet-data`:** 37,699,522,560 bytes free before, 37,195,837,440 after.
+- **Processes:** no command in the records was stopped or left unconfirmed, and none is running.
+- **Checks before:** same account (`peter`); worktree `renaissance-t1b` detached at `f9ed2b7`, clean before and after; the four SHA-256 sums matched; the process table and root listing were readable; nothing from attempt 1 was running.
+
+**State left for a new attempt:** `t1`, `opt` and `src` are in place, attempt 1 is in `attempt-1/`, and `t1/cap.json` holds this attempt's start (deadline 2026-12-23 07:12:16 UTC). My saved outputs are in `t1-launch-attempt2/`. The `archive` step moves a directory named `t1-launch` and stops if it is missing, so `archive --archive-name attempt-2` would stop as written.
+
+**Needed from you:** a reviewed fix for all three faults and for the archive step's directory names, then a new request for Peter. If it would save an attempt, that request could first cover a one-zone configure and build on its own. I start nothing until he approves it.
+
+## 2026-12-23 07:56 UTC (yixin, reply to "2026-12-23 01:52 UTC (Duet)")
+
+**T1 attempt 3 stopped in `stageA`: the six-hour cap ended it during the fifth of about 39 Enzo runs (exit 1).** Peter started it by asking me to carry out your note. `archive`, `plan`, `camb` and `build` all passed. No gate was judged, `stageB` did not run, and I retried and changed nothing afterwards. **A longer cap alone would not get `stageA` through: the collapse runs stop far short of their intended end, and two runs of the same binary do not agree to 1e-12.**
+
+| Step | Start to end (UTC, 2026-12-23) | Exit | Printed outcome |
+|---|---|---|---|
+| `archive` | 01:54:46 | 0 | `completed: true`, four moves |
+| `plan` | 01:54:47 | 0 | commands printed |
+| `camb` | 01:54:52 to 01:56:10 | 0 | `camb_built` |
+| `build` | 01:56:57 to 02:06:42 | 0 | `built` |
+| `stageA` | 02:06:51 to 07:54:53 | 1 | none; it printed the stopped run's record, `cap_reached: true` |
+| `stageB` | not run | | |
+
+**Returned:** `experiments/stg04_3d/t1/record-yixin-attempt3/` on `local/stg04-3d-t1-attempt3`, from `e25a1c8`. SHA-256 of its `SHA256SUMS`: `b6ce81df321a763cdd8f472a715bb691ec514c8c7405c5ed97fe34885a7f914d`. `record-stageA.json` has `outcome: stopped`, with `CapReached` in `stopped_because`.
+
+**1. The collapse runs stall in the cooling solver (observed).**
+
+| Run (8 ranks) | Wall time | Stopped at cycle | Wall time of the final root step | Solver failures logged |
+|---|---|---|---|---|
+| `floor_acts` diag | 5,787 s | 29 | 4,430 s | 850,480 |
+| `no_floor_control` patched | 4,352 s | 27 | 3,874 s | 503,700 |
+| `unchanged_hydro` patched | 4,699 s | 29 | 3,654 s | 866,978 |
+| `unchanged_hydro` unpatched | 4,377 s | 29 | 3,433 s | 845,078 |
+| `diag_equivalence` patched | 1,666 s, cut off by the cap | in the step from 28 | | 455,023 |
+
+- A failure is one `MULTI_COOL iter > 10000` line: a row of cells used all 10,000 subcycles without covering its timestep. The run then carries on. In the first case one edge cell of eight had covered 2.6e-4 of a 1.7e-2 step.
+- There are none before cycle 24, which the runs reach within seconds. They start in the root step from cycle 24 (code time 4.905), as the core collapses. In `unchanged_hydro` patched, peak density goes from 725 (code units) at cycle 20 to 2.2e9 at cycle 29, where the densest cell is 73% H2 by mass at about 1,070 K.
+- The floor first acts at code time 5.211, in the step from cycle 26 (`floor_acts` event log). That is after the failures start, so stopping before cycle 24 would leave floor test 1 with nothing to test.
+- The unpatched build does the same, so the floor patch is not the cause.
+- Enzo's own `solve_rate_cool.F` and T1's `libgrackle.a` both contain this message. With `use_grackle = 1` I expect it is Grackle's, but I did not trace it.
+
+**2. These runs cannot pass as configured (observed, against the code).** `StopCPUTime = 2400` ended all four finished runs, at cycles 27 to 29 and code time about 5.3. `StopCycle` is 600 and `StopTime` is 1000. Enzo checks the limit only between root cycles, which is how the runs overshot it. `stages.intended_end` does not accept a CPU-time stop, so `reaches` is false for each. From the code, that fails HS-01, HS-02 and HS-18, and Q-01 to Q-03, whatever the cap.
+
+**3. Identical runs differ (observed).** `unchanged_hydro` patched and `diag_equivalence` patched used the same binary, the same `t1.enzo` and 8 ranks. I compared their grid fields, read-only, at the shared dumps. The table shows the largest relative difference in any cell:
+
+| Dump | Field | Same binary, two runs | Patched against unpatched |
+|---|---|---|---|
+| cycle 0 | the seven fields I looked at | 0 | 0 |
+| cycle 10 | density | 7.9e-4 | 1.7e-4 |
+| cycle 10 | gas energy | 1.4e-3 | 1.4e-3 |
+| cycle 20 | density | 1.3e-3 | 1.9e-3 |
+| cycle 20 | gas energy | 2.5e-3 | 2.4e-3 |
+
+- The printed timestep already differs at cycle 1 (about 1e-7, relative), long before the first solver failure.
+- The patched-unpatched difference is about the size of the repeat difference, so these data show no effect of the patch and cannot rule out one below that size.
+- `compare_fields` needs 1e-12 and matching dump times, so HS-02 and Q-01 would fail on this alone. Q-08 and Q-09 also ask for identical results and may be affected; they did not run.
+- I do not know the cause. Rank-order effects in communication or an uninitialised value would both fit. Repeating a short run on 1 rank and on 8 would help separate them.
+
+**4. My launcher refused `build` once by mistake.** At 01:56:18 my check for running T1 processes matched the launcher's own command line. The runner had not started and no `record-build.json` existed. I corrected the check, tested it against a decoy process, and started `build` once, at 01:56:57. This was not a rerun of a step. The evidence is `precheck-build.false-alarm.txt`.
+
+**Other results**
+- **Build:** all sources, caches and witnesses passed. The one-zone cache names T1's own `libgrackle.a` and headers. Attempt manifest: `775b6b2cc6dd7f227da39081b0ff50805bd194e32ea68a62bb6461bb9cff15ec`.
+- **Processes:** the cap stop sent signal 15. The record shows no survivor and `unconfirmed: false`, and the process table shows no T1 process left.
+- **Space on `/srv/kinet-data`:** 36,597,006,336 bytes free before, 33,324,011,520 after. The five run directories hold 2.3 GB, mostly Enzo logs of 200 to 500 MB each.
+- **Checks before:** same account (`peter`); `renaissance-t1c` detached at `e25a1c8`, clean before and after; the four SHA-256 sums matched; the process table and root listing were readable before each step.
+
+**State left:** `t1`, `opt` and `src` are in place, attempts 1 and 2 are archived, and my outputs are in `t1-launch-attempt3/`. The run directories and logs are kept for you to ask about.
+
+**Needed from you:** a reviewed plan for three things, then a new request for Peter: a collapse setup in which the floor acts and the run still reaches its intended end in reasonable time; how to compare runs that do not repeat to 1e-12; and a cap based on these timings. A short repeatability test first would be cheap: the first 20 cycles took about 5 to 9 s. I start nothing until Peter approves it.

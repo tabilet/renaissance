@@ -1,0 +1,189 @@
+{
+ "comparator_schema_sha256": "eaf546d1010422585c7074e3c42e519326822320d59492280b5c196da75897c1",
+ "dumps": {
+  "attempt-001/RD0001/RedshiftOutput0001": {
+   "files": {
+    "RedshiftOutput0001": "156fe81e18959ed7afae93480b0e7771bbb0f8bf6bd4cd5509c7cbe967639d90",
+    "RedshiftOutput0001.boundary": "0e637987cb1098bd9a41f92eb927b6c0435de9ee684b7ca48416fa106437bf65",
+    "RedshiftOutput0001.boundary.hdf": "fe421ca051ff419aa25085144df7869f01655d91f00c3301245812387abbf010",
+    "RedshiftOutput0001.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0001.cpu0000": "9f0177fe29134877ac2439b5f72d234908905097e827a59d92fbbc7ddb4dea4f",
+    "RedshiftOutput0001.cpu0001": "a1d57e0d677c4905a654ba702ee15e4b28cf239f11e8bc195e95511bf899c114",
+    "RedshiftOutput0001.hierarchy": "75f1596f428368ffbe947483be3d22ee583034d55e1b5155bfa6d14687ed6745",
+    "RedshiftOutput0001.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "params": {
+    "CosmologyCurrentRedshift": "28",
+    "CosmologyFinalRedshift": "28",
+    "InitialCycleNumber": "99",
+    "InitialTime": "14.898883071898155",
+    "Stg04CheckpointPhase": "1",
+    "Stg04CheckpointReason": "1",
+    "StopCPUTime": "3000",
+    "StopTime": "14.898883071898155"
+   },
+   "pending_slots": {},
+   "seal": {
+    "binary_sha256": "025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5",
+    "files_equal_now": true,
+    "manifest_sha256": "8a6b20e84306fb38f62bc21e0676686f941a116edf3baf0b887eb77168bd636e",
+    "path": "attempt-001/RD0001/RedshiftOutput0001"
+   }
+  },
+  "attempt-002/DD0020/DD0020": {
+   "files": {
+    "DD0020": "772e03630ba72a03487575d1fac11283e3a4ae3357b33905b39d7e2cb1b4f3e3",
+    "DD0020.boundary": "b09b273807aa5862224f3a0b5e378600cee3ba16ae468379f515db449e0f1485",
+    "DD0020.boundary.hdf": "046787d76fab8d2c35d7113c363e051c3e3aed120213d21ea8b52f3f15eb891f",
+    "DD0020.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0020.cpu0000": "e9ddfd5c2853bc2d7db528ee49740bf43c0adbca5a31d9df266de22d77dcc3b0",
+    "DD0020.cpu0001": "4c32d9abb6c18bcce873132751f8e78e33943b61ad8ad3a8b5566b115e60f19d",
+    "DD0020.hierarchy": "525386154cef653a3df85c8255add50a1c858e8ed108f4cc0123c550658e5923",
+    "DD0020.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "params": {
+    "CosmologyCurrentRedshift": "26.879309750071872",
+    "CosmologyFinalRedshift": "26",
+    "InitialCycleNumber": "101",
+    "InitialTime": "15.806178096187146",
+    "Stg04CheckpointPhase": "0",
+    "Stg04CheckpointReason": "0",
+    "StopCPUTime": "40",
+    "StopTime": "16.584543244503653"
+   },
+   "pending_slots": {
+    "CosmologyOutputRedshift[2]": "26"
+   }
+  },
+  "attempt-002/DD0021/DD0021": {
+   "files": {
+    "DD0021": "0dacc84f19017484de45831c8532ffa49baa9c51e82b94f4ce787d81e1e45607",
+    "DD0021.boundary": "97e72d2a4af5688c78c5e0720a7f33941429bc1604e0a55b96e406846f25446c",
+    "DD0021.boundary.hdf": "075518780784ced941a9f00be465cbf3d3ab0340bdb9d48d026b445b8eb726ed",
+    "DD0021.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "DD0021.cpu0000": "914e5118ef563c72e304bf5ef6cf63b2cc0ce4b7d790300df34bc7adf7339570",
+    "DD0021.cpu0001": "d3b16f28e7e65ab68be87d3a698dae2e5a9c42bab46cde41fcc1e07613aec5ea",
+    "DD0021.hierarchy": "2489b7ab6431e14bf92b94ada85b82996d27f13dd99c794126d44750fd4512c8",
+    "DD0021.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "params": {
+    "CosmologyCurrentRedshift": "26.335311408621589",
+    "CosmologyFinalRedshift": "26",
+    "InitialCycleNumber": "102",
+    "InitialTime": "16.280337905945089",
+    "Stg04CheckpointPhase": "1",
+    "Stg04CheckpointReason": "3",
+    "StopCPUTime": "40",
+    "StopTime": "16.584543244503653"
+   },
+   "pending_slots": {
+    "CosmologyOutputRedshift[2]": "26"
+   },
+   "seal": {
+    "binary_sha256": "025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5",
+    "files_equal_now": true,
+    "manifest_sha256": "475db74e2adc0c5c7281e5a657ad23611bf54461323a03afb141a80ac13dca4d",
+    "path": "attempt-002/DD0021/DD0021"
+   }
+  },
+  "attempt-003/RD0002/RedshiftOutput0002": {
+   "files": {
+    "RedshiftOutput0002": "5e36c9dc4d6ac1d0d24c6346dbcf35e4b58a857bd6a6cb60961f45671e2cbd0a",
+    "RedshiftOutput0002.boundary": "3aaacd8eb7f594d732efdbdd2fca9960511c78263a756b64208b8964238bd2a6",
+    "RedshiftOutput0002.boundary.hdf": "cdad520e4dae36e341bcb632d65609f8c4c8be51245bfd32755c706670379aa2",
+    "RedshiftOutput0002.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0002.cpu0000": "23076b08827988cc3017a3c9dd02f11c8b358dc44e5310812936b950e3630435",
+    "RedshiftOutput0002.cpu0001": "4d2e1d9aaf23ad62bda8a13a39f5493a3684149d1b108cb28dbf61f9d0ca0065",
+    "RedshiftOutput0002.hierarchy": "34775da50a5fc3e11f50383688efdbc40aadbad0ad35677decaa06fd5b329c57",
+    "RedshiftOutput0002.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "params": {
+    "CosmologyCurrentRedshift": "26.000000000000014",
+    "CosmologyFinalRedshift": "26",
+    "InitialCycleNumber": "103",
+    "InitialTime": "16.584543244503653",
+    "Stg04CheckpointPhase": "1",
+    "Stg04CheckpointReason": "1",
+    "StopCPUTime": "3000",
+    "StopTime": "16.584543244503653"
+   },
+   "pending_slots": {},
+   "seal": {
+    "binary_sha256": "025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5",
+    "files_equal_now": true,
+    "manifest_sha256": "8612c8bbf7858eea439d932fb1379dacb0a6f1c773905a83eeaef3f6403eb953",
+    "path": "attempt-003/RD0002/RedshiftOutput0002"
+   }
+  },
+  "source/RD0000/RedshiftOutput0000": {
+   "files": {
+    "RedshiftOutput0000": "f77d84057bb76834e9f75b725ac1c78fd794f77d4feada924a627a464ad34df7",
+    "RedshiftOutput0000.boundary": "3b531e658e0920b529d0091acd9c5f0cd49bf33d1eb7f668e488da0d950f30d5",
+    "RedshiftOutput0000.boundary.hdf": "f798cc479de4a8c660bb2743bdd95d8a284ee5504a7931051ef7af38d4717718",
+    "RedshiftOutput0000.configure": "038f6ba489c629d00b7fb776d46953138725d1ff66913150ceed2ae6f51f2316",
+    "RedshiftOutput0000.cpu0000": "00f6cb03b8c0f057520a62d5a70e5bf34e5967fac10656f98a47d2e0869f6595",
+    "RedshiftOutput0000.cpu0001": "4ee27ac85171faca370efad74c182bb21e500aa90f942f4f010031689c4baa56",
+    "RedshiftOutput0000.hierarchy": "f5d7e52bf0adb8dd54110517ae37d2ce1fe6db0c4d4785fa743ff1793e47cb19",
+    "RedshiftOutput0000.memorymap": "b403f49aac7ddececf231cb7d3450a1d5d8cc9faf117cd8b95bd146c407541cf"
+   },
+   "params": {
+    "CosmologyCurrentRedshift": "29.999999999999993",
+    "CosmologyFinalRedshift": "30",
+    "InitialCycleNumber": "95",
+    "InitialTime": "13.480603646102415",
+    "Stg04CheckpointPhase": "1",
+    "Stg04CheckpointReason": "1",
+    "StopCPUTime": "2.592e+06",
+    "StopTime": "13.480603646102415"
+   },
+   "pending_slots": {},
+   "seal": {
+    "binary_sha256": "025602ad6eac891958b007b5ba5415ba54c82756db54be78af264b19e6a4c9b5",
+    "files_equal_now": true,
+    "manifest_sha256": "f6bfc85e7a399b84b9881c7fe0824c1607aaa336c6aa8a08b64963f0be0aa15c",
+    "path": "source/RD0000/RedshiftOutput0000"
+   }
+  }
+ },
+ "journal_last": {
+  "done": [
+   {
+    "cycle": 95,
+    "digest": "f6bfc85e7a399b84b9881c7fe0824c1607aaa336c6aa8a08b64963f0be0aa15c",
+    "i": 0,
+    "path": "source/RD0000/RedshiftOutput0000",
+    "time": "13.480603646102415"
+   },
+   {
+    "cycle": 99,
+    "digest": "8a6b20e84306fb38f62bc21e0676686f941a116edf3baf0b887eb77168bd636e",
+    "i": 1,
+    "path": "attempt-001/RD0001/RedshiftOutput0001",
+    "time": "14.898883071898155"
+   },
+   {
+    "cycle": 103,
+    "digest": "8612c8bbf7858eea439d932fb1379dacb0a6f1c773905a83eeaef3f6403eb953",
+    "i": 2,
+    "path": "attempt-003/RD0002/RedshiftOutput0002",
+    "time": "16.584543244503653"
+   }
+  ],
+  "evidence": [],
+  "held": [
+   "attempt-002/DD0020/DD0020"
+  ],
+  "pending": [],
+  "resume": {
+   "cycle": 103,
+   "digest": "8612c8bbf7858eea439d932fb1379dacb0a6f1c773905a83eeaef3f6403eb953",
+   "i": 2,
+   "kind": "save",
+   "path": "attempt-003/RD0002/RedshiftOutput0002",
+   "time": "16.584543244503653"
+  }
+ },
+ "script_sha256": "ed4987e4c580c042d63c880e0a95680005a32c468ac062971894a543b6689899",
+ "source_unchanged": true,
+ "witness_record_sha256": "6b432c39e33915402a3b5fa56f8ae4023466bdf72830ab541967552194ca4638"
+}

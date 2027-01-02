@@ -1,0 +1,1756 @@
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/EvolveHierarchy.C enzo-fl3/src/enzo/EvolveHierarchy.C
+--- enzo-fb5/src/enzo/EvolveHierarchy.C	2026-12-24 21:53:07.169710249 +0000
++++ enzo-fl3/src/enzo/EvolveHierarchy.C	2027-01-02 13:51:53.943801317 +0000
+@@ -79,7 +79,7 @@
+ #endif		 
+ 		 FLOAT WriteTime = -1);
+ 
+-int FloorLogWriteStart(double t, int cycle);
++int FloorLogWriteStart(double t, int cycle, int rank, int OutputFirstTimeAtLevel);
+ int Group_WriteAllData(char *basename, int filenumber,
+ 		 HierarchyEntry *TopGrid, TopGridData &MetaData,
+ 		 ExternalBoundary *Exterior, 
+@@ -442,7 +442,8 @@
+      stopped run wrote after its last dump can be told apart (Grid_FloorLog.C). */
+ 
+   if (FloorLog)
+-    if (FloorLogWriteStart(double(MetaData.Time), MetaData.CycleNumber) == FAIL)
++    if (FloorLogWriteStart(double(MetaData.Time), MetaData.CycleNumber, MetaData.TopGridRank,
++                           MetaData.OutputFirstTimeAtLevel) == FAIL)
+       ENZO_FAIL("Error in FloorLogWriteStart.\n");
+ 
+   /* Check for output. */
+@@ -723,12 +724,16 @@
+ */
+ #endif
+ 
+-    if (EvolveLevel(&MetaData, LevelArray, 0, dt, Exterior
++    FloorLogInLevel = 1;        /* STG-04 floor log: an output now is in-level */
++    int EvolveLevelReturn = EvolveLevel(&MetaData, LevelArray, 0, dt, Exterior
+ #ifdef TRANSFER
+                 , ImplicitSolver
+ #endif
+                 ,dt, SiblingGridListStorage
+-                ) == FAIL) {
++                );
++    if (EvolveLevelReturn != FAIL)
++      FloorLogInLevel = 0;
++    if (EvolveLevelReturn == FAIL) {
+         if (NumberOfProcessors == 1) {
+             fprintf(stderr, "Error in EvolveLevel.\n");
+             fprintf(stderr, "--> Dumping data (output number %d).\n",
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/EvolveLevel.C enzo-fl3/src/enzo/EvolveLevel.C
+--- enzo-fb5/src/enzo/EvolveLevel.C	2026-12-24 18:15:30.990994138 +0000
++++ enzo-fl3/src/enzo/EvolveLevel.C	2027-01-02 19:53:16.067014921 +0000
+@@ -122,6 +122,13 @@
+ 		      LevelHierarchyEntry *LevelArray[], int level);
+ int  ReportMemoryUsage(char *header = NULL);
+ int  UpdateParticlePositions(grid *Grid);
++int FloorLogCountSite(int owned, int nfields, int level, int cycle);
++int FloorLogGridList(HierarchyEntry **Grids, int ngrids, int level, int cycle);
++int FloorLogWindowOpen(LevelHierarchyEntry *LevelArray[], int level, int cycle);
++int FloorLogWindowInterval(LevelHierarchyEntry *LevelArray[], int level, FLOAT t0, float dt);
++int FloorLogWindowClose(int level);
++int FloorLogBeforePush(grid *g, int level);
++int FloorLogAfterPush(grid *g, int level);
+ int  CheckEnergyConservation(HierarchyEntry *Grids[], int grid,
+ 			     int NumberOfGrids, int level, float dt);
+ int GenerateGridArray(LevelHierarchyEntry *LevelArray[], int level,
+@@ -394,11 +401,22 @@
+ 
+   while ((CheckpointRestart == TRUE)
+         || (dtThisLevelSoFar[level] < dtLevelAbove)) {
++
++    /* STG-04 floor log, revision 3: the level's grid list, the same on every
++       rank, at the top of each substep of an eligible level (a collective). */
++    if (FloorLog)
++      if (FloorLogGridList(Grids, NumberOfGrids, level, LevelCycleCount[level]) == FAIL ||
++          FloorLogWindowOpen(LevelArray, level, LevelCycleCount[level]) == FAIL)
++        ENZO_FAIL("Error in FloorLogGridList or FloorLogWindowOpen.");
+     if(CheckpointRestart == FALSE) {
+ 
+     TIMER_START(level_name);
+     SetLevelTimeStep(Grids, NumberOfGrids, level, 
+         &dtThisLevelSoFar[level], &dtThisLevel[level], dtLevelAbove);
++    /* STG-04 floor log, revision 3: the level step's interval */
++    if (FloorLog && FloorLogWindowInterval(LevelArray, level, Grids[0]->GridData->ReturnTime(),
++                                           dtThisLevel[level]) == FAIL)
++      ENZO_FAIL("Error in FloorLogWindowInterval.");
+ 
+     TimeSinceRebuildHierarchy[level] += dtThisLevel[level];
+ 
+@@ -576,8 +594,23 @@
+ 
+      if( UseHydro) {
+         if( HydroMethod != HD_RK && HydroMethod != MHD_RK ){
++            /* STG-04 floor log, revision 3: the call site's own count, and the
++               grid's index on the level for the logger's key. */
++            if (FloorLog)
++              FloorLogCountSite(Grids[grid1]->GridData->ReturnProcessorNumber() == MyProcessorNumber,
++                                Grids[grid1]->GridData->ReturnNumberOfBaryonFields(),
++                                level, LevelCycleCount[level]);
++            FloorLogGridIndex = grid1;
++#ifdef STG04_TRIAL_HOOKS
++            { char *m = getenv("STG04_TRIAL_FLOORLOG");
++              if (m != NULL && strcmp(m, "unset") == 0) FloorLogGridIndex = -1; }
++#endif
++            FloorLogLevelGrids = (void *) Grids;
++            FloorLogLevelNumberOfGrids = NumberOfGrids;
+             Grids[grid1]->GridData->SolveHydroEquations(LevelCycleCount[level],
+                     NumberOfSubgrids[grid1], SubgridFluxesEstimate[grid1], level);
++            FloorLogGridIndex = FloorLogLevelNumberOfGrids = -1;
++            FloorLogLevelGrids = NULL;
+         }else{
+                 if (HydroMethod == HD_RK)
+                     Grids[grid1]->GridData->RungeKutta2_1stStep
+@@ -672,7 +705,12 @@
+ 
+       /* Update particle positions (if present). */
+  
++      /* STG-04 floor log, revision 3: a coarse level's push, for the window */
++      if (FloorLog && FloorLogBeforePush(Grids[grid1]->GridData, level) == FAIL)
++        ENZO_FAIL("Error in FloorLogBeforePush.");
+       UpdateParticlePositions(Grids[grid1]->GridData);
++      if (FloorLog && FloorLogAfterPush(Grids[grid1]->GridData, level) == FAIL)
++        ENZO_FAIL("Error in FloorLogAfterPush.");
+ 
+     /*Trying after solving for radiative transfer */
+ #ifdef EMISSIVITY
+@@ -974,6 +1012,10 @@
+     /* Rebuild the Grids on the next level down.
+        Don't bother on the last cycle, as we'll rebuild this grid soon. */
+  
++    /* STG-04 floor log, revision 3: the level step's window closes here,
++       before its rebuild, done or skipped (the same with or without a stop) */
++    if (FloorLog && FloorLogWindowClose(level) == FAIL)
++      ENZO_FAIL("Error in FloorLogWindowClose.");
+     if (dtThisLevelSoFar[level] < dtLevelAbove)
+       RebuildHierarchy(MetaData, LevelArray, level);
+ 
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Grid.h enzo-fl3/src/enzo/Grid.h
+--- enzo-fb5/src/enzo/Grid.h	2026-12-25 04:01:11.993083023 +0000
++++ enzo-fl3/src/enzo/Grid.h	2027-01-02 13:51:53.941619833 +0000
+@@ -1878,7 +1878,9 @@
+ 
+ /* STG-04 floor log (Grid_FloorLog.C). */
+ 
+-int FloorLogRecord(float *FlooredPressure);
++int FloorLogCall(float *FlooredPressure, float C, int CycleNumber);
++int FloorLogPreflight(int level);
++int FloorLogPushRecord(int level, int after);
+ 
+ /* PPM Direct Euler Solver. */
+ 
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Grid_ComputePressure.C enzo-fl3/src/enzo/Grid_ComputePressure.C
+--- enzo-fb5/src/enzo/Grid_ComputePressure.C	2026-12-24 18:15:31.002994139 +0000
++++ enzo-fl3/src/enzo/Grid_ComputePressure.C	2027-01-02 11:45:43.020412402 +0000
+@@ -45,6 +45,11 @@
+   float velocity1, velocity2 = 0, velocity3 = 0;
+   int i, size = 1;
+ 
++#ifdef STG04_TRIAL_HOOKS
++  extern int Stg04TrialPressureCalls;
++  Stg04TrialPressureCalls++;
++#endif
++
+   /* Error Check */
+  
+   if (time < OldTime || time > Time) {
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Grid_FloorLog.C enzo-fl3/src/enzo/Grid_FloorLog.C
+--- enzo-fb5/src/enzo/Grid_FloorLog.C	2026-12-24 18:15:31.598994174 +0000
++++ enzo-fl3/src/enzo/Grid_FloorLog.C	2027-01-02 20:59:17.185733414 +0000
+@@ -1,55 +1,99 @@
+ /***********************************************************************
+ /
+-/  GRID CLASS: STG-04 FLOOR LOG
++/  GRID CLASS: STG-04 FLOOR LOG, REVISION 3
+ /
+ /  PURPOSE:
+-/    With FloorLog (source notes §42; Peter's 2026-12-24 14:15 UTC choice
+-/    of the plan §6.2 fallback with a floor log), each call of the PPM
+-/    solver whose pressure the minimum-pressure floor raised in some cell
+-/    appends to floor_log.<rank>.txt in the run directory:
+-/
+-/      FLOOR t dx nall nact mact ntr nstray ncell
+-/        t, dx: the grid's time and cell width (17 digits)
+-/        nall: cells raised, ghost zones included
+-/        nact: of them, active cells (the finest allowed level has no
+-/              subgrids, so no active cell is covered)
+-/        mact: their mass (density times cell volume, code units)
+-/        ntr:  tracers in a raised cell, ghost zones included (between the
+-/              particle push and the next rebuild a tracer can sit in a ghost
+-/              cell of its grid)
+-/        nstray: this grid's tracers outside it altogether (expected 0)
+-/        ncell: CELL lines that follow (FloorLogCells), one per raised cell
+-/      CELL t x y z active density p_unfloored p_floored
+-/        (FloorLogCells only; ghost cells included, active 1 or 0)
+-/
+-/    ntr counts tracer hits in this call, repeats across calls included. The
+-/    tracers themselves are not written per call (a collapse logged 21.7
+-/    million such lines in 40 cycles): each rank keeps the earliest time each
+-/    tracer sat in a raised cell since its last CHECK, and
+-/    FloorLogWriteCheck, called by Group_WriteAllData on every rank before
+-/    each dump, writes them as
+-/
+-/      RAISED id t_first
+-/      CHECK t cycle nfloor nraised ncell
+-/
+-/    sorted by id, and then the CHECK line, which counts this stretch's
+-/    FLOOR, RAISED and CELL lines so a missing rank or a cut log is found.
+-/    Every start, new or from a restart dump, first writes
+-/
+-/      START t cycle
+-/
+-/    on every rank (EvolveHierarchy), so a reader drops what a stopped run
+-/    wrote after the dump the next segment restarted from.
+-/
+-/    "Raised" compares the pressure ComputePressure returned with the floor
+-/    and without it (coefficient 0), so the H2 gamma correction is applied
+-/    to both alike. Group_WriteAllData closes each stretch with a CHECK line.
+-/    Nothing here changes a field.
++/    The T1-F floor log (spec §2, draft 8; Peter's 2026-12-24 14:15 UTC
++/    choice of the plan §6.2 fallback with a floor log). Increments 1 and 2
++/    (docs/drafts/stg04-t1-floorlog-rev3-plan.md): every eligible call, the
++/    two predicates and the tracer classes (§2.2 to §2.4).
++/
++/    The context. EvolveLevel counts, independently of the logger, every
++/    SolveHydroEquations call for a grid this rank owns, eligible or not, per
++/    (level, cycle), and sets the grid's index and the level's grid list for
++/    the call; at the top of each substep of an eligible level it checks that
++/    the level's grid list is the same on every rank (FloorLogGridList, a
++/    collective) and writes
++/
++/      GRIDS rank level cycle ngrids digest
++/
++/    SolveHydroEquations sets the level and its cycle count. With the log on,
++/    a hydro call with no such context stops the run, eligible or not.
++/
++/    Preflight (FloorLogPreflight, in SolveHydroEquations, before
++/    SetMinimumSupport and the first pressure evaluation, eligible calls
++/    only): the grid's rank, dimensions, indices and size, positive finite
++/    cell widths and dtFixed, the required field indices, every baryon field
++/    allocated and finite in every cell of the allocation, ghost zones
++/    included, and density positive. SolvePPM_DE then checks the floor
++/    coefficient before it evaluates the pressure, and, with the log on, the
++/    native ComputePressure return.
++/
++/    Each eligible call (UseMinimumPressureSupport on and level >
++/    MaximumRefinementLevel - 1) then appends to floor_log.<rank>.txt,
++/    raised cells or none,
++/
++/      CALL rank n level cycle index lx ly lz nx ny nz ax ay az sx sy sz t dt C
++/           nb_a nf_a nbf_a nb_g nf_g nbf_g ndiff ntr a_hit a_nonhit g_hit g_held
++/
++/    n: this rank's call counter, strictly increasing from 1 in the segment;
++/    index: the grid's place in the level's grid list; lx ly lz: its left
++/    edge; nx ny nz: its active dimensions; ax ay az: its allocation; sx sy sz:
++/    the first active index; t, dt, C: its time, dtFixed and the floor
++/    coefficient (17 digits). Then cells by predicate, branch only, final
++/    only, both, active (_a) and ghost (_g) apart. Branch is the native
++/    ideal-gas test before the H2 correction, in the build's own types and
++/    order: p0 = max((Gamma-1) rho e, tiny) < pmin = C (Gamma-1) rho^2.
++/    Final is the floored pressure above the pressure computed with
++/    coefficient 0, both after the H2 correction. Each cell where the two
++/    differ gets
++/
++/      DIFF rank n i j k active p_floored p_unfloored rho e p0 pmin b f
++/
++/    Then the grid's tracers by class (§2.4). A tracer's cell is the cell of
++/    the allocation its native position is in; it is an active cell only
++/    where Stg04OwnerProven proves it the tracer's only active leaf (inside
++/    the domain, an active index of the holder, and exactly one grid of the
++/    level's list, the holder, with the position in its half-open edges).
++/    Raised is the union of the two predicates. Proven and raised: active hit
++/    (RAISED_A); proven and not raised: active nonhit; unproven and raised:
++/    ghost hit (RAISED_G); unproven and not raised: ghost-held (UNRESOLVED).
++/    A tracer outside its grid's allocation, or at a non-finite position,
++/    stops the run (a STRAY line first). With FloorLogDetail (tests and the
++/    independent oracle only) each tracer of each call also gets
++/
++/      TR rank n type id class i j k        (class A, N, H or G)
++/
++/    Before each output every rank writes, per (level, cycle) key,
++/
++/      COUNT level cycle site_eligible site_ineligible logged
++/
++/    then, each sorted by (type, ID), each tracer's earliest time in the
++/    stretch as
++/
++/      RAISED_A type id t      RAISED_G type id t      UNRESOLVED type id t
++/
++/    and CHECK t cycle ncall ndiff ncount nraised_a nraised_g nunresolved.
++/
++/    START refuses every configuration but the pinned one (ideal gas, PPM,
++/    no MHD, no cosmic rays, no opacity-limit problems, rank 3, the floor on,
++/    FloorLogCells 0), because only there is the second ComputePressure call
++/    read-only, and records DualEnergyFormalism, MultiSpecies, Gamma,
++/    tiny_number and FloorLogDetail. Nothing here changes a field.
+ /
+ ************************************************************************/
+ 
++#ifdef USE_MPI
++#include "mpi.h"
++#endif
+ #include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <limits.h>
+ #include <map>
++#include <string>
++#include <vector>
++#include <utility>
+ #include <math.h>
+ #include "ErrorExceptions.h"
+ #include "macros_and_parameters.h"
+@@ -59,178 +103,852 @@
+ #include "GridList.h"
+ #include "ExternalBoundary.h"
+ #include "Grid.h"
++#include "Hierarchy.h"
++#include "Stg04Sha256.h"
++#include "Stg04FloorLogOwner.h"
++
++typedef std::pair<int, int> FloorLogKey;          // (level, cycle)
++struct FloorLogCounts {
++  long long site_eligible, site_ineligible, logged;
++  FloorLogCounts() : site_eligible(0), site_ineligible(0), logged(0) {}
++};
++
++static std::map<FloorLogKey, FloorLogCounts> FloorLogByKey;
++static long long FloorLogCallCounter = 0;          // strictly increasing in a segment
++static long long FloorLogStretchCalls = 0, FloorLogStretchDiffs = 0;
++static int FloorLogStarted = 0;
++static grid *FloorLogPreflighted = NULL;           // the grid the last preflight passed
++
++typedef std::pair<int, PINT> FloorLogId;           // (type, ID)
++static std::map<FloorLogId, double> FloorLogRA, FloorLogRG, FloorLogUN;
++
++static void FloorLogEarliest(std::map<FloorLogId, double> &m, FloorLogId id, double t)
++{
++  std::map<FloorLogId, double>::iterator it = m.find(id);
++  if (it == m.end() || t < it->second)
++    m[id] = t;
++}
++
++static void FloorLogName(char *name, int n)
++{
++  snprintf(name, n, "floor_log.%04"ISYM".txt", MyProcessorNumber);
++}
++
++static int FloorLogAppend(const char *line)
++{
++  char name[64];
++  FloorLogName(name, 64);
++  FILE *fp = fopen(name, "a");
++  int bad = (fp == NULL);
++  if (!bad && fputs(line, fp) < 0)
++    bad = 1;
++  if (fp != NULL && fclose(fp) != 0)
++    bad = 1;
++  return bad ? FAIL : SUCCESS;
++}
+ 
+ int FindField(int field, int farray[], int numfields);
++#ifdef STG04_TRIAL_HOOKS
++int Stg04TrialPressureCalls = 0;
++#endif
++
++static int FloorLogWindowsAtOutput(void);
++static void FloorLogWindowsReset(void);
++static long long FloorLogWindowCounts(int which);
+ 
+-static std::map<PINT, double> FloorLogRaised;
++static int FloorLogEligible(int level)
++{
++  return (UseMinimumPressureSupport == TRUE && level > MaximumRefinementLevel - 1);
++}
+ 
+-int grid::FloorLogRecord(float *FlooredPressure)
++/* EvolveLevel, before each SolveHydroEquations call: the independent count. */
++int FloorLogCountSite(int owned, int nfields, int level, int cycle)
+ {
+-  if (ProcessorNumber != MyProcessorNumber || NumberOfBaryonFields == 0)
++  if (!FloorLog || !owned || !UseHydro || nfields == 0 || HydroMethod != PPM_DirectEuler)
+     return SUCCESS;
++  FloorLogCounts &c = FloorLogByKey[FloorLogKey(level, cycle)];
++  if (FloorLogEligible(level))
++    c.site_eligible++;
++  else
++    c.site_ineligible++;
++  return SUCCESS;
++}
+ 
+-  int DensNum = FindField(Density, FieldType, NumberOfBaryonFields);
+-  if (DensNum < 0)
+-    ENZO_FAIL("FloorLogRecord: no density field.\n");
++/* EvolveLevel, at the top of each substep of an eligible level, on every
++   rank: the level's grid list (processor and edges of each grid), its
++   SHA-256, and the same list on every rank (a collective). */
++static void FloorLogFinestSeen(HierarchyEntry **Grids, int ngrids);
+ 
+-  int i, j, k, n, dim, size = 1;
+-  for (dim = 0; dim < GridRank; dim++)
++int FloorLogGridList(HierarchyEntry **Grids, int ngrids, int level, int cycle)
++{
++  if (!FloorLog || !FloorLogEligible(level))
++    return SUCCESS;
++  if (!FloorLogStarted)
++    ENZO_FAIL("FloorLog: a level step before the segment's START.\n");
++  Stg04Sha256 c;
++  Stg04Sha256Init(&c);
++  char buf[512], hex[65];
++  int n = snprintf(buf, 512, "%"ISYM"\n", ngrids);
++  Stg04Sha256Update(&c, buf, n);
++  int rk, dm[MAX_DIMENSION];
++  FLOAT l[MAX_DIMENSION], r[MAX_DIMENSION];
++  for (int g = 0; g < ngrids; g++) {
++    Grids[g]->GridData->ReturnGridInfo(&rk, dm, l, r);
++    n = snprintf(buf, 512, "%"ISYM" %"ISYM" %.17g %.17g %.17g %.17g %.17g %.17g\n",
++		 Grids[g]->GridData->ReturnProcessorNumber(), rk, double(l[0]), double(l[1]),
++		 double(l[2]), double(r[0]), double(r[1]), double(r[2]));
++    Stg04Sha256Update(&c, buf, n);
++  }
++  Stg04Sha256Final(&c, hex);
++#ifdef USE_MPI
++  unsigned long long h = strtoull(std::string(hex, 16).c_str(), NULL, 16), lo, hi;
++  long long ng = ngrids, nlo, nhi;
++  if (MPI_Allreduce(&h, &lo, 1, MPI_UNSIGNED_LONG_LONG, MPI_MIN, MPI_COMM_WORLD) != MPI_SUCCESS ||
++      MPI_Allreduce(&h, &hi, 1, MPI_UNSIGNED_LONG_LONG, MPI_MAX, MPI_COMM_WORLD) != MPI_SUCCESS ||
++      MPI_Allreduce(&ng, &nlo, 1, MPI_LONG_LONG, MPI_MIN, MPI_COMM_WORLD) != MPI_SUCCESS ||
++      MPI_Allreduce(&ng, &nhi, 1, MPI_LONG_LONG, MPI_MAX, MPI_COMM_WORLD) != MPI_SUCCESS)
++    ENZO_FAIL("FloorLog: the grid list check could not communicate.\n");
++  if (lo != hi || nlo != nhi)
++    ENZO_FAIL("FloorLog: the level's grid list differs between ranks.\n");
++#endif
++  if (level == MaximumRefinementLevel)
++    FloorLogFinestSeen(Grids, ngrids);
++  n = snprintf(buf, 512, "GRIDS %"ISYM" %"ISYM" %"ISYM" %"ISYM" %s\n", MyProcessorNumber,
++	       level, cycle, ngrids, hex);
++  if (FloorLogAppend(buf) == FAIL)
++    ENZO_FAIL("FloorLog: cannot write the floor log.\n");
++  return SUCCESS;
++}
++
++/* SolveHydroEquations, before SetMinimumSupport and any pressure: the
++   context, and for an eligible call every input the pressure will read. */
++int grid::FloorLogPreflight(int level)
++{
++  FloorLogPreflighted = NULL;
++  if (FloorLogGridIndex < 0 || FloorLogLevelGrids == NULL)
++    ENZO_FAIL("FloorLog: a hydro call outside EvolveLevel's counted call site.\n");
++  if (!FloorLogEligible(level) || HydroMethod != PPM_DirectEuler)
++    return SUCCESS;
++#ifdef STG04_TRIAL_HOOKS
++  {
++    char *m = getenv("STG04_TRIAL_FLOORLOG");
++    if (m != NULL)                         /* evidence: no pressure evaluated before this */
++      fprintf(stderr, "STG04 trial: %"ISYM" pressure evaluations in this hydro call before "
++	      "the preflight\n", Stg04TrialPressureCalls);
++    int DN = FindField(Density, FieldType, NumberOfBaryonFields);
++    if (m != NULL && strcmp(m, "ghostdensity") == 0 && DN >= 0)
++      BaryonField[DN][0] = -1.0;                         /* a corner ghost cell */
++    if (m != NULL && strcmp(m, "species") == 0 && NumberOfBaryonFields > 0)
++      BaryonField[NumberOfBaryonFields-1][0] = NAN;      /* the last field's corner ghost */
++    if (m != NULL && strcmp(m, "dims") == 0)
++      GridStartIndex[0] = -1;
++  }
++#endif
++  if (GridRank != 3)
++    ENZO_FAIL("FloorLog preflight: only rank-3 grids are logged.\n");
++  long long size = 1;
++  for (int dim = 0; dim < 3; dim++) {
++    if (GridDimension[dim] <= 0 || GridStartIndex[dim] < 0 ||
++	GridEndIndex[dim] < GridStartIndex[dim] || GridEndIndex[dim] >= GridDimension[dim])
++      ENZO_VFAIL("FloorLog preflight: dimension %"ISYM": allocation %"ISYM", active %"ISYM
++		 " to %"ISYM".\n", dim, GridDimension[dim], GridStartIndex[dim], GridEndIndex[dim])
+     size *= GridDimension[dim];
++    if (size > INT_MAX)
++      ENZO_FAIL("FloorLog preflight: the allocation is larger than an int indexes.\n");
++    if (CellWidth[dim] == NULL || CellLeftEdge[dim] == NULL)
++      ENZO_FAIL("FloorLog preflight: no cell widths or edges.\n");
++    for (int i = 0; i < GridDimension[dim]; i++)
++      if (!(CellWidth[dim][i] > 0) || !isfinite(CellWidth[dim][i]) ||
++	  !isfinite(CellLeftEdge[dim][i]))
++	ENZO_FAIL("FloorLog preflight: a cell width or edge is not positive and finite.\n");
++  }
++  if (!(dtFixed > 0) || !isfinite(dtFixed))
++    ENZO_VFAIL("FloorLog preflight: dtFixed %"GSYM".\n", dtFixed)
++  int DensNum, GENum, Vel1Num, Vel2Num, Vel3Num, TENum;
++  if (this->IdentifyPhysicalQuantities(DensNum, GENum, Vel1Num, Vel2Num,
++				       Vel3Num, TENum) == FAIL)
++    ENZO_FAIL("FloorLog preflight: IdentifyPhysicalQuantities failed.\n");
++  int need[5] = {DensNum, TENum, Vel1Num, Vel2Num, Vel3Num};
++  for (int q = 0; q < 5; q++)
++    if (need[q] < 0 || need[q] >= NumberOfBaryonFields)
++      ENZO_FAIL("FloorLog preflight: a field the pressure needs is missing.\n");
++  if (DualEnergyFormalism && (GENum < 0 || GENum >= NumberOfBaryonFields))
++    ENZO_FAIL("FloorLog preflight: no gas energy field with DualEnergyFormalism.\n");
++  if (MultiSpecies > 1) {
++    int s[12];
++    if (this->IdentifySpeciesFields(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8],
++				    s[9], s[10], s[11]) == FAIL)
++      ENZO_FAIL("FloorLog preflight: the species fields the H2 correction reads are missing.\n");
++    for (int q = 0; q < 9; q++)          /* De, HI, HII, HeI, HeII, HeIII, HM, H2I, H2II */
++      if (s[q] < 0 || s[q] >= NumberOfBaryonFields)
++	ENZO_FAIL("FloorLog preflight: a species field is out of range.\n");
++  }
++  for (int f = 0; f < NumberOfBaryonFields; f++) {
++    if (BaryonField[f] == NULL)
++      ENZO_FAIL("FloorLog preflight: a baryon field is not allocated.\n");
++    for (int i = 0; i < size; i++)
++      if (!isfinite(BaryonField[f][i]))
++	ENZO_VFAIL("FloorLog preflight: field %"ISYM" is not finite at cell %"ISYM
++		   " (before any pressure evaluation).\n", f, i)
++  }
++  for (int i = 0; i < size; i++)
++    if (!(BaryonField[DensNum][i] > 0))
++      ENZO_VFAIL("FloorLog preflight: density %"GSYM" at cell %"ISYM
++		 " (before any pressure evaluation).\n", BaryonField[DensNum][i], i)
++  FloorLogPreflighted = this;
++  return SUCCESS;
++}
++
++int grid::FloorLogCall(float *FlooredPressure, float C, int CycleNumber)
++{
++  if (ProcessorNumber != MyProcessorNumber)
++    return SUCCESS;
++  if (!FloorLogStarted)
++    ENZO_FAIL("FloorLog: a call before the segment's START.\n");
++  int level = FloorLogLevel, cycle = FloorLogLevelCycle, index = FloorLogGridIndex;
++  if (level < 0 || index < 0 || cycle != CycleNumber || FloorLogPreflighted != this)
++    ENZO_FAIL("FloorLog: an eligible call without its context or preflight.\n");
++  FloorLogPreflighted = NULL;
++  if (FlooredPressure == NULL)
++    ENZO_FAIL("FloorLog: no pressure array.\n");
++  int dim, size = GridDimension[0]*GridDimension[1]*GridDimension[2];
++  int DensNum, GENum, Vel1Num, Vel2Num, Vel3Num, TENum;
++  if (this->IdentifyPhysicalQuantities(DensNum, GENum, Vel1Num, Vel2Num,
++				       Vel3Num, TENum) == FAIL)
++    ENZO_FAIL("FloorLog: IdentifyPhysicalQuantities failed.\n");
++  int i, j, k, idx;
+ 
+   float *Unfloored = new float[size];
+   if (this->ComputePressure(Time, Unfloored, 0) == FAIL)
+-    ENZO_FAIL("Error in grid->ComputePressure.\n");
++    ENZO_FAIL("FloorLog: ComputePressure without the floor failed.\n");
+ 
+-  double vol = 1;
+-  for (dim = 0; dim < GridRank; dim++)
+-    vol *= double(CellWidth[dim][0]);
+-
+-  long long nall = 0, nact = 0;
+-  double mact = 0;
+-  char *Raised = new char[size];
++  /* the branch predicate, in the build's types and in ComputePressure's
++     order for time == Time (the pinned configuration); and the final one */
++  char *B = new char[size], *F = new char[size];
++  float *P0 = new float[size], *PM = new float[size], *GE = new float[size];
++  long long nb[2] = {0, 0}, nf[2] = {0, 0}, nbf[2] = {0, 0}, ndiff = 0;
+   for (k = 0; k < GridDimension[2]; k++)
+     for (j = 0; j < GridDimension[1]; j++)
+       for (i = 0; i < GridDimension[0]; i++) {
+-	int idx = (k*GridDimension[1] + j)*GridDimension[0] + i;
++	idx = (k*GridDimension[1] + j)*GridDimension[0] + i;
+ 	if (!(isfinite(FlooredPressure[idx]) && isfinite(Unfloored[idx])))
+-	  ENZO_VFAIL("FloorLogRecord: pressure %"GSYM" (floored) %"GSYM
++	  ENZO_VFAIL("FloorLog: pressure %"GSYM" (floored) %"GSYM
+ 		     " (unfloored) at cell %"ISYM".\n", FlooredPressure[idx],
+ 		     Unfloored[idx], idx)
+-	Raised[idx] = (FlooredPressure[idx] > Unfloored[idx]) ? 1 : 0;
+-	if (!Raised[idx])
++	float density = BaryonField[DensNum][idx], gas_energy, p0, pmin;
++	float velocity1 = BaryonField[Vel1Num][idx], velocity2 = 0, velocity3 = 0;
++	if (MaxVelocityIndex > 1)
++	  velocity2 = BaryonField[Vel2Num][idx];
++	if (MaxVelocityIndex > 2)
++	  velocity3 = BaryonField[Vel3Num][idx];
++	if (DualEnergyFormalism == 0)
++	  gas_energy = BaryonField[TENum][idx] - 0.5*(velocity1*velocity1 +
++						       velocity2*velocity2 +
++						       velocity3*velocity3);
++	else
++	  gas_energy = BaryonField[GENum][idx];
++	p0 = (Gamma - 1.0)*density*gas_energy;
++	if (p0 < tiny_number)
++	  p0 = tiny_number;
++	pmin = C * (Gamma - 1.0) * density * density;
++	P0[idx] = p0; PM[idx] = pmin; GE[idx] = gas_energy;
++	B[idx] = (p0 < pmin) ? 1 : 0;
++	F[idx] = (FlooredPressure[idx] > Unfloored[idx]) ? 1 : 0;
++	int g = (i >= GridStartIndex[0] && i <= GridEndIndex[0] &&
++		 j >= GridStartIndex[1] && j <= GridEndIndex[1] &&
++		 k >= GridStartIndex[2] && k <= GridEndIndex[2]) ? 0 : 1;
++	if (B[idx] && F[idx]) nbf[g]++;
++	else if (B[idx]) nb[g]++;
++	else if (F[idx]) nf[g]++;
++	if (B[idx] != F[idx]) ndiff++;
++      }
++
++  long long n = FloorLogCallCounter + 1;
++
++  /* the tracers (§2.4) */
++  if (FloorLogLevelGrids == NULL || FloorLogLevelNumberOfGrids <= index)
++    ENZO_FAIL("FloorLog: the call has no level grid list.\n");
++  HierarchyEntry **LevelGrids = (HierarchyEntry **) FloorLogLevelGrids;
++  if (LevelGrids[index]->GridData != this)
++    ENZO_FAIL("FloorLog: the grid index is not this grid's.\n");
++  int ng = FloorLogLevelNumberOfGrids, rk, dm[MAX_DIMENSION];
++  std::vector<FLOAT> el(3*ng), er(3*ng);
++  FLOAT ol[MAX_DIMENSION], orr[MAX_DIMENSION];
++  for (int g = 0; g < ng; g++) {
++    LevelGrids[g]->GridData->ReturnGridInfo(&rk, dm, ol, orr);
++    for (dim = 0; dim < 3; dim++) {
++      el[3*g+dim] = ol[dim];
++      er[3*g+dim] = orr[dim];
++    }
++  }
++  FLOAT dl[3] = {DomainLeftEdge[0], DomainLeftEdge[1], DomainLeftEdge[2]};
++  FLOAT dr[3] = {DomainRightEdge[0], DomainRightEdge[1], DomainRightEdge[2]};
++  long long ntr = 0, nah = 0, nan_ = 0, ngh = 0, ngu = 0;
++  std::string detail;
++  char line[512];
++  int pn, c[3];
++  int *ptype = ParticleType;
++#ifdef STG04_TRIAL_HOOKS
++  {
++    char *m = getenv("STG04_TRIAL_FLOORLOG");
++    if (m != NULL && strcmp(m, "particlemeta") == 0 && NumberOfParticles > 0)
++      ptype = NULL;                       /* the types missing on a grid with particles */
++  }
++#endif
++  if (!Stg04ParticleArraysUsable<int, PINT, FLOAT>(NumberOfParticles, ptype, ParticleNumber,
++						    ParticlePosition))
++    ENZO_FAIL("FloorLog: a grid with particles lacks its types, IDs or positions.\n");
++  struct Raised {
++    const char *B, *F; int nx, ny;
++    int operator()(int i, int j, int k) const {
++      int q = (k*ny + j)*nx + i; return B[q] || F[q];
++    }
++  } raisedmap = {B, F, GridDimension[0], GridDimension[1]};
++  for (pn = 0; pn < NumberOfParticles; pn++) {
++    if (ptype[pn] != PARTICLE_TYPE_TRACER)
++      continue;
++    ntr++;
++    FLOAT x[3];
++    for (dim = 0; dim < 3; dim++)
++      x[dim] = ParticlePosition[dim][pn];
++    int why = 0;
++    char cls = Stg04TracerClass<FLOAT>(x, CellLeftEdge, CellWidth, GridDimension, GridStartIndex,
++				       GridEndIndex, dl, dr, index, ng,
++				       (const FLOAT (*)[3]) &el[0], (const FLOAT (*)[3]) &er[0],
++				       raisedmap, c, &why);
++    if (cls == 0) {
++      snprintf(line, 512, "STRAY %"ISYM" %lld %"ISYM" %"PISYM" %.17g %.17g %.17g\n",
++	       MyProcessorNumber, n, ptype[pn], ParticleNumber[pn], double(x[0]),
++	       double(x[1]), double(x[2]));
++      FloorLogAppend(line);
++      if (why == 3)
++	ENZO_VFAIL("FloorLog: tracer %"PISYM"'s cell is not settled by the grid's faces.\n",
++		   ParticleNumber[pn])
++      ENZO_VFAIL("FloorLog: tracer %"PISYM" is outside its grid or not finite (a stray).\n",
++		 ParticleNumber[pn])
++    }
++    FloorLogId id(ptype[pn], ParticleNumber[pn]);
++    if (cls == 'A') { nah++; FloorLogEarliest(FloorLogRA, id, double(Time)); }
++    else if (cls == 'N') { nan_++; }
++    else if (cls == 'H') { ngh++; FloorLogEarliest(FloorLogRG, id, double(Time)); }
++    else { ngu++; FloorLogEarliest(FloorLogUN, id, double(Time)); }
++    if (FloorLogDetail) {
++      snprintf(line, 512, "TR %"ISYM" %lld %"ISYM" %"PISYM" %c %"ISYM" %"ISYM" %"ISYM"\n", MyProcessorNumber, n,
++	       ptype[pn], ParticleNumber[pn], cls, c[0], c[1], c[2]);
++      detail += line;
++    }
++  }
++
++  std::string out;
++  snprintf(line, 512, "CALL %"ISYM" %lld %"ISYM" %"ISYM" %"ISYM" %.17g %.17g %.17g %"ISYM
++	   " %"ISYM" %"ISYM" %"ISYM" %"ISYM" %"ISYM" %"ISYM" %"ISYM" %"ISYM,
++	   MyProcessorNumber, n, level, cycle, index,
++	   double(GridLeftEdge[0]), double(GridLeftEdge[1]), double(GridLeftEdge[2]),
++	   GridEndIndex[0] - GridStartIndex[0] + 1, GridEndIndex[1] - GridStartIndex[1] + 1,
++	   GridEndIndex[2] - GridStartIndex[2] + 1, GridDimension[0], GridDimension[1],
++	   GridDimension[2], GridStartIndex[0], GridStartIndex[1], GridStartIndex[2]);
++  out += line;
++  snprintf(line, 512, " %.17g %.17g %.17g %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld\n",
++	   double(Time), double(dtFixed), double(C), nb[0], nf[0], nbf[0], nb[1], nf[1], nbf[1],
++	   ndiff, ntr, nah, nan_, ngh, ngu);
++  out += line;
++  for (k = 0; k < GridDimension[2] && ndiff > 0; k++)
++    for (j = 0; j < GridDimension[1]; j++)
++      for (i = 0; i < GridDimension[0]; i++) {
++	idx = (k*GridDimension[1] + j)*GridDimension[0] + i;
++	if (B[idx] == F[idx])
+ 	  continue;
+-	nall++;
+ 	int active = (i >= GridStartIndex[0] && i <= GridEndIndex[0] &&
+ 		      j >= GridStartIndex[1] && j <= GridEndIndex[1] &&
+ 		      k >= GridStartIndex[2] && k <= GridEndIndex[2]);
+-	if (active) {
+-	  nact++;
+-	  mact += double(BaryonField[DensNum][idx])*vol;
+-	}
++	snprintf(line, 512, "DIFF %"ISYM" %lld %"ISYM" %"ISYM" %"ISYM" %"ISYM" %.17g %.17g %.17g %.17g"
++		 " %.17g %.17g %"ISYM" %"ISYM"\n", MyProcessorNumber, n, i, j, k, active,
++		 double(FlooredPressure[idx]), double(Unfloored[idx]),
++		 double(BaryonField[DensNum][idx]), double(GE[idx]), double(P0[idx]),
++		 double(PM[idx]), int(B[idx]), int(F[idx]));
++	out += line;
+       }
++  out += detail;
++  delete [] B; delete [] F; delete [] P0; delete [] PM; delete [] GE;
++  delete [] Unfloored;
++  if (FloorLogAppend(out.c_str()) == FAIL)
++    ENZO_FAIL("FloorLog: cannot write the floor log.\n");
++  FloorLogCallCounter = n;
++  FloorLogStretchCalls++;
++  FloorLogStretchDiffs += ndiff;
++  FloorLogByKey[FloorLogKey(level, cycle)].logged++;
++  return SUCCESS;
++}
+ 
+-  if (nall > 0) {
+-    /* tracers in raised cells, by the cell that holds their position */
+-    long long ntr = 0, nstray = 0;
+-    int *cell = new int[NumberOfParticles > 0 ? NumberOfParticles : 1];
+-    for (n = 0; n < NumberOfParticles; n++) {
+-      cell[n] = -1;
+-      if (ParticleType[n] != PARTICLE_TYPE_TRACER)
+-	continue;
+-      /* Any cell of the grid, ghost zones included: between the particle push
+-	 and the next rebuild a tracer can sit just outside its grid's active
+-	 region, and a raised ghost cell is then the cell it is in. A tracer
+-	 outside the grid altogether is counted as a stray. */
+-      int c[3] = {0, 0, 0}, ok = 1;
+-      for (dim = 0; dim < GridRank; dim++) {
+-	double x = (double(ParticlePosition[dim][n]) - double(CellLeftEdge[dim][0])) /
+-	  double(CellWidth[dim][0]);
+-	if (!isfinite(x))
+-	  ENZO_VFAIL("FloorLogRecord: tracer %"PISYM" has a non-finite position.\n",
+-		     ParticleNumber[n])
+-	if (x < 0 || x >= GridDimension[dim])
+-	  ok = 0;
+-	else
+-	  c[dim] = int(floor(x));
+-      }
+-      if (!ok) {
+-	nstray++;
+-	continue;
+-      }
+-      int idx = (c[2]*GridDimension[1] + c[1])*GridDimension[0] + c[0];
+-      if (Raised[idx]) {
+-	cell[n] = idx;
+-	ntr++;
+-      }
++/* Called by Group_WriteAllData on every rank before each output. */
++int FloorLogWriteCheck(double t, int cycle)
++{
++  if (!FloorLogStarted)
++    ENZO_FAIL("FloorLog: an output before the segment's START.\n");
++  if (FloorLogWindowsAtOutput() == FAIL)
++    return FAIL;
++  std::string out;
++  char line[256];
++  long long ncount = 0;
++  for (std::map<FloorLogKey, FloorLogCounts>::iterator it = FloorLogByKey.begin();
++       it != FloorLogByKey.end(); ++it, ncount++) {
++    snprintf(line, 256, "COUNT %"ISYM" %"ISYM" %lld %lld %lld\n", it->first.first,
++	     it->first.second, it->second.site_eligible, it->second.site_ineligible,
++	     it->second.logged);
++    out += line;
++  }
++  const char *tag[3] = {"RAISED_A", "RAISED_G", "UNRESOLVED"};
++  std::map<FloorLogId, double> *m[3] = {&FloorLogRA, &FloorLogRG, &FloorLogUN};
++  for (int q = 0; q < 3; q++)
++    for (std::map<FloorLogId, double>::iterator it = m[q]->begin(); it != m[q]->end(); ++it) {
++      snprintf(line, 256, "%s %"ISYM" %"PISYM" %.17g\n", tag[q], it->first.first,
++	       it->first.second, it->second);
++      out += line;
+     }
+-    long long ncell = FloorLogCells ? nall : 0;
++  snprintf(line, 256, "CHECK %.17g %"ISYM" %lld %lld %lld %lld %lld %lld %lld %lld\n", t, cycle,
++	   FloorLogStretchCalls, FloorLogStretchDiffs, ncount, (long long) FloorLogRA.size(),
++	   (long long) FloorLogRG.size(), (long long) FloorLogUN.size(),
++	   FloorLogWindowCounts(0), FloorLogWindowCounts(1));
++  out += line;
++  if (FloorLogAppend(out.c_str()) == FAIL)
++    ENZO_FAIL("FloorLog: cannot write the floor log at an output.\n");
++  FloorLogByKey.clear();
++  FloorLogRA.clear(); FloorLogRG.clear(); FloorLogUN.clear();
++  FloorLogStretchCalls = FloorLogStretchDiffs = 0;
++  FloorLogWindowCounts(2);                         /* the stretch's window counts reset */
++  return SUCCESS;
++}
+ 
+-    char name[64];
+-    snprintf(name, 64, "floor_log.%04"ISYM".txt", MyProcessorNumber);
+-    FILE *fp = fopen(name, "a");
+-    int bad = (fp == NULL);
+-    if (!bad && fprintf(fp, "FLOOR %.17g %.17g %lld %lld %.17g %lld %lld %lld\n",
+-			double(Time), double(CellWidth[0][0]), nall, nact, mact,
+-			ntr, nstray, ncell) < 0)
+-      bad = 1;
+-    for (n = 0; n < NumberOfParticles; n++)
+-      if (cell[n] >= 0) {
+-	std::map<PINT, double>::iterator it = FloorLogRaised.find(ParticleNumber[n]);
+-	if (it == FloorLogRaised.end())
+-	  FloorLogRaised[ParticleNumber[n]] = double(Time);
+-	else if (double(Time) < it->second)
+-	  it->second = double(Time);
++/* Called by EvolveHierarchy on every rank before the first output check:
++   the pinned configuration, then the segment's START line. */
++int FloorLogWriteStart(double t, int cycle, int rank, int OutputFirstTimeAtLevel)
++{
++  int extra = 0;
++  for (int i = 0; i < MAX_EXTRA_OUTPUTS; i++)
++    if (ExtraOutputs[i] != INT_UNDEFINED)
++      extra = 1;
++  int fdo = FileDirectedOutput;
++#ifdef STG04_TRIAL_HOOKS
++  {
++    /* the trial build can let file-directed output through, so that an outputNow
++       file exercises the stop at a CHECK from inside a level step */
++    char *m = getenv("STG04_TRIAL_FLOORLOG");
++    if (m != NULL && strcmp(m, "filedirected") == 0)
++      fdo = 0;
++  }
++#endif
++  if (OutputFirstTimeAtLevel != 0 || OutputOnDensity != 0 || StopFirstTimeAtDensity != 0 ||
++      StopFirstTimeAtMetalEnrichedDensity != 0 || extra || fdo != 0 || CheckpointRestart != 0)
++    ENZO_FAIL("FloorLog: an in-level output is configured (OutputFirstTimeAtLevel, "
++	      "OutputOnDensity, StopFirstTimeAtDensity, StopFirstTimeAtMetalEnrichedDensity, "
++	      "ExtraOutputs, FileDirectedOutput) or a checkpoint restart.\n");
++  if (HydroMethod != PPM_DirectEuler || EquationOfState != 0 || EOSType != 0 ||
++      UseMHD || UseMHDCT || CRModel || rank != 3 || ProblemType == 60 ||
++      ProblemType == 61 || UseMinimumPressureSupport != TRUE || FloorLogCells != 0 ||
++      (FloorLogDetail != 0 && FloorLogDetail != 1) || !isfinite(Gamma) || !(Gamma > 1) ||
++      !isfinite(tiny_number) || !(tiny_number > 0))
++    ENZO_FAIL("FloorLog: not the pinned configuration (PPM, ideal gas, no MHD or "
++	      "cosmic rays, rank 3, the floor on, FloorLogCells 0).\n");
++  if (Stg04Sha256Self() != 0)
++    ENZO_FAIL("FloorLog: the SHA-256 self-test failed.\n");
++  char line[256];
++  snprintf(line, 256, "START %"ISYM" %.17g %"ISYM" %"ISYM" %"ISYM" %.17g %.17g %"ISYM"\n",
++	   MyProcessorNumber, t, cycle, DualEnergyFormalism, MultiSpecies, double(Gamma),
++	   double(tiny_number), FloorLogDetail);
++  if (FloorLogAppend(line) == FAIL)
++    ENZO_FAIL("FloorLog: cannot write the START line.\n");
++  FloorLogByKey.clear();
++  FloorLogRA.clear(); FloorLogRG.clear(); FloorLogUN.clear();
++  FloorLogCallCounter = FloorLogStretchCalls = FloorLogStretchDiffs = 0;
++  FloorLogPreflighted = NULL;
++  FloorLogWindowsReset();
++  FloorLogStarted = 1;
++  return SUCCESS;
++}
++
++/***********************************************************************
++/  Increment 3 (§2.5): the coarse-held time window.
++/
++/  Each level-L step (L below the finest allowed level) is one window, the
++/  same on every rank: opened at the top of the substep, its interval set
++/  right after SetLevelTimeStep from the level's shared time and dt, and
++/  closed at the end of the substep, after the particle push and every
++/  finer subcycle and before the level's own rebuild, whether that rebuild
++/  then happens or not (Dots, Jan 2 19:50 UTC, item 1: one cutoff for the
++/  step's membership, the same with or without a stop; grids the closing
++/  rebuild creates belong to the next step, which seeds its union from
++/  them).
++/
++/  At each push the rank that owns the grid keeps, for every tracer, its
++/  (type, ID), its position before and after the push and the finest cell
++/  width. The union is the level-(L+1) grids present during the step: the
++/  ones at the top of the substep, checked unchanged at the close (they
++/  change only at a rebuild of L or coarser). Every finest-level grid seen
++/  during the step must lie inside one of them, or every entry is U. An
++/  entry is U when its displacement is not finite or spans the domain, or
++/  its swept box (closed, widened by one finest cell, rounded outward, with
++/  every periodic image that touches the domain) meets the union, touching
++/  included.
++/
++/    WINDOW rank level cycle t0 t1 nentries nu contained
++/    WINDOW_U rank level cycle type id t0 t1
++/
++/  t0 and t1 are the step's own, on every rank, with or without local grids.
++/  A window still open at the next step's top, or at a CHECK, stops the
++/  run; the pinned configuration refuses in-level outputs and checkpoint
++/  restarts.
++/
++************************************************************************/
++
++#include "LevelHierarchy.h"
++#include <algorithm>
++
++struct FloorLogBox { FLOAT lo[3], hi[3]; };
++static bool operator<(const FloorLogBox &a, const FloorLogBox &b)
++{
++  for (int d = 0; d < 3; d++) {
++    if (a.lo[d] != b.lo[d]) return a.lo[d] < b.lo[d];
++    if (a.hi[d] != b.hi[d]) return a.hi[d] < b.hi[d];
++  }
++  return false;
++}
++static bool operator==(const FloorLogBox &a, const FloorLogBox &b)
++{
++  return !(a < b) && !(b < a);
++}
++struct FloorLogEntry { int type; PINT id; FLOAT p[3], q[3], fine[3]; };
++struct FloorLogWindow {
++  int open, cycle, have_t; double t0, t1;
++  std::vector<FloorLogBox> uni, finest;
++  FLOAT gt0, gdt;                       /* the interval in the grids' own precision */
++  std::vector<FloorLogEntry> entries;
++  FloorLogWindow() : open(0), cycle(-1), have_t(0), t0(0), t1(0), gt0(0), gdt(0) {}
++};
++static FloorLogWindow FloorLogWin[MAX_DEPTH_OF_HIERARCHY];
++static LevelHierarchyEntry **FloorLogLevels = NULL;
++static long long FloorLogStretchWindowU = 0, FloorLogStretchWindows = 0;
++/* the tracers of the grid being pushed, before the push */
++static std::vector<FLOAT> FloorLogPrePos;
++static std::vector<PINT> FloorLogPreId;
++static grid *FloorLogPreGrid = NULL;
++
++static void FloorLogLevelBoxes(int level, std::vector<FloorLogBox> &out)
++{
++  if (FloorLogLevels == NULL || level < 0 || level >= MAX_DEPTH_OF_HIERARCHY)
++    return;
++  int rk, dm[MAX_DIMENSION];
++  FLOAT l[MAX_DIMENSION], r[MAX_DIMENSION];
++  for (LevelHierarchyEntry *e = FloorLogLevels[level]; e != NULL; e = e->NextGridThisLevel) {
++    e->GridData->ReturnGridInfo(&rk, dm, l, r);
++    FloorLogBox b;
++    for (int d = 0; d < 3; d++) { b.lo[d] = l[d]; b.hi[d] = r[d]; }
++    out.push_back(b);
++  }
++}
++
++static void FloorLogUnique(std::vector<FloorLogBox> &v)
++{
++  std::sort(v.begin(), v.end());
++  v.erase(std::unique(v.begin(), v.end()), v.end());
++}
++
++static int FloorLogMeets(const FloorLogBox &a, const FloorLogBox &b)
++{
++  for (int d = 0; d < 3; d++)
++    if (a.hi[d] < b.lo[d] || b.hi[d] < a.lo[d])       /* touching counts as meeting */
++      return 0;
++  return 1;
++}
++
++static int FloorLogInside(const FloorLogBox &a, const FloorLogBox &b)
++{
++  for (int d = 0; d < 3; d++)
++    if (a.lo[d] < b.lo[d] || a.hi[d] > b.hi[d])
++      return 0;
++  return 1;
++}
++
++/* An entry is U when its displacement is not finite or spans the domain in a
++   dimension, or when its swept box (closed, widened by one finest cell,
++   rounded outward) or any periodic image of it that touches the domain meets
++   a box of the union. */
++static int FloorLogEntryIsU(const FloorLogEntry &e, const std::vector<FloorLogBox> &uni)
++{
++  FloorLogBox b;
++  for (int d = 0; d < 3; d++) {
++    FLOAT W = DomainRightEdge[d] - DomainLeftEdge[d], p = e.p[d], q = e.q[d];
++    if (!isfinite(p) || !isfinite(q) || !(fabs(q - p) < W))
++      return 1;
++    b.lo[d] = nextafter((p < q ? p : q) - e.fine[d], -HUGE_VAL);
++    b.hi[d] = nextafter((p < q ? q : p) + e.fine[d], HUGE_VAL);
++  }
++  for (int ix = -1; ix <= 1; ix++)
++    for (int iy = -1; iy <= 1; iy++)
++      for (int iz = -1; iz <= 1; iz++) {
++	int s[3] = {ix, iy, iz}, use = 1;
++	FloorLogBox c;
++	for (int d = 0; d < 3 && use; d++) {
++	  FLOAT W = DomainRightEdge[d] - DomainLeftEdge[d];
++	  c.lo[d] = b.lo[d] + s[d]*W;
++	  c.hi[d] = b.hi[d] + s[d]*W;
++	  if (c.hi[d] < DomainLeftEdge[d] || c.lo[d] > DomainRightEdge[d])
++	    use = 0;
++	}
++	if (use)
++	  for (size_t u = 0; u < uni.size(); u++)
++	    if (FloorLogMeets(c, uni[u]))
++	      return 1;
+       }
+-    if (FloorLogCells)
+-      for (k = 0; k < GridDimension[2] && !bad; k++)
+-	for (j = 0; j < GridDimension[1] && !bad; j++)
+-	  for (i = 0; i < GridDimension[0] && !bad; i++) {
+-	    int idx = (k*GridDimension[1] + j)*GridDimension[0] + i;
+-	    if (!Raised[idx])
+-	      continue;
+-	    int active = (i >= GridStartIndex[0] && i <= GridEndIndex[0] &&
+-			  j >= GridStartIndex[1] && j <= GridEndIndex[1] &&
+-			  k >= GridStartIndex[2] && k <= GridEndIndex[2]);
+-	    double x = CellLeftEdge[0][i] + 0.5*CellWidth[0][i];
+-	    double y = (GridRank > 1) ? CellLeftEdge[1][j] + 0.5*CellWidth[1][j] : 0;
+-	    double z = (GridRank > 2) ? CellLeftEdge[2][k] + 0.5*CellWidth[2][k] : 0;
+-	    if (fprintf(fp, "CELL %.17g %.17g %.17g %.17g %d %.17g %.17g %.17g\n",
+-			double(Time), x, y, z, active, double(BaryonField[DensNum][idx]),
+-			double(Unfloored[idx]), double(FlooredPressure[idx])) < 0)
+-	      bad = 1;
+-	  }
+-    if (fp != NULL && fclose(fp) != 0)
+-      bad = 1;
+-    if (bad)
+-      ENZO_FAIL("FloorLog: cannot write the floor log.\n");
+-    FloorLogEventLines += 1;
+-    FloorLogCellLines += ncell;
+-    delete [] cell;
++  return 0;
++}
++
++static void FloorLogBoxLine(std::string &out, int level, int cycle, char kind, const FloorLogBox &b)
++{
++  char line[512];
++  snprintf(line, 512, "WINDOW_B %"ISYM" %"ISYM" %"ISYM" %c %.17g %.17g %.17g %.17g %.17g %.17g\n",
++	   MyProcessorNumber, level, cycle, kind, double(b.lo[0]), double(b.lo[1]), double(b.lo[2]),
++	   double(b.hi[0]), double(b.hi[1]), double(b.hi[2]));
++  out += line;
++}
++
++static int FloorLogWindowFinalize(int level)
++{
++  FloorLogWindow &w = FloorLogWin[level];
++  if (!w.open)
++    ENZO_FAIL("FloorLog: a window closed that is not open.\n");
++  if (!w.have_t)
++    ENZO_FAIL("FloorLog: a level step closed with no interval.\n");
++  std::vector<FloorLogBox> now;
++  FloorLogLevelBoxes(level + 1, now);                   /* before the level's rebuild */
++  FloorLogUnique(now);
++  FloorLogUnique(w.uni);
++  if (!(now.size() == w.uni.size() && std::equal(now.begin(), now.end(), w.uni.begin())))
++    ENZO_FAIL("FloorLog: the next level's grids changed inside a level step.\n");
++  if (MaximumRefinementLevel > level + 1)
++    FloorLogLevelBoxes(MaximumRefinementLevel, w.finest);
++  FloorLogUnique(w.finest);
++  int contained = 1;
++  for (size_t f = 0; f < w.finest.size() && contained; f++) {
++    int in = 0;
++    for (size_t u = 0; u < w.uni.size() && !in; u++)
++      if (FloorLogInside(w.finest[f], w.uni[u]))
++	in = 1;
++    if (!in)
++      contained = 0;
++  }
++  std::string out;
++  char line[512];
++  long long nu = 0;
++  for (size_t k = 0; k < w.entries.size(); k++) {
++    FloorLogEntry &e = w.entries[k];
++    if (!contained || FloorLogEntryIsU(e, w.uni)) {
++      nu++;
++      snprintf(line, 512, "WINDOW_U %"ISYM" %"ISYM" %"ISYM" %"ISYM" %"PISYM" %.17g %.17g\n",
++	       MyProcessorNumber, level, w.cycle, e.type, e.id, w.t0, w.t1);
++      out += line;
++    }
+   }
++  snprintf(line, 512, "WINDOW %"ISYM" %"ISYM" %"ISYM" %.17g %.17g %lld %lld %"ISYM"\n",
++	   MyProcessorNumber, level, w.cycle, w.t0, w.t1,
++	   (long long) w.entries.size(), nu, contained);
++  out = std::string(line) + out;
++  if (FloorLogDetail) {
++    /* the oracle's inputs: the domain, the union, the finest grids seen, and
++       every entry's positions and finest cell width */
++    snprintf(line, 512, "WINDOW_D %"ISYM" %"ISYM" %"ISYM" %lld %lld\n", MyProcessorNumber, level,
++	     w.cycle, (long long) w.uni.size(), (long long) w.finest.size());
++    out += line;
++    FloorLogBox D;
++    for (int d = 0; d < 3; d++) { D.lo[d] = DomainLeftEdge[d]; D.hi[d] = DomainRightEdge[d]; }
++    FloorLogBoxLine(out, level, w.cycle, 'D', D);
++    for (size_t u = 0; u < w.uni.size(); u++)
++      FloorLogBoxLine(out, level, w.cycle, 'U', w.uni[u]);
++    for (size_t f = 0; f < w.finest.size(); f++)
++      FloorLogBoxLine(out, level, w.cycle, 'F', w.finest[f]);
++    for (size_t k = 0; k < w.entries.size(); k++) {
++      FloorLogEntry &e = w.entries[k];
++      snprintf(line, 512, "WINDOW_E %"ISYM" %"ISYM" %"ISYM" %"ISYM" %"PISYM
++	       " %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g\n",
++	       MyProcessorNumber, level, w.cycle, e.type, e.id,
++	       double(e.p[0]), double(e.p[1]), double(e.p[2]),
++	       double(e.q[0]), double(e.q[1]), double(e.q[2]),
++	       double(e.fine[0]), double(e.fine[1]), double(e.fine[2]));
++      out += line;
++    }
++  }
++  if (FloorLogAppend(out.c_str()) == FAIL)
++    ENZO_FAIL("FloorLog: cannot write the floor log.\n");
++  FloorLogStretchWindows++;
++  FloorLogStretchWindowU += nu;
++  w = FloorLogWindow();
++  return SUCCESS;
++}
+ 
+-  delete [] Raised;
+-  delete [] Unfloored;
++/* EvolveLevel, at the top of each substep of a level below the finest, on
++   every rank: stop the run if the level's previous step is still open
++   (every step closes at the end of its own substep), open this one with its
++   union seeded from the level-(L+1) grids present now, and add the finest
++   grids present now to every open coarser step. */
++int FloorLogWindowOpen(LevelHierarchyEntry *LevelArray[], int level, int cycle)
++{
++  if (!FloorLog)
++    return SUCCESS;
++  FloorLogLevels = LevelArray;
++  if (level < 0 || level >= MaximumRefinementLevel || level >= MAX_DEPTH_OF_HIERARCHY - 1)
++    return SUCCESS;
++  if (!FloorLogStarted)
++    ENZO_FAIL("FloorLog: a level step before the segment's START.\n");
++  if (FloorLogWin[level].open)
++    ENZO_FAIL("FloorLog: a level step began with the previous one still open.\n");
++  FloorLogWindow &w = FloorLogWin[level];
++  w.open = 1;
++  w.cycle = cycle;
++  FloorLogLevelBoxes(level + 1, w.uni);
++  std::vector<FloorLogBox> fin;
++  FloorLogLevelBoxes(MaximumRefinementLevel, fin);
++  for (int l = 0; l <= level; l++)
++    if (FloorLogWin[l].open)
++      FloorLogWin[l].finest.insert(FloorLogWin[l].finest.end(), fin.begin(), fin.end());
+   return SUCCESS;
+ }
+ 
+-/* Called by Group_WriteAllData on every rank before each dump. */
+-int FloorLogWriteCheck(double t, int cycle)
++/* EvolveLevel, right after SetLevelTimeStep, on every rank: the step's
++   interval, from the level's first grid's time (the same on every rank) and
++   the level's dt. */
++int FloorLogWindowInterval(LevelHierarchyEntry *LevelArray[], int level, FLOAT t0, float dt)
+ {
+-  char name[64];
+-  snprintf(name, 64, "floor_log.%04"ISYM".txt", MyProcessorNumber);
+-  FILE *fp = fopen(name, "a");
+-  int bad = (fp == NULL);
+-  long long nraised = 0;
+-  for (std::map<PINT, double>::iterator it = FloorLogRaised.begin();
+-       it != FloorLogRaised.end() && !bad; ++it, nraised++)
+-    if (fprintf(fp, "RAISED %"PISYM" %.17g\n", it->first, it->second) < 0)
+-      bad = 1;
+-  if (!bad && fprintf(fp, "CHECK %.17g %"ISYM" %lld %lld %lld\n", t, cycle,
+-		      FloorLogEventLines, nraised, FloorLogCellLines) < 0)
+-    bad = 1;
+-  if (fp != NULL && fclose(fp) != 0)
+-    bad = 1;
+-  if (bad)
+-    ENZO_FAIL("FloorLog: cannot write the floor log at a dump.\n");
+-  FloorLogRaised.clear();
+-  FloorLogEventLines = FloorLogTracerLines = FloorLogCellLines = 0;
++  if (!FloorLog || level < 0 || level >= MaximumRefinementLevel)
++    return SUCCESS;
++  FloorLogWindow &w = FloorLogWin[level];
++  if (!w.open || w.have_t)
++    ENZO_FAIL("FloorLog: a step interval outside an open step, or set twice.\n");
++  if (!isfinite(double(t0)) || !(dt > 0) || !isfinite(dt))
++    ENZO_FAIL("FloorLog: a level step with no finite positive interval.\n");
++  w.gt0 = t0;
++  w.gdt = dt;
++  w.t0 = double(t0);
++  w.t1 = double(t0) + double(dt);
++  w.have_t = 1;
+   return SUCCESS;
+ }
+ 
+-/* Called by EvolveHierarchy on every rank before the first output check. */
+-int FloorLogWriteStart(double t, int cycle)
++/* EvolveLevel, at the end of each substep, after the push and the finer
++   subcycles and before the level's own rebuild (done or skipped). */
++int FloorLogWindowClose(int level)
+ {
+-  char name[64];
+-  snprintf(name, 64, "floor_log.%04"ISYM".txt", MyProcessorNumber);
+-  FILE *fp = fopen(name, "a");
+-  int bad = (fp == NULL);
+-  if (!bad && fprintf(fp, "START %.17g %"ISYM"\n", t, cycle) < 0)
+-    bad = 1;
+-  if (fp != NULL && fclose(fp) != 0)
+-    bad = 1;
+-  if (bad)
+-    ENZO_FAIL("FloorLog: cannot write the START line.\n");
+-  FloorLogRaised.clear();
+-  FloorLogEventLines = FloorLogTracerLines = FloorLogCellLines = 0;
++  if (!FloorLog || level < 0 || level >= MaximumRefinementLevel)
++    return SUCCESS;
++  return FloorLogWindowFinalize(level);
++}
++
++/* EvolveLevel, just before and just after UpdateParticlePositions. */
++int FloorLogBeforePush(grid *g, int level)
++{
++  if (!FloorLog || level >= MaximumRefinementLevel)
++    return SUCCESS;
++  return g->FloorLogPushRecord(level, 0);
++}
++
++int FloorLogAfterPush(grid *g, int level)
++{
++  if (!FloorLog || level >= MaximumRefinementLevel)
++    return SUCCESS;
++  return g->FloorLogPushRecord(level, 1);
++}
++
++int grid::FloorLogPushRecord(int level, int after)
++{
++  if (ProcessorNumber != MyProcessorNumber)
++    return SUCCESS;
++  FloorLogWindow &w = FloorLogWin[level];
++  if (!w.open)
++    ENZO_FAIL("FloorLog: a coarse push outside an open level step.\n");
++  if (!Stg04ParticleArraysUsable<int, PINT, FLOAT>(NumberOfParticles, ParticleType, ParticleNumber,
++						    ParticlePosition))
++    ENZO_FAIL("FloorLog: a pushed grid with particles lacks its types, IDs or positions.\n");
++  if (!after) {
++    FloorLogPrePos.clear();
++    FloorLogPreId.clear();
++    for (int n = 0; n < NumberOfParticles; n++)
++      if (ParticleType[n] == PARTICLE_TYPE_TRACER) {
++	FloorLogPreId.push_back(ParticleNumber[n]);
++	for (int d = 0; d < 3; d++)
++	  FloorLogPrePos.push_back(ParticlePosition[d][n]);
++      }
++    FloorLogPreGrid = this;
++    return SUCCESS;
++  }
++  if (FloorLogPreGrid != this)
++    ENZO_FAIL("FloorLog: a push record for another grid.\n");
++  FloorLogPreGrid = NULL;
++  if (!w.have_t || Time != w.gt0 || dtFixed != w.gdt)
++    ENZO_FAIL("FloorLog: a grid pushed over another interval than its level step's.\n");
++  FLOAT fine[3];
++  for (int d = 0; d < 3; d++) {
++    fine[d] = CellWidth[d][0] / POW(FLOAT(RefineBy), FLOAT(MaximumRefinementLevel - level));
++    if (!(fine[d] > 0) || !isfinite(fine[d]))
++      ENZO_FAIL("FloorLog: no finite finest cell width for the window.\n");
++  }
++  size_t k = 0;
++  for (int n = 0; n < NumberOfParticles; n++) {
++    if (ParticleType[n] != PARTICLE_TYPE_TRACER)
++      continue;
++    if (k >= FloorLogPreId.size() || FloorLogPreId[k] != ParticleNumber[n])
++      ENZO_FAIL("FloorLog: the push changed the grid's tracers or their order.\n");
++    FloorLogEntry e;
++    e.type = ParticleType[n];
++    e.id = ParticleNumber[n];
++    for (int d = 0; d < 3; d++) {
++      e.p[d] = FloorLogPrePos[3*k + d];
++      e.q[d] = ParticlePosition[d][n];
++      e.fine[d] = fine[d];
++    }
++    k++;
++    w.entries.push_back(e);
++  }
++  if (k != FloorLogPreId.size())
++    ENZO_FAIL("FloorLog: the push changed the grid's tracers.\n");
++  return SUCCESS;
++}
++
++/* Every CHECK: no output from inside a level step; every step finalized;
++   nothing pending. */
++static int FloorLogWindowsAtOutput(void)
++{
++  if (FloorLogInLevel)
++    ENZO_FAIL("FloorLog: an output from inside a level step (an in-level output).\n");
++  for (int l = 0; l < MAX_DEPTH_OF_HIERARCHY; l++)
++    if (FloorLogWin[l].open || !FloorLogWin[l].entries.empty())
++      ENZO_FAIL("FloorLog: a window entry is pending at an output.\n");
+   return SUCCESS;
+ }
++
++static void FloorLogFinestSeen(HierarchyEntry **Grids, int ngrids)
++{
++  int rk, dm[MAX_DIMENSION];
++  FLOAT l[MAX_DIMENSION], r[MAX_DIMENSION];
++  for (int g = 0; g < ngrids; g++) {
++    Grids[g]->GridData->ReturnGridInfo(&rk, dm, l, r);
++    FloorLogBox b;
++    for (int d = 0; d < 3; d++) { b.lo[d] = l[d]; b.hi[d] = r[d]; }
++    for (int lv = 0; lv < MAX_DEPTH_OF_HIERARCHY; lv++)
++      if (FloorLogWin[lv].open)
++	FloorLogWin[lv].finest.push_back(b);
++  }
++}
++
++static void FloorLogWindowsReset(void)
++{
++  for (int l = 0; l < MAX_DEPTH_OF_HIERARCHY; l++)
++    FloorLogWin[l] = FloorLogWindow();
++  FloorLogStretchWindowU = FloorLogStretchWindows = 0;
++  FloorLogPreGrid = NULL;
++}
++
++static long long FloorLogWindowCounts(int which)
++{
++  if (which == 0) return FloorLogStretchWindows;
++  if (which == 1) return FloorLogStretchWindowU;
++  FloorLogStretchWindows = FloorLogStretchWindowU = 0;
++  return 0;
++}
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Grid_SolveHydroEquations.C enzo-fl3/src/enzo/Grid_SolveHydroEquations.C
+--- enzo-fb5/src/enzo/Grid_SolveHydroEquations.C	2026-12-24 18:15:31.014994140 +0000
++++ enzo-fl3/src/enzo/Grid_SolveHydroEquations.C	2027-01-02 11:45:43.020559742 +0000
+@@ -68,9 +68,18 @@
+   TIMER_START("SolveHydroEquations");
+ 
+   this->DebugCheck("SolveHydroEquations");
++#ifdef STG04_TRIAL_HOOKS
++  { extern int Stg04TrialPressureCalls; Stg04TrialPressureCalls = 0; }
++#endif
+ 
+   if (NumberOfBaryonFields > 0) {
+ 
++    /* STG-04 floor log, revision 3: the call's context, and for an eligible
++       call every input the pressure will read, before any use. */
++    if (FloorLog)
++      if (this->FloorLogPreflight(level) == FAIL)
++        ENZO_FAIL("Error in grid->FloorLogPreflight.");
++
+     /* initialize */
+ 
+     // MAX_COLOR is defined in fortran.def
+@@ -510,11 +519,17 @@
+        the right thing for < 3 dimensions. */
+     /* note: Start/EndIndex are zero based */
+         
+-    if (HydroMethod == PPM_DirectEuler)
+-      this->SolvePPM_DE(CycleNumber, NumberOfSubgrids, SubgridFluxes,
++    if (HydroMethod == PPM_DirectEuler) {
++      FloorLogLevel = level;                 /* STG-04 floor log, revision 3 */
++      FloorLogLevelCycle = CycleNumber;
++      int ret = this->SolvePPM_DE(CycleNumber, NumberOfSubgrids, SubgridFluxes,
+                         CellWidthTemp, GridGlobalStart, GravityOn,
+                         NumberOfColours, colnum,
+                         MinimumSupportEnergyCoefficient);
++      FloorLogLevel = FloorLogLevelCycle = -1;
++      if (FloorLog && ret == FAIL)
++        ENZO_FAIL("Error in grid->SolvePPM_DE.");
++    }
+ 
+     /* PPM LR has been withdrawn. */
+ 
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Grid_SolvePPM_DE.C enzo-fl3/src/enzo/Grid_SolvePPM_DE.C
+--- enzo-fb5/src/enzo/Grid_SolvePPM_DE.C	2026-12-24 18:15:31.598994174 +0000
++++ enzo-fl3/src/enzo/Grid_SolvePPM_DE.C	2027-01-02 11:45:43.020097034 +0000
+@@ -58,13 +58,27 @@
+     size *= GridDimension[dim];
+   
+   float *Pressure = new float[size]();
+-  this->ComputePressure(Time, Pressure, MinimumSupportEnergyCoefficient);
+-
+-  /* STG-04 floor log: record where the floor raised this step's pressure
+-     (finest allowed level only: the coefficient is zero elsewhere). */
+-  if (FloorLog && MinimumSupportEnergyCoefficient > 0)
+-    if (this->FloorLogRecord(Pressure) == FAIL)
+-      ENZO_FAIL("Error in grid->FloorLogRecord.");
++  /* STG-04 floor log, revision 3: with the log on, a call with no context
++     stops the run; an eligible call's coefficient is checked before the
++     pressure is evaluated, the native return after it, and the call is then
++     logged, raised cells or none. With the log off nothing changes. */
++  int FloorLogThis = 0;
++  if (FloorLog) {
++    if (FloorLogLevel < 0 || FloorLogGridIndex < 0)
++      ENZO_FAIL("FloorLog: a PPM call with no SolveHydroEquations context.");
++    FloorLogThis = (UseMinimumPressureSupport == TRUE &&
++                    FloorLogLevel > MaximumRefinementLevel - 1);
++    if (FloorLogThis && (!(MinimumSupportEnergyCoefficient > 0) ||
++                         !isfinite(MinimumSupportEnergyCoefficient)))
++      ENZO_VFAIL("FloorLog: floor coefficient %"GSYM" on an eligible call.\n",
++                 MinimumSupportEnergyCoefficient)
++  }
++  int PressureReturn = this->ComputePressure(Time, Pressure, MinimumSupportEnergyCoefficient);
++  if (FloorLog && PressureReturn == FAIL)
++    ENZO_FAIL("Error in grid->ComputePressure.");
++  if (FloorLogThis)
++    if (this->FloorLogCall(Pressure, MinimumSupportEnergyCoefficient, CycleNumber) == FAIL)
++      ENZO_FAIL("Error in grid->FloorLogCall.");
+ 
+ #ifdef ECUDA
+   cuPPMParameter PPMPara;
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/ReadParameterFile.C enzo-fl3/src/enzo/ReadParameterFile.C
+--- enzo-fb5/src/enzo/ReadParameterFile.C	2026-12-24 20:59:07.153170321 +0000
++++ enzo-fl3/src/enzo/ReadParameterFile.C	2027-01-02 11:45:43.019301207 +0000
+@@ -700,6 +700,7 @@
+ 		  &UseMinimumPressureSupport);
+     ret += sscanf(line, "FloorLog = %"ISYM, &FloorLog);
+     ret += sscanf(line, "FloorLogCells = %"ISYM, &FloorLogCells);
++    ret += sscanf(line, "FloorLogDetail = %"ISYM, &FloorLogDetail);
+     ret += sscanf(line, "MinimumPressureSupportParameter = %"FSYM,
+ 		  &MinimumPressureSupportParameter);
+     ret += sscanf(line, "RefineByJeansLengthSafetyFactor = %"FSYM,
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/SetDefaultGlobalValues.C enzo-fl3/src/enzo/SetDefaultGlobalValues.C
+--- enzo-fb5/src/enzo/SetDefaultGlobalValues.C	2026-12-24 18:15:31.598994174 +0000
++++ enzo-fl3/src/enzo/SetDefaultGlobalValues.C	2027-01-02 13:51:53.942990819 +0000
+@@ -561,7 +561,11 @@
+   UseMinimumPressureSupport        = FALSE;
+   FloorLog                         = FALSE;
+   FloorLogCells                    = FALSE;
++  FloorLogDetail                   = FALSE;
+   FloorLogEventLines = FloorLogTracerLines = FloorLogCellLines = 0;
++  FloorLogLevel = FloorLogLevelCycle = FloorLogGridIndex = FloorLogLevelNumberOfGrids = -1;
++  FloorLogLevelGrids = NULL;
++  FloorLogInLevel = 0;
+   MinimumPressureSupportParameter  = 100.0;
+  
+   //MinimumSlopeForRefinement        = 0.3;          // 30% change in value
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Stg04FloorLogOwner.h enzo-fl3/src/enzo/Stg04FloorLogOwner.h
+--- enzo-fb5/src/enzo/Stg04FloorLogOwner.h	1970-01-01 00:00:00.000000000 +0000
++++ enzo-fl3/src/enzo/Stg04FloorLogOwner.h	2027-01-02 14:19:05.142923843 +0000
+@@ -0,0 +1,121 @@
++#ifndef STG04_FLOORLOG_OWNER_H
++#define STG04_FLOORLOG_OWNER_H
++/* STG-04 floor log, revision 3 (§2.4; Dots' Jan 2 11:34 UTC answer 2):
++   whether a tracer's cell is proven its only active leaf at this call, at
++   the finest allowed level (no descendants). The position x is the native
++   one, at this call. It is proven only when
++     - x is inside the domain [dl, dr) in every dimension (a position that
++       periodic wrapping would move is not canonical: unproven);
++     - the holder's cell index of x (cell, from the native floor of
++       (x - cell left edge)/width) is an active cell of the holder;
++     - exactly one grid of the level's complete list has x in its half-open
++       [left, right) edges, and that grid is the holder.
++   Anything else is unproven, and the caller counts the tracer in the ghost
++   classes. Pure: no global state, so a standalone test can call it. */
++
++template <typename P>
++static int Stg04OwnerProven(const P x[3], const P dl[3], const P dr[3],
++			    const int cell[3], const int start[3], const int end[3],
++			    int holder, int ngrids, const P (*left)[3], const P (*right)[3])
++{
++  int d, g, owners = 0, holder_owns = 0;
++  for (d = 0; d < 3; d++) {
++    if (!(x[d] >= dl[d] && x[d] < dr[d]))
++      return 0;
++    if (cell[d] < start[d] || cell[d] > end[d])
++      return 0;
++  }
++  for (g = 0; g < ngrids; g++) {
++    int in = 1;
++    for (d = 0; d < 3; d++)
++      if (!(x[d] >= left[g][d] && x[d] < right[g][d]))
++	in = 0;
++    if (in) {
++      owners++;
++      if (g == holder)
++	holder_owns = 1;
++    }
++  }
++  return (owners == 1 && holder_owns) ? 1 : 0;
++}
++
++/* The cell of x in one dimension by the holder's native half-open faces
++   (Dots, Jan 2 13:50 UTC, item 2): the candidate floor((x - cle[0])/cw[0])
++   can round across a face, so it is checked against the actual faces,
++   cell j being [cle[j], cle[j+1]) and the last [cle[n-1], cle[n-1] + cw[n-1]),
++   and moved at most one cell. Returns 1 with *cell set; 0 when x is not in
++   the allocation (a stray); -1 when x is not finite; -2 when the faces do
++   not settle it (not increasing, or the candidate is more than one cell
++   off), which the caller treats as a stop, never a guess. */
++template <typename P>
++static int Stg04CellOf(P x, const P *cle, const P *cw, int n, int *cell)
++{
++  if (!(x == x) || !(x - x == 0) || n < 1)
++    return -1;
++  double u = (double(x) - double(cle[0])) / double(cw[0]);
++  if (!(u == u))
++    return -1;
++  if (u < -1.0 || u > double(n) + 1.0)
++    return 0;
++  long k = (long) floor(u);
++  if (k < 0) k = 0;
++  if (k > n - 1) k = n - 1;
++  for (int step = 0; step < 3; step++) {
++    P lo = cle[k], hi = (k + 1 < n) ? cle[k + 1] : cle[k] + cw[k];
++    if (!(lo < hi))
++      return -2;
++    if (x < lo) {
++      if (k == 0) return 0;
++      if (step == 2) return -2;
++      k--;
++      continue;
++    }
++    if (x >= hi) {
++      if (k == n - 1) return 0;
++      if (step == 2) return -2;
++      k++;
++      continue;
++    }
++    *cell = (int) k;
++    return 1;
++  }
++  return -2;
++}
++
++/* A grid's particle arrays are usable for reading tracers (Dots, Jan 2
++   13:50 UTC, item 3): with particles present, the types, the IDs and every
++   position array are allocated. A grid with no particles needs none. */
++template <typename T, typename I, typename P>
++static int Stg04ParticleArraysUsable(long np, const T *type, const I *id, P *const pos[3])
++{
++  if (np < 0)
++    return 0;
++  if (np == 0)
++    return 1;
++  return (type != 0 && id != 0 && pos[0] != 0 && pos[1] != 0 && pos[2] != 0) ? 1 : 0;
++}
++
++/* The class of a tracer at an eligible call, from its position, the raised
++   map and the ownership rule (the lookup and the rule together, so a
++   standalone test covers the whole path). raised(i, j, k) is the cell's
++   branch-or-final bit. Returns 'A', 'N', 'H' or 'G', or 0 with *why set:
++   1 stray (outside the allocation), 2 not finite, 3 ambiguous faces. */
++template <typename P, typename R>
++static char Stg04TracerClass(const P x[3], P *const cle[3], P *const cw[3], const int dims[3],
++			     const int start[3], const int end[3], const P dl[3], const P dr[3],
++			     int holder, int ngrids, const P (*left)[3], const P (*right)[3],
++			     R raised, int cell[3], int *why)
++{
++  for (int d = 0; d < 3; d++) {
++    int r = Stg04CellOf<P>(x[d], cle[d], cw[d], dims[d], &cell[d]);
++    if (r != 1) {
++      *why = (r == 0) ? 1 : (r == -1) ? 2 : 3;
++      return 0;
++    }
++  }
++  int own = Stg04OwnerProven<P>(x, dl, dr, cell, start, end, holder, ngrids, left, right);
++  int hit = raised(cell[0], cell[1], cell[2]) ? 1 : 0;
++  *why = 0;
++  return own ? (hit ? 'A' : 'N') : (hit ? 'H' : 'G');
++}
++#endif
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Stg04Sha256.C enzo-fl3/src/enzo/Stg04Sha256.C
+--- enzo-fb5/src/enzo/Stg04Sha256.C	1970-01-01 00:00:00.000000000 +0000
++++ enzo-fl3/src/enzo/Stg04Sha256.C	2027-01-02 10:37:11.837760704 +0000
+@@ -0,0 +1,155 @@
++/***********************************************************************
++/
++/  STG-04 FLOOR LOG: SHA-256 (FIPS 180-4), self-contained
++/
++/  PURPOSE:
++/    The floor log (Grid_FloorLog.C) binds its segments, seals and files
++/    by SHA-256. This is a plain implementation with no library, so the
++/    build gains no dependency. Stg04Sha256Self checks the NIST vectors
++/    and is called once at the first START.
++/
++************************************************************************/
++
++#include <stdio.h>
++#include <string.h>
++#include <stdint.h>
++#include "Stg04Sha256.h"
++
++static const uint32_t K[64] = {
++  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
++  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
++  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
++  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
++  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
++  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
++  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
++  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
++
++#define ROR(x, n) (((x) >> (n)) | ((x) << (32 - (n))))
++
++static void block(Stg04Sha256 *c, const unsigned char *p)
++{
++  uint32_t w[64], a, b, d, e, f, g, h, s0, s1, t1, t2, cc;
++  int i;
++  for (i = 0; i < 16; i++)
++    w[i] = (uint32_t(p[4*i]) << 24) | (uint32_t(p[4*i+1]) << 16) |
++           (uint32_t(p[4*i+2]) << 8) | uint32_t(p[4*i+3]);
++  for (i = 16; i < 64; i++) {
++    s0 = ROR(w[i-15], 7) ^ ROR(w[i-15], 18) ^ (w[i-15] >> 3);
++    s1 = ROR(w[i-2], 17) ^ ROR(w[i-2], 19) ^ (w[i-2] >> 10);
++    w[i] = w[i-16] + s0 + w[i-7] + s1;
++  }
++  a = c->h[0]; b = c->h[1]; cc = c->h[2]; d = c->h[3];
++  e = c->h[4]; f = c->h[5]; g = c->h[6]; h = c->h[7];
++  for (i = 0; i < 64; i++) {
++    s1 = ROR(e, 6) ^ ROR(e, 11) ^ ROR(e, 25);
++    t1 = h + s1 + ((e & f) ^ (~e & g)) + K[i] + w[i];
++    s0 = ROR(a, 2) ^ ROR(a, 13) ^ ROR(a, 22);
++    t2 = s0 + ((a & b) ^ (a & cc) ^ (b & cc));
++    h = g; g = f; f = e; e = d + t1; d = cc; cc = b; b = a; a = t1 + t2;
++  }
++  c->h[0] += a; c->h[1] += b; c->h[2] += cc; c->h[3] += d;
++  c->h[4] += e; c->h[5] += f; c->h[6] += g; c->h[7] += h;
++}
++
++void Stg04Sha256Init(Stg04Sha256 *c)
++{
++  static const uint32_t h0[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
++                                 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
++  memcpy(c->h, h0, sizeof(h0));
++  c->len = 0;
++  c->fill = 0;
++}
++
++void Stg04Sha256Update(Stg04Sha256 *c, const void *data, size_t n)
++{
++  const unsigned char *p = (const unsigned char *) data;
++  c->len += n;
++  while (n > 0) {
++    size_t k = 64 - c->fill;
++    if (k > n)
++      k = n;
++    memcpy(c->buf + c->fill, p, k);
++    c->fill += k; p += k; n -= k;
++    if (c->fill == 64) {
++      block(c, c->buf);
++      c->fill = 0;
++    }
++  }
++}
++
++void Stg04Sha256Final(Stg04Sha256 *c, char hex[65])
++{
++  uint64_t bits = c->len * 8;
++  unsigned char pad = 0x80, zero = 0, L[8];
++  int i;
++  Stg04Sha256Update(c, &pad, 1);
++  while (c->fill != 56)
++    Stg04Sha256Update(c, &zero, 1);
++  for (i = 0; i < 8; i++)
++    L[i] = (unsigned char)(bits >> (56 - 8*i));
++  Stg04Sha256Update(c, L, 8);
++  for (i = 0; i < 8; i++)
++    snprintf(hex + 8*i, 9, "%08x", c->h[i]);
++  hex[64] = '\0';
++}
++
++void Stg04Sha256Hex(const void *data, size_t n, char hex[65])
++{
++  Stg04Sha256 c;
++  Stg04Sha256Init(&c);
++  Stg04Sha256Update(&c, data, n);
++  Stg04Sha256Final(&c, hex);
++}
++
++/* The file's SHA-256 from its bytes, read in full; 0 on success. */
++int Stg04Sha256File(const char *path, char hex[65], long long *bytes)
++{
++  FILE *fp = fopen(path, "rb");
++  if (fp == NULL)
++    return 1;
++  Stg04Sha256 c;
++  Stg04Sha256Init(&c);
++  unsigned char b[1 << 16];
++  size_t n;
++  long long total = 0;
++  while ((n = fread(b, 1, sizeof(b), fp)) > 0) {
++    Stg04Sha256Update(&c, b, n);
++    total += (long long) n;
++  }
++  int bad = ferror(fp);
++  if (fclose(fp) != 0)
++    bad = 1;
++  if (bad)
++    return 1;
++  Stg04Sha256Final(&c, hex);
++  if (bytes != NULL)
++    *bytes = total;
++  return 0;
++}
++
++/* The NIST vectors (FIPS 180-4 examples, and one million 'a'); 0 when all agree. */
++int Stg04Sha256Self(void)
++{
++  char hex[65];
++  Stg04Sha256Hex("abc", 3, hex);
++  if (strcmp(hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") != 0)
++    return 1;
++  Stg04Sha256Hex("", 0, hex);
++  if (strcmp(hex, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") != 0)
++    return 2;
++  const char *m = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
++  Stg04Sha256Hex(m, strlen(m), hex);
++  if (strcmp(hex, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1") != 0)
++    return 3;
++  Stg04Sha256 c;
++  Stg04Sha256Init(&c);
++  char a[1000];
++  memset(a, 'a', sizeof(a));
++  for (int i = 0; i < 1000; i++)
++    Stg04Sha256Update(&c, a, sizeof(a));
++  Stg04Sha256Final(&c, hex);
++  if (strcmp(hex, "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0") != 0)
++    return 4;
++  return 0;
++}
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Stg04Sha256.h enzo-fl3/src/enzo/Stg04Sha256.h
+--- enzo-fb5/src/enzo/Stg04Sha256.h	1970-01-01 00:00:00.000000000 +0000
++++ enzo-fl3/src/enzo/Stg04Sha256.h	2027-01-02 10:37:11.941760710 +0000
+@@ -0,0 +1,20 @@
++#ifndef STG04_SHA256_H
++#define STG04_SHA256_H
++/* STG-04 floor log: SHA-256 (Stg04Sha256.C). */
++#include <stddef.h>
++#include <stdint.h>
++
++struct Stg04Sha256 {
++  uint32_t h[8];
++  uint64_t len;
++  unsigned char buf[64];
++  size_t fill;
++};
++
++void Stg04Sha256Init(Stg04Sha256 *c);
++void Stg04Sha256Update(Stg04Sha256 *c, const void *data, size_t n);
++void Stg04Sha256Final(Stg04Sha256 *c, char hex[65]);
++void Stg04Sha256Hex(const void *data, size_t n, char hex[65]);
++int Stg04Sha256File(const char *path, char hex[65], long long *bytes);
++int Stg04Sha256Self(void);
++#endif
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/WriteParameterFile.C enzo-fl3/src/enzo/WriteParameterFile.C
+--- enzo-fb5/src/enzo/WriteParameterFile.C	2026-12-24 20:59:07.146605823 +0000
++++ enzo-fl3/src/enzo/WriteParameterFile.C	2027-01-02 11:45:43.019711268 +0000
+@@ -652,6 +652,7 @@
+ 	  UseMinimumPressureSupport);
+   fprintf(fptr, "FloorLog                         = %"ISYM"\n", FloorLog);
+   fprintf(fptr, "FloorLogCells                    = %"ISYM"\n", FloorLogCells);
++  fprintf(fptr, "FloorLogDetail                   = %"ISYM"\n", FloorLogDetail);
+   fprintf(fptr, "MinimumPressureSupportParameter  = %"FSYM"\n",
+ 	  MinimumPressureSupportParameter);
+   fprintf(fptr, "RefineByJeansLengthSafetyFactor  = %"FSYM"\n",
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/global_data.h enzo-fl3/src/enzo/global_data.h
+--- enzo-fb5/src/enzo/global_data.h	2026-12-24 18:15:31.598994174 +0000
++++ enzo-fl3/src/enzo/global_data.h	2027-01-02 13:51:53.942695841 +0000
+@@ -539,9 +539,24 @@
+    changes no field. */
+ EXTERN int FloorLog;
+ EXTERN int FloorLogCells;
++/* revision 3: every tracer of every call as a TR line (tests and the
++   independent oracle only) */
++EXTERN int FloorLogDetail;
+ EXTERN long long FloorLogEventLines;
+ EXTERN long long FloorLogTracerLines;
+ EXTERN long long FloorLogCellLines;
++/* revision 3: the level, its cycle count and the grid index of the call
++   being made (set by EvolveLevel and SolveHydroEquations, -1 otherwise). */
++EXTERN int FloorLogLevel;
++EXTERN int FloorLogLevelCycle;
++EXTERN int FloorLogGridIndex;
++/* the level's grid list (HierarchyEntry **) of the call being made, for the
++   tracers' ownership proof (Grid_FloorLog.C), NULL otherwise */
++EXTERN void *FloorLogLevelGrids;
++EXTERN int FloorLogLevelNumberOfGrids;
++/* set by EvolveHierarchy while a top-level step runs: an output then is an
++   in-level output, which the floor log refuses at its CHECK */
++EXTERN int FloorLogInLevel;
+ EXTERN float MinimumPressureSupportParameter;
+ 
+ /* Parameters for statically refined regions. */
+diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/sources.cmake enzo-fl3/src/enzo/sources.cmake
+--- enzo-fb5/src/enzo/sources.cmake	2026-12-24 18:15:31.598994174 +0000
++++ enzo-fl3/src/enzo/sources.cmake	2027-01-02 10:46:17.158885983 +0000
+@@ -629,6 +629,7 @@
+     Grid_SolveMHD_Li.C
+     Grid_SolvePPM_DE.C
+     Grid_FloorLog.C
++    Stg04Sha256.C
+     Grid_SolveRadiativeCooling.C
+     Grid_SolveRateAndCoolEquations.C
+     Grid_SolveRateEquations.C

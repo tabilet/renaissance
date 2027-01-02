@@ -1,0 +1,129 @@
+{
+ "started_utc": "2026-12-19T18:28:02Z",
+ "commands": [
+  {
+   "label": "nproc",
+   "argv": [
+    "nproc"
+   ],
+   "returncode": 0,
+   "stdout": "8\n",
+   "stderr": ""
+  },
+  {
+   "label": "lscpu",
+   "argv": [
+    "lscpu"
+   ],
+   "returncode": 0,
+   "stdout": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           40 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  8\nOn-line CPU(s) list:                     0-7\nVendor ID:                               GenuineIntel\nModel name:                              Intel Core Processor (Haswell, no TSX)\nCPU family:                              6\nModel:                                   60\nThread(s) per core:                      1\nCore(s) per socket:                      1\nSocket(s):                               8\nStepping:                                1\nBogoMIPS:                                6199.99\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 syscall nx rdtscp lm rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm cpuid_fault pti tpr_shadow flexpriority ept vpid ept_ad fsgsbase bmi1 avx2 smep bmi2 erms invpcid xsaveopt arat vnmi md_clear\nVirtualization:                          VT-x\nHypervisor vendor:                       KVM\nVirtualization type:                     full\nL1d cache:                               256 KiB (8 instances)\nL1i cache:                               256 KiB (8 instances)\nL2 cache:                                32 MiB (8 instances)\nL3 cache:                                128 MiB (8 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-7\nVulnerability Gather data sampling:      Not affected\nVulnerability Ghostwrite:                Not affected\nVulnerability Indirect target selection: Mitigation; Aligned branch/return thunks\nVulnerability Itlb multihit:             KVM: Mitigation: Split huge pages\nVulnerability L1tf:                      Mitigation; PTE Inversion; VMX conditional cache flushes, SMT disabled\nVulnerability Mds:                       Mitigation; Clear CPU buffers; SMT Host state unknown\nVulnerability Meltdown:                  Mitigation; PTI\nVulnerability Mmio stale data:           Not affected\nVulnerability Old microcode:             Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Not affected\nVulnerability Spec store bypass:         Vulnerable\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Retpolines; STIBP disabled; RSB filling; PBRSB-eIBRS Not affected; BHI Retpoline\nVulnerability Srbds:                     Unknown: Dependent on hypervisor status\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Not affected\n",
+   "stderr": ""
+  },
+  {
+   "label": "free",
+   "argv": [
+    "free",
+    "-g"
+   ],
+   "returncode": 0,
+   "stdout": "               total        used        free      shared  buff/cache   available\nMem:              22           3           1           1          19          18\nSwap:              0           0           0\n",
+   "stderr": ""
+  },
+  {
+   "label": "df",
+   "argv": [
+    "df",
+    "-h"
+   ],
+   "returncode": 0,
+   "stdout": "Filesystem              Size  Used Avail Use% Mounted on\ntmpfs                   2.3G  1.6M  2.3G   1% /run\n/dev/sda1               193G  171G   23G  89% /\ntmpfs                    12G  1.4M   12G   1% /dev/shm\ntmpfs                    12G     0   12G   0% /tmp\nnone                    1.0M     0  1.0M   0% /run/credentials/systemd-cryptsetup@kinet\\x2ddata.service\n/dev/sda13              989M  253M  669M  28% /boot\n/dev/sda15              105M  6.3M   99M   7% /boot/efi\ntmpfs                   2.3G   20K  2.3G   1% /run/user/1003\ntmpfs                   2.3G   12K  2.3G   1% /run/user/1002\ntmpfs                   2.3G  8.0K  2.3G   1% /run/user/1001\n/dev/mapper/kinet-data   99G   76G   22G  78% /srv/kinet-data\nnone                    1.0M     0  1.0M   0% /run/credentials/getty@tty1.service\nnone                    1.0M     0  1.0M   0% /run/credentials/serial-getty@ttyS0.service\nnone                    1.0M     0  1.0M   0% /run/credentials/systemd-journald.service\nnone                    1.0M     0  1.0M   0% /run/credentials/systemd-resolved.service\nnone                    1.0M     0  1.0M   0% /run/credentials/systemd-networkd.service\n",
+   "stderr": ""
+  },
+  {
+   "label": "uptime",
+   "argv": [
+    "uptime"
+   ],
+   "returncode": 0,
+   "stdout": " 18:28:02 up 22 days, 20:14,  2 users,  load average: 0.58, 0.29, 0.19\n",
+   "stderr": ""
+  },
+  {
+   "label": "os_release",
+   "argv": [
+    "cat",
+    "/etc/os-release"
+   ],
+   "returncode": 0,
+   "stdout": "PRETTY_NAME=\"Ubuntu 26.04.1 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"26.04\"\nVERSION=\"26.04.1 LTS (Resolute Raccoon)\"\nVERSION_CODENAME=resolute\nID=ubuntu\nID_LIKE=debian\nHOME_URL=\"https://www.ubuntu.com/\"\nSUPPORT_URL=\"https://help.ubuntu.com/\"\nBUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"\nPRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"\nUBUNTU_CODENAME=resolute\nLOGO=ubuntu-logo\n",
+   "stderr": ""
+  },
+  {
+   "label": "gcc",
+   "argv": [
+    "gcc",
+    "--version"
+   ],
+   "returncode": 0,
+   "stdout": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0\nCopyright (C) 2025 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+   "stderr": ""
+  },
+  {
+   "label": "gfortran",
+   "argv": [
+    "gfortran",
+    "--version"
+   ],
+   "missing": true
+  },
+  {
+   "label": "mpicc",
+   "argv": [
+    "mpicc",
+    "--version"
+   ],
+   "missing": true
+  },
+  {
+   "label": "mpirun",
+   "argv": [
+    "mpirun",
+    "--version"
+   ],
+   "missing": true
+  },
+  {
+   "label": "h5cc",
+   "argv": [
+    "h5cc",
+    "-showconfig"
+   ],
+   "missing": true
+  },
+  {
+   "label": "fftw",
+   "argv": [
+    "pkg-config",
+    "--modversion",
+    "fftw3"
+   ],
+   "missing": true
+  },
+  {
+   "label": "gsl",
+   "argv": [
+    "gsl-config",
+    "--version"
+   ],
+   "missing": true
+  },
+  {
+   "label": "libtool",
+   "argv": [
+    "libtool",
+    "--version"
+   ],
+   "missing": true
+  }
+ ]
+}

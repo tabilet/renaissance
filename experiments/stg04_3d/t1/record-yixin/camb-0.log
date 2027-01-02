@@ -1,0 +1,5 @@
+Collecting setuptools==84.2.1 (from -r /home/peter/Workspace/renaissance-t1/experiments/stg04_3d/venv/requirements-camb-build.lock (line 6))
+  Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 kB 159.4 MB/s eta 0:00:00
+Installing collected packages: setuptools
+Successfully installed setuptools-84.2.1

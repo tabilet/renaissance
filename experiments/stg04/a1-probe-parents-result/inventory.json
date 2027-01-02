@@ -1,0 +1,597 @@
+{
+ "schema_version": 1,
+ "amendment": "A1 amendment 4 (probe of two SDSC parent pages)",
+ "host": "cloud.sdsc.edu",
+ "container": "/v1/AUTH_normanlab/Renaissance",
+ "cap_bytes": 5000000,
+ "started_utc": "2026-12-17T11:05:16+00:00",
+ "state": "rule_stop",
+ "reason": "listing coverage unverified: probe is diagnostic only",
+ "parents": [
+  {
+   "path": "Data/Normal_region/RD0068/",
+   "state": "read",
+   "reason": null,
+   "page": {
+    "path": "Data/Normal_region/RD0068/",
+    "listing": "unverified",
+    "note": "below the advertised limit 10000",
+    "objects": 17,
+    "subfolders": 1,
+    "subfolder_names": [
+     "Data/Normal_region/RD0068/SED/"
+    ],
+    "unresolved_objects": [],
+    "unresolved_count": 0,
+    "blocking": [
+     "1 nested folder: Data/Normal_region/RD0068/SED/"
+    ],
+    "resolved_min": 16629248,
+    "resolved_max": 21888507,
+    "top_objects": [
+     {
+      "name": "Data/Normal_region/RD0068/PopII_haloes_0068.txt",
+      "size_text": "6Mi",
+      "bytes_min": 5766656,
+      "bytes_max": 6816256
+     },
+     {
+      "name": "Data/Normal_region/RD0068/sv.out",
+      "size_text": "4Mi",
+      "bytes_min": 3669504,
+      "bytes_max": 4719104
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopII_list_0068.txt",
+      "size_text": "3Mi",
+      "bytes_min": 2620928,
+      "bytes_max": 3669503
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopIII_haloes_0068_type1.txt",
+      "size_text": "2Mi",
+      "bytes_min": 1572352,
+      "bytes_max": 2621952
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopIII_haloes_0068_type5.txt",
+      "size_text": "2Mi",
+      "bytes_min": 1572352,
+      "bytes_max": 2621952
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopIII_haloes.txt",
+      "size_text": "404Ki",
+      "bytes_min": 413184,
+      "bytes_max": 414208
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopII_haloes.txt",
+      "size_text": "302Ki",
+      "bytes_min": 308736,
+      "bytes_max": 309760
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopIII_list_0068_type1.txt",
+      "size_text": "275Ki",
+      "bytes_min": 281088,
+      "bytes_max": 282111
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopIII_list_0068_type5.txt",
+      "size_text": "251Ki",
+      "bytes_min": 256512,
+      "bytes_max": 257535
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopIII_haloes_xray-sources_lifetime_40Ms.txt",
+      "size_text": "90Ki",
+      "bytes_min": 91648,
+      "bytes_max": 92672
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopIII_haloes_xray-sources_distribution_30Myr_40Ms.txt",
+      "size_text": "23Ki",
+      "bytes_min": 23040,
+      "bytes_max": 24063
+     },
+     {
+      "name": "Data/Normal_region/RD0068/RedshiftOutput0068",
+      "size_text": "20Ki",
+      "bytes_min": 19968,
+      "bytes_max": 20992
+     },
+     {
+      "name": "Data/Normal_region/RD0068/Overlaped_haloes_list.txt",
+      "size_text": "16Ki",
+      "bytes_min": 15872,
+      "bytes_max": 16896
+     },
+     {
+      "name": "Data/Normal_region/RD0068/.DS_Store",
+      "size_text": "12Ki",
+      "bytes_min": 11776,
+      "bytes_max": 12800
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopII_histogram.txt",
+      "size_text": "3Ki",
+      "bytes_min": 2560,
+      "bytes_max": 3583
+     },
+     {
+      "name": "Data/Normal_region/RD0068/PopIII_histogram.txt",
+      "size_text": "2Ki",
+      "bytes_min": 1536,
+      "bytes_max": 2560
+     },
+     {
+      "name": "Data/Normal_region/RD0068/xray_source_histogram_30Myr_40Ms.txt",
+      "size_text": "2Ki",
+      "bytes_min": 1536,
+      "bytes_max": 2560
+     }
+    ]
+   },
+   "children": {
+    "Data/Normal_region/RD0068/SED/": {
+     "path": "Data/Normal_region/RD0068/SED/",
+     "listing": "unverified",
+     "note": "below the advertised limit 10000",
+     "objects": 622,
+     "subfolders": 0,
+     "subfolder_names": [],
+     "unresolved_objects": [],
+     "unresolved_count": 0,
+     "blocking": [],
+     "resolved_min": 100237397,
+     "resolved_max": 100868173,
+     "top_objects": [
+      {
+       "name": "Data/Normal_region/RD0068/SED/SED_all.eps",
+       "size_text": "258Ki",
+       "bytes_min": 263680,
+       "bytes_max": 264704
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00000.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00001.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00002.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00003.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00004.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00005.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00006.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00007.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00008.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00009.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00010.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00011.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00012.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00013.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00014.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00015.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00016.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00017.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      },
+      {
+       "name": "Data/Normal_region/RD0068/SED/halo00018.out",
+       "size_text": "162Ki",
+       "bytes_min": 165376,
+       "bytes_max": 166400
+      }
+     ]
+    }
+   },
+   "visible_total": {
+    "exact": true,
+    "bytes_min": 116866645,
+    "bytes_max": 122756680
+   },
+   "comparison": {
+    "reference": {
+     "run": "Normal_BG",
+     "z": 12.5,
+     "size": 153.2
+    },
+    "note": "hypothesis from Dots' review a2b68b2 (suspected): Normal_region matches the Normal_BG RD sequence; RSL sizes are GiB per the site's generator; diagnostic only",
+    "by_unit": {
+     "GB": "below",
+     "GiB": "below"
+    }
+   }
+  },
+  {
+   "path": "Data/Normal_region1/RD0073/",
+   "state": "read",
+   "reason": null,
+   "page": {
+    "path": "Data/Normal_region1/RD0073/",
+    "listing": "unverified",
+    "note": "below the advertised limit 10000",
+    "objects": 29,
+    "subfolders": 1,
+    "subfolder_names": [
+     "Data/Normal_region1/RD0073/SED/"
+    ],
+    "unresolved_objects": [],
+    "unresolved_count": 0,
+    "blocking": [
+     "1 nested folder: Data/Normal_region1/RD0073/SED/"
+    ],
+    "resolved_min": 26078720,
+    "resolved_max": 32917998,
+    "top_objects": [
+     {
+      "name": "Data/Normal_region1/RD0073/PopII_haloes_0073.txt",
+      "size_text": "8Mi",
+      "bytes_min": 7863808,
+      "bytes_max": 8913408
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopII_list_0073.txt",
+      "size_text": "5Mi",
+      "bytes_min": 4718080,
+      "bytes_max": 5766655
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/sv.out",
+      "size_text": "5Mi",
+      "bytes_min": 4718080,
+      "bytes_max": 5766655
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopIII_haloes_0073_type1.txt",
+      "size_text": "2Mi",
+      "bytes_min": 1572352,
+      "bytes_max": 2621952
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopIII_haloes_0073_type5.txt",
+      "size_text": "2Mi",
+      "bytes_min": 1572352,
+      "bytes_max": 2621952
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/6.1Mpc_12.0_Projection_x_Density.png",
+      "size_text": "1Mi",
+      "bytes_min": 1048064,
+      "bytes_max": 1572351
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/6.1Mpc_12.0_Projection_y_Density.png",
+      "size_text": "1Mi",
+      "bytes_min": 1048064,
+      "bytes_max": 1572351
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/6.1Mpc_12.0_Projection_z_Density.png",
+      "size_text": "1Mi",
+      "bytes_min": 1048064,
+      "bytes_max": 1572351
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopIII_haloes.txt",
+      "size_text": "457Ki",
+      "bytes_min": 467456,
+      "bytes_max": 468479
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopII_halos_stellarmass_0073.txt",
+      "size_text": "299Ki",
+      "bytes_min": 305664,
+      "bytes_max": 306687
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopIII_list_0073_type1.txt",
+      "size_text": "269Ki",
+      "bytes_min": 274944,
+      "bytes_max": 275967
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopII_haloes.txt",
+      "size_text": "268Ki",
+      "bytes_min": 273920,
+      "bytes_max": 274944
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopIII_list_0073_type5.txt",
+      "size_text": "249Ki",
+      "bytes_min": 254464,
+      "bytes_max": 255487
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/normal_galaxies_properties_luminosity_noheader_0073",
+      "size_text": "220Ki",
+      "bytes_min": 224768,
+      "bytes_max": 225792
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/normal_galaxies_properties_luminosity_0073",
+      "size_text": "202Ki",
+      "bytes_min": 206336,
+      "bytes_max": 207360
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/normal_galaxies_properties_0073",
+      "size_text": "183Ki",
+      "bytes_min": 186880,
+      "bytes_max": 187903
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopIII_haloes_xray-sources_lifetime_40Ms.txt",
+      "size_text": "78Ki",
+      "bytes_min": 79360,
+      "bytes_max": 80384
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopII_histogram_12.0.png",
+      "size_text": "62Ki",
+      "bytes_min": 62976,
+      "bytes_max": 64000
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopIII_histogram_12.0.png",
+      "size_text": "31Ki",
+      "bytes_min": 31232,
+      "bytes_max": 32255
+     },
+     {
+      "name": "Data/Normal_region1/RD0073/PopIII_histogram.eps",
+      "size_text": "29Ki",
+      "bytes_min": 29184,
+      "bytes_max": 30207
+     }
+    ]
+   },
+   "children": {
+    "Data/Normal_region1/RD0073/SED/": {
+     "path": "Data/Normal_region1/RD0073/SED/",
+     "listing": "unverified",
+     "note": "below the advertised limit 10000",
+     "objects": 873,
+     "subfolders": 0,
+     "subfolder_names": [],
+     "unresolved_objects": [],
+     "unresolved_count": 0,
+     "blocking": [],
+     "resolved_min": 365459135,
+     "resolved_max": 366345608,
+     "top_objects": [
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00000.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00001.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00002.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00003.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00004.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00005.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00006.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00007.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00008.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00009.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00010.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00011.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00012.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00013.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00014.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00015.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00016.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00017.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00018.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      },
+      {
+       "name": "Data/Normal_region1/RD0073/SED/halo00019.out",
+       "size_text": "418Ki",
+       "bytes_min": 427520,
+       "bytes_max": 428544
+      }
+     ]
+    }
+   },
+   "visible_total": {
+    "exact": true,
+    "bytes_min": 391537855,
+    "bytes_max": 399263606
+   },
+   "comparison": null
+  }
+ ],
+ "partial": [
+  {
+   "where": "all pages",
+   "listing": "coverage",
+   "note": "no page is shown to be exhaustive: coverage unverified"
+  }
+ ],
+ "notes": [],
+ "coverage": {
+  "verified": false,
+  "advertised_limit": 10000,
+  "note": "advertised by /info; not evidence that a page is exhaustive"
+ },
+ "size_note": "sizes are intervals: the listing prints Swift human_readable() values",
+ "transport_note": "Counted: every byte this client reads from each connection after TLS decryption (status line, headers, chunk framing and body, before any decompression), including error, partial and retried responses, on one counter. Each receive asks for at most the remaining allowance; once an error or redirect is recognized there are no further body reads. Not counted: TCP and TLS overhead; kernel and TLS buffers may hold bytes that the client never reads.",
+ "finished_utc": "2026-12-17T11:05:19+00:00",
+ "bytes_counted": 345861,
+ "attempts": 5
+}

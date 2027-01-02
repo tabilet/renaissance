@@ -1,0 +1,21 @@
+{
+ "schema_version": 1,
+ "host": "girder.rensimlab.xyz",
+ "target": "normal_bg",
+ "cap_bytes": 50000000,
+ "started_utc": "2026-12-14T11:18:39+00:00",
+ "state": "error_stop",
+ "reason": "retries exhausted for /api/v1/collection?limit=500&offset=0&sort=name",
+ "collection": null,
+ "collections_seen": [],
+ "folders": [],
+ "items": [],
+ "files": [],
+ "partial": [],
+ "transport_note": "Counted: every byte this client reads from each connection after TLS decryption (status line, headers, chunk framing and body, before any decompression), including error, partial and retried responses, on one counter. Each receive asks for at most the remaining allowance; once an error or redirect is recognized there are no further body reads. Not counted: TCP and TLS overhead; kernel and TLS buffers may hold bytes that the client never reads.",
+ "finished_utc": "2026-12-14T11:19:05+00:00",
+ "bytes_counted": 0,
+ "attempts": 3,
+ "complete_inventory": false,
+ "summary": {}
+}

@@ -1,0 +1,37 @@
+{
+ "step": "archive",
+ "name": "attempt-1",
+ "commit": "f9ed2b7773f298b2c7b504a734a3346403b6de6a",
+ "moved": [
+  {
+   "from": "/srv/kinet-data/renaissance/stg04-3d/t1",
+   "to": "/srv/kinet-data/renaissance/stg04-3d/attempt-1/t1",
+   "utc": "2026-12-23T01:12:10Z"
+  },
+  {
+   "from": "/srv/kinet-data/renaissance/stg04-3d/opt",
+   "to": "/srv/kinet-data/renaissance/stg04-3d/attempt-1/opt",
+   "utc": "2026-12-23T01:12:10Z"
+  },
+  {
+   "from": "/srv/kinet-data/renaissance/stg04-3d/src",
+   "to": "/srv/kinet-data/renaissance/stg04-3d/attempt-1/src",
+   "utc": "2026-12-23T01:12:10Z"
+  },
+  {
+   "from": "/srv/kinet-data/renaissance/stg04-3d/t1-launch",
+   "to": "/srv/kinet-data/renaissance/stg04-3d/attempt-1/t1-launch",
+   "utc": "2026-12-23T01:12:10Z"
+  }
+ ],
+ "completed": true,
+ "started_utc": "2026-12-23T01:12:10Z",
+ "repo": {
+  "commit": "f9ed2b7773f298b2c7b504a734a3346403b6de6a",
+  "problems": [],
+  "head": "f9ed2b7773f298b2c7b504a734a3346403b6de6a"
+ },
+ "other_t1_processes": [],
+ "destination": "/srv/kinet-data/renaissance/stg04-3d/attempt-1",
+ "free_bytes_after": 37699502080
+}

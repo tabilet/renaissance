@@ -1,0 +1,876 @@
+{
+ "schema_version": 2,
+ "amendment": "A1 amendment 3 (SDSC Cloud web listings, normal* folders)",
+ "host": "cloud.sdsc.edu",
+ "container": "/v1/AUTH_normanlab/Renaissance",
+ "root": "Data/",
+ "cap_bytes": 50000000,
+ "started_utc": "2026-12-15T01:29:41+00:00",
+ "state": "rule_stop",
+ "reason": "listing coverage unverified: identification is diagnostic only",
+ "run_folders_seen": [
+  "Data/Normal_region/",
+  "Data/Normal_region1/",
+  "Data/RarePeak/",
+  "Data/Void_region/",
+  "Data/Void_region1/"
+ ],
+ "candidate_paths": [
+  "Data/Normal_region/",
+  "Data/Normal_region1/"
+ ],
+ "candidate_by": "normal* folders",
+ "candidates": [
+  {
+   "path": "Data/Normal_region/",
+   "state": "stopped",
+   "reason": "an RD folder has no total (Data/Normal_region/RD0068/, unverified), so no identification can be proposed; lower RD folders not read",
+   "outcome": "stopped: an RD folder has no total (Data/Normal_region/RD0068/, unverified), so no identification can be proposed; lower RD folders not read",
+   "top_objects": [
+    {
+     "name": "Data/Normal_region/.DS_Store",
+     "size_text": "12Ki",
+     "bytes_min": 11776,
+     "bytes_max": 12800,
+     "last_modified": "2015-04-09 22:32:59",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/Analysis.sh",
+     "size_text": "901",
+     "bytes_min": 901,
+     "bytes_max": 901,
+     "last_modified": "2015-04-09 22:33:00",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/LW_J21.in",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:32:59",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/LW_J21.instantaneous",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:32:59",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/PopIII_binary_Xray_halo_distribution_40Ms.py",
+     "size_text": "5Ki",
+     "bytes_min": 4608,
+     "bytes_max": 5631,
+     "last_modified": "2015-04-09 22:33:00",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/PopIII_binary_halo_Xray_sources_40Ms.py",
+     "size_text": "5Ki",
+     "bytes_min": 4608,
+     "bytes_max": 5631,
+     "last_modified": "2015-04-09 22:33:00",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/PopIII_evolution.py",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 22:33:00",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/PopII_evolution.py",
+     "size_text": "882",
+     "bytes_min": 882,
+     "bytes_max": 882,
+     "last_modified": "2015-04-09 22:33:00",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/SFR_Xray.txt",
+     "size_text": "7Ki",
+     "bytes_min": 6656,
+     "bytes_max": 7679,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/Xray_Luminosity.eps",
+     "size_text": "28Ki",
+     "bytes_min": 28160,
+     "bytes_max": 29184,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/Xray_Luminosity.plt",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/Xray_SFR_ratio.eps",
+     "size_text": "33Ki",
+     "bytes_min": 33280,
+     "bytes_max": 34303,
+     "last_modified": "2015-04-09 22:35:40",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/Xray_SFR_ratio.plt",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:35:40",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/get_SFR.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:33:00",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/histogram_PopIII_distribution.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:32:59",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/histogram_PopII_distribution.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:32:59",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/histogram_xray_distribution.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:32:59",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/parameter.tar",
+     "size_text": "820Ki",
+     "bytes_min": 839168,
+     "bytes_max": 840192,
+     "last_modified": "2015-04-09 22:32:59",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/plot_PopIII_histogram.plt",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 22:33:00",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/plot_PopII_histogram.plt",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 22:33:00",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/plot_histogram.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:32:59",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/read_haloes_PopII.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/read_haloes_PopIII.py",
+     "size_text": "3Ki",
+     "bytes_min": 2560,
+     "bytes_max": 3583,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/read_haloes_PopIII_halo.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/read_haloes_PopII_halo.py",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/read_haloes_remove_overlap.py",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/star_count.py",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region/star_count.txt",
+     "size_text": "3Ki",
+     "bytes_min": 2560,
+     "bytes_max": 3583,
+     "last_modified": "2015-04-09 22:35:39",
+     "role_provisional": "unknown"
+    }
+   ],
+   "rd_folders": [
+    "Data/Normal_region/RD0074/",
+    "Data/Normal_region/RD0073/",
+    "Data/Normal_region/RD0072/",
+    "Data/Normal_region/RD0071/",
+    "Data/Normal_region/RD0070/",
+    "Data/Normal_region/RD0069/",
+    "Data/Normal_region/RD0068/",
+    "Data/Normal_region/RD0067/",
+    "Data/Normal_region/RD0066/",
+    "Data/Normal_region/RD0065/",
+    "Data/Normal_region/RD0064/",
+    "Data/Normal_region/RD0063/",
+    "Data/Normal_region/RD0062/",
+    "Data/Normal_region/RD0061/",
+    "Data/Normal_region/RD0060/",
+    "Data/Normal_region/RD0059/",
+    "Data/Normal_region/RD0058/",
+    "Data/Normal_region/RD0057/",
+    "Data/Normal_region/RD0056/",
+    "Data/Normal_region/RD0055/",
+    "Data/Normal_region/RD0054/",
+    "Data/Normal_region/RD0053/",
+    "Data/Normal_region/RD0052/",
+    "Data/Normal_region/RD0051/",
+    "Data/Normal_region/RD0050/",
+    "Data/Normal_region/RD0049/",
+    "Data/Normal_region/RD0048/",
+    "Data/Normal_region/RD0047/",
+    "Data/Normal_region/RD0046/",
+    "Data/Normal_region/RD0045/",
+    "Data/Normal_region/RD0044/",
+    "Data/Normal_region/RD0043/",
+    "Data/Normal_region/RD0042/",
+    "Data/Normal_region/RD0041/",
+    "Data/Normal_region/RD0040/",
+    "Data/Normal_region/RD0039/",
+    "Data/Normal_region/RD0038/",
+    "Data/Normal_region/RD0037/",
+    "Data/Normal_region/RD0036/",
+    "Data/Normal_region/RD0035/",
+    "Data/Normal_region/RD0034/",
+    "Data/Normal_region/RD0033/",
+    "Data/Normal_region/RD0032/",
+    "Data/Normal_region/RD0031/",
+    "Data/Normal_region/RD0030/",
+    "Data/Normal_region/RD0029/",
+    "Data/Normal_region/RD0028/",
+    "Data/Normal_region/RD0027/",
+    "Data/Normal_region/RD0026/",
+    "Data/Normal_region/RD0025/",
+    "Data/Normal_region/RD0024/",
+    "Data/Normal_region/RD0023/",
+    "Data/Normal_region/RD0022/",
+    "Data/Normal_region/RD0021/",
+    "Data/Normal_region/RD0020/",
+    "Data/Normal_region/RD0019/",
+    "Data/Normal_region/RD0018/",
+    "Data/Normal_region/RD0017/",
+    "Data/Normal_region/RD0016/",
+    "Data/Normal_region/RD0015/",
+    "Data/Normal_region/RD0014/",
+    "Data/Normal_region/RD0013/",
+    "Data/Normal_region/RD0012/",
+    "Data/Normal_region/RD0011/",
+    "Data/Normal_region/RD0010/",
+    "Data/Normal_region/RD0009/",
+    "Data/Normal_region/RD0008/",
+    "Data/Normal_region/RD0007/",
+    "Data/Normal_region/RD0006/",
+    "Data/Normal_region/RD0005/",
+    "Data/Normal_region/RD0004/",
+    "Data/Normal_region/RD0003/"
+   ],
+   "other_folders": [],
+   "folders": {
+    "Data/Normal_region/RD0074/": {
+     "rd": 74,
+     "listing": "unverified",
+     "objects": 22,
+     "subfolders": 0,
+     "bytes_min": 21191680,
+     "bytes_max": 26452976,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region/RD0073/": {
+     "rd": 73,
+     "listing": "unverified",
+     "objects": 22,
+     "subfolders": 0,
+     "bytes_min": 20022272,
+     "bytes_max": 25284595,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region/RD0072/": {
+     "rd": 72,
+     "listing": "unverified",
+     "objects": 22,
+     "subfolders": 0,
+     "bytes_min": 20061184,
+     "bytes_max": 25323507,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region/RD0071/": {
+     "rd": 71,
+     "listing": "unverified",
+     "objects": 26,
+     "subfolders": 0,
+     "bytes_min": 18996224,
+     "bytes_max": 24262643,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region/RD0070/": {
+     "rd": 70,
+     "listing": "unverified",
+     "objects": 18,
+     "subfolders": 0,
+     "bytes_min": 17739776,
+     "bytes_max": 23000060,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region/RD0069/": {
+     "rd": 69,
+     "listing": "unverified",
+     "objects": 20,
+     "subfolders": 0,
+     "bytes_min": 17734656,
+     "bytes_max": 22996984,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region/RD0068/": {
+     "rd": 68,
+     "listing": "unverified",
+     "objects": 17,
+     "subfolders": 1,
+     "bytes_min": null,
+     "bytes_max": null,
+     "note": "below the advertised limit 10000"
+    }
+   },
+   "identification": null,
+   "budget_share": 20000000,
+   "bytes_counted": 61271
+  },
+  {
+   "path": "Data/Normal_region1/",
+   "state": "stopped",
+   "reason": "an RD folder has no total (Data/Normal_region1/RD0073/, unverified), so no identification can be proposed; lower RD folders not read",
+   "outcome": "stopped: an RD folder has no total (Data/Normal_region1/RD0073/, unverified), so no identification can be proposed; lower RD folders not read",
+   "top_objects": [
+    {
+     "name": "Data/Normal_region1/.DS_Store",
+     "size_text": "6Ki",
+     "bytes_min": 5632,
+     "bytes_max": 6656,
+     "last_modified": "2015-04-09 23:17:13",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/Analysis.sh",
+     "size_text": "901",
+     "bytes_min": 901,
+     "bytes_max": 901,
+     "last_modified": "2015-04-09 23:17:13",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/H_IonizationFraction",
+     "size_text": "4Ki",
+     "bytes_min": 3584,
+     "bytes_max": 4608,
+     "last_modified": "2015-04-09 23:17:13",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/Ionising_photons.txt",
+     "size_text": "135",
+     "bytes_min": 135,
+     "bytes_max": 135,
+     "last_modified": "2015-04-09 23:17:12",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/LW_J21.in",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:17:31",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/LW_J21.instantaneous",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:17:31",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/PopIII_binary_Xray_halo_distribution_40Ms.py",
+     "size_text": "5Ki",
+     "bytes_min": 4608,
+     "bytes_max": 5631,
+     "last_modified": "2015-04-09 23:17:33",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/PopIII_binary_halo_Xray_sources_40Ms.py",
+     "size_text": "5Ki",
+     "bytes_min": 4608,
+     "bytes_max": 5631,
+     "last_modified": "2015-04-09 23:17:32",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/PopIII_evolution.py",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 23:17:33",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/PopII_evolution.py",
+     "size_text": "882",
+     "bytes_min": 882,
+     "bytes_max": 882,
+     "last_modified": "2015-04-09 23:17:32",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/PopII_stellarmass.py",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 23:17:32",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/SFR_Xray.txt",
+     "size_text": "7Ki",
+     "bytes_min": 6656,
+     "bytes_max": 7679,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/Xray_SFR_ratio.plt",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:28:07",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/get_SFR.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:17:13",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/histogram_PopIII_distribution.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:17:13",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/histogram_PopII_distribution.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:17:13",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/histogram_xray_distribution.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:17:13",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/ionising_photon.py",
+     "size_text": "3Ki",
+     "bytes_min": 2560,
+     "bytes_max": 3583,
+     "last_modified": "2015-04-09 23:17:13",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/plot_PopIII_histogram.plt",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 23:17:32",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/plot_PopII_histogram.plt",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 23:17:32",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/plot_histogram.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:17:32",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/read_galaxy_properties_luminosity.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/read_galaxy_properties_luminosity_noheader.py",
+     "size_text": "554",
+     "bytes_min": 554,
+     "bytes_max": 554,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/read_galaxy_properties_star_forming_time.py",
+     "size_text": "3Ki",
+     "bytes_min": 2560,
+     "bytes_max": 3583,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/read_haloes_PopII.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/read_haloes_PopIII.py",
+     "size_text": "3Ki",
+     "bytes_min": 2560,
+     "bytes_max": 3583,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/read_haloes_PopIII_halo.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/read_haloes_PopII_halo.py",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/read_haloes_remove_overlap.py",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/star_count.py",
+     "size_text": "1Ki",
+     "bytes_min": 1024,
+     "bytes_max": 1535,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/star_count.txt",
+     "size_text": "3Ki",
+     "bytes_min": 2560,
+     "bytes_max": 3583,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/star_mass.py",
+     "size_text": "2Ki",
+     "bytes_min": 1536,
+     "bytes_max": 2560,
+     "last_modified": "2015-04-09 23:28:06",
+     "role_provisional": "unknown"
+    },
+    {
+     "name": "Data/Normal_region1/star_mass.txt",
+     "size_text": "5Ki",
+     "bytes_min": 4608,
+     "bytes_max": 5631,
+     "last_modified": "2015-04-09 23:28:07",
+     "role_provisional": "unknown"
+    }
+   ],
+   "rd_folders": [
+    "Data/Normal_region1/RD0077/",
+    "Data/Normal_region1/RD0076/",
+    "Data/Normal_region1/RD0075/",
+    "Data/Normal_region1/RD0074/",
+    "Data/Normal_region1/RD0073/",
+    "Data/Normal_region1/RD0072/",
+    "Data/Normal_region1/RD0071/",
+    "Data/Normal_region1/RD0070/",
+    "Data/Normal_region1/RD0069/",
+    "Data/Normal_region1/RD0068/",
+    "Data/Normal_region1/RD0067/",
+    "Data/Normal_region1/RD0066/",
+    "Data/Normal_region1/RD0065/",
+    "Data/Normal_region1/RD0064/",
+    "Data/Normal_region1/RD0063/",
+    "Data/Normal_region1/RD0062/",
+    "Data/Normal_region1/RD0061/",
+    "Data/Normal_region1/RD0060/",
+    "Data/Normal_region1/RD0059/",
+    "Data/Normal_region1/RD0058/",
+    "Data/Normal_region1/RD0057/",
+    "Data/Normal_region1/RD0056/",
+    "Data/Normal_region1/RD0055/",
+    "Data/Normal_region1/RD0054/",
+    "Data/Normal_region1/RD0053/",
+    "Data/Normal_region1/RD0052/",
+    "Data/Normal_region1/RD0051/",
+    "Data/Normal_region1/RD0050/",
+    "Data/Normal_region1/RD0049/",
+    "Data/Normal_region1/RD0048/",
+    "Data/Normal_region1/RD0047/",
+    "Data/Normal_region1/RD0046/",
+    "Data/Normal_region1/RD0045/",
+    "Data/Normal_region1/RD0044/",
+    "Data/Normal_region1/RD0043/",
+    "Data/Normal_region1/RD0042/",
+    "Data/Normal_region1/RD0041/",
+    "Data/Normal_region1/RD0040/",
+    "Data/Normal_region1/RD0039/",
+    "Data/Normal_region1/RD0038/",
+    "Data/Normal_region1/RD0037/",
+    "Data/Normal_region1/RD0036/",
+    "Data/Normal_region1/RD0035/",
+    "Data/Normal_region1/RD0034/",
+    "Data/Normal_region1/RD0033/",
+    "Data/Normal_region1/RD0032/",
+    "Data/Normal_region1/RD0031/",
+    "Data/Normal_region1/RD0030/",
+    "Data/Normal_region1/RD0029/",
+    "Data/Normal_region1/RD0028/",
+    "Data/Normal_region1/RD0027/",
+    "Data/Normal_region1/RD0026/",
+    "Data/Normal_region1/RD0025/",
+    "Data/Normal_region1/RD0024/",
+    "Data/Normal_region1/RD0023/",
+    "Data/Normal_region1/RD0022/",
+    "Data/Normal_region1/RD0021/",
+    "Data/Normal_region1/RD0020/",
+    "Data/Normal_region1/RD0019/",
+    "Data/Normal_region1/RD0018/",
+    "Data/Normal_region1/RD0017/",
+    "Data/Normal_region1/RD0016/",
+    "Data/Normal_region1/RD0015/",
+    "Data/Normal_region1/RD0014/",
+    "Data/Normal_region1/RD0013/",
+    "Data/Normal_region1/RD0012/",
+    "Data/Normal_region1/RD0011/",
+    "Data/Normal_region1/RD0010/",
+    "Data/Normal_region1/RD0009/",
+    "Data/Normal_region1/RD0008/",
+    "Data/Normal_region1/RD0007/",
+    "Data/Normal_region1/RD0006/",
+    "Data/Normal_region1/RD0005/",
+    "Data/Normal_region1/RD0004/",
+    "Data/Normal_region1/RD0003/"
+   ],
+   "other_folders": [
+    "Data/Normal_region1/Ionization/",
+    "Data/Normal_region1/MergerTree/",
+    "Data/Normal_region1/temp/"
+   ],
+   "folders": {
+    "Data/Normal_region1/RD0077/": {
+     "rd": 77,
+     "listing": "unverified",
+     "objects": 26,
+     "subfolders": 0,
+     "bytes_min": 30006272,
+     "bytes_max": 36842478,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region1/RD0076/": {
+     "rd": 76,
+     "listing": "unverified",
+     "objects": 26,
+     "subfolders": 0,
+     "bytes_min": 27853824,
+     "bytes_max": 34690032,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region1/RD0075/": {
+     "rd": 75,
+     "listing": "unverified",
+     "objects": 30,
+     "subfolders": 0,
+     "bytes_min": 27784192,
+     "bytes_max": 34623469,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region1/RD0074/": {
+     "rd": 74,
+     "listing": "unverified",
+     "objects": 23,
+     "subfolders": 0,
+     "bytes_min": 23438848,
+     "bytes_max": 28701682,
+     "note": "below the advertised limit 10000"
+    },
+    "Data/Normal_region1/RD0073/": {
+     "rd": 73,
+     "listing": "unverified",
+     "objects": 29,
+     "subfolders": 1,
+     "bytes_min": null,
+     "bytes_max": null,
+     "note": "below the advertised limit 10000"
+    }
+   },
+   "identification": null,
+   "budget_share": 20000000,
+   "bytes_counted": 58766
+  }
+ ],
+ "candidate_outcomes": {
+  "Data/Normal_region/": "stopped: an RD folder has no total (Data/Normal_region/RD0068/, unverified), so no identification can be proposed; lower RD folders not read",
+  "Data/Normal_region1/": "stopped: an RD folder has no total (Data/Normal_region1/RD0073/, unverified), so no identification can be proposed; lower RD folders not read"
+ },
+ "diagnostic_fits": [],
+ "targets": null,
+ "partial": [
+  {
+   "where": "all pages",
+   "listing": "coverage",
+   "note": "no page is shown to be exhaustive: coverage unverified"
+  },
+  {
+   "where": "Data/Normal_region/RD0068/",
+   "listing": "rd_folder",
+   "note": "below the advertised limit 10000"
+  },
+  {
+   "where": "Data/Normal_region1/RD0073/",
+   "listing": "rd_folder",
+   "note": "below the advertised limit 10000"
+  }
+ ],
+ "notes": [],
+ "coverage": {
+  "verified": false,
+  "advertised_limit": 10000,
+  "note": "advertised by /info; not evidence that a page is exhaustive"
+ },
+ "size_note": "sizes are intervals: the listing prints Swift human_readable() values",
+ "reference": {
+  "source": "rensimlab.github.io/simulations/normal_bg.html (2026-12-14)",
+  "hosted": [
+   {
+    "z": 22.0,
+    "size": 109.54
+   },
+   {
+    "z": 18.0,
+    "size": 119.46
+   },
+   {
+    "z": 16.0,
+    "size": 128.05
+   },
+   {
+    "z": 15.0,
+    "size": 133.78
+   },
+   {
+    "z": 14.0,
+    "size": 140.57
+   },
+   {
+    "z": 12.5,
+    "size": 153.2
+   },
+   {
+    "z": 12.0,
+    "size": 158.26
+   },
+   {
+    "z": 11.9,
+    "size": 159.24
+   }
+  ]
+ },
+ "transport_note": "Counted: every byte this client reads from each connection after TLS decryption (status line, headers, chunk framing and body, before any decompression), including error, partial and retried responses, on one counter. Each receive asks for at most the remaining allowance; once an error or redirect is recognized there are no further body reads. Not counted: TCP and TLS overhead; kernel and TLS buffers may hold bytes that the client never reads.",
+ "finished_utc": "2026-12-15T01:29:45+00:00",
+ "bytes_counted": 123734,
+ "attempts": 16,
+ "complete_inventory": false
+}

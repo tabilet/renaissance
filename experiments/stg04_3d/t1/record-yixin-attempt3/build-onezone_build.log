@@ -1,0 +1,3 @@
+[ 50%] Building C object CMakeFiles/grackle_onezone.dir/grackle_onezone.c.o
+[100%] Linking C executable grackle_onezone
+[100%] Built target grackle_onezone

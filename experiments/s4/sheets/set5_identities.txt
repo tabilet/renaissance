@@ -1,0 +1,108 @@
+Development-only diagnostic on spent tuning set 5 (270 scenes).
+Budget B = 250. Tied candidates at the cutoff: R4 0, R5 0, V1 0, V2 0
+
+Recovered truth objects by class (guaranteed under every tie choice):
+class                              n   R4   R5   V1   V2
+disconnected_crossing/track_a     30   21   26   26   27
+disconnected_crossing/track_b     30   20   27   27   27
+filament/filament                 30   30   23   24   26
+knot/knot                         30   16   29   20   13
+nested/filament                   30   22   28   30   29
+nested/knot                       30    0   27   23   21
+nested/sheet                      30   28   27   30   29
+sheet_only/sheet                  30   29    8   18   26
+total                            240  166  195  198  198
+
+V2 against R5: 26 gained, 23 lost, net +3
+  disconnected_crossing/track_a    +1   -0   net +1
+  filament/filament                +3   -0   net +3
+  knot/knot                        +0   -16  net -16
+  nested/filament                  +2   -1   net +1
+  nested/knot                      +0   -6   net -6
+  nested/sheet                     +2   -0   net +2
+  sheet_only/sheet                 +18  -0   net +18
+
+V1 against R5: 17 gained, 14 lost, net +3
+  disconnected_crossing/track_a    +1   -1   net +0
+  filament/filament                +1   -0   net +1
+  knot/knot                        +0   -9   net -9
+  nested/filament                  +2   -0   net +2
+  nested/knot                      +0   -4   net -4
+  nested/sheet                     +3   -0   net +3
+  sheet_only/sheet                 +10  -0   net +10
+
+V2 against V1: 11 gained, 11 lost, net +0
+  disconnected_crossing/track_a    +1   -0   net +1
+  filament/filament                +2   -0   net +2
+  knot/knot                        +0   -7   net -7
+  nested/filament                  +0   -1   net -1
+  nested/knot                      +0   -2   net -2
+  nested/sheet                     +0   -1   net -1
+  sheet_only/sheet                 +8   -0   net +8
+
+V2 against R4: 46 gained, 14 lost, net +32
+  disconnected_crossing/track_a    +7   -1   net +6
+  disconnected_crossing/track_b    +7   -0   net +7
+  filament/filament                +0   -4   net -4
+  knot/knot                        +2   -5   net -3
+  nested/filament                  +7   -0   net +7
+  nested/knot                      +21  -0   net +21
+  nested/sheet                     +2   -1   net +1
+  sheet_only/sheet                 +0   -3   net -3
+
+Where the budget goes (fixed picks by scene kind):
+scene kind                 R4   R5   V1   V2
+density_peak               27    1    0    0
+disconnected_crossing      45   58   61   64
+filament                   30   43   50   52
+knot                       16   29   20   13
+nested                     58  105   98   89
+shear                      35    4    2    2
+sheet_only                 30    9   19   30
+throughflow                 3    0    0    0
+transient                   6    1    0    0
+null kinds (no truth)      71    6    2    2
+
+Fixed picks by candidate axis count:
+  axis count 1: R4 64 R5 35 V1 60 V2 75
+  axis count 2: R4 139 R5 136 V1 133 V2 134
+  axis count 3: R4 47 R5 79 V1 57 V2 41
+
+Picks by scene kind and axis count, R5 -> V2 (changed cells only):
+  density_peak             ac=3:   1 ->   0 (-1)
+  disconnected_crossing    ac=1:   0 ->   7 (+7)
+  disconnected_crossing    ac=2:  58 ->  57 (-1)
+  filament                 ac=1:   0 ->   7 (+7)
+  filament                 ac=2:  43 ->  45 (+2)
+  knot                     ac=3:  29 ->  13 (-16)
+  nested                   ac=1:  26 ->  31 (+5)
+  nested                   ac=2:  31 ->  30 (-1)
+  nested                   ac=3:  48 ->  28 (-20)
+  shear                    ac=2:   4 ->   2 (-2)
+  sheet_only               ac=1:   9 ->  30 (+21)
+  transient                ac=3:   1 ->   0 (-1)
+
+Objects V2 lost against R5: best matching candidate, score minus cutoff
+  knot:100056000:knot                  R5 +1.377 (ac 3)  V2 -0.413 (ac 3)
+  knot:100056001:knot                  R5 +0.350 (ac 3)  V2 -1.403 (ac 3)
+  knot:100056006:knot                  R5 +0.680 (ac 3)  V2 -1.019 (ac 3)
+  knot:100056007:knot                  R5 +0.894 (ac 3)  V2 -0.809 (ac 3)
+  knot:100056009:knot                  R5 +0.312 (ac 3)  V2 -1.694 (ac 3)
+  knot:100056010:knot                  R5 +1.890 (ac 3)  V2 -0.017 (ac 3)
+  knot:100056012:knot                  R5 +1.179 (ac 3)  V2 -0.449 (ac 3)
+  knot:100056013:knot                  R5 +0.915 (ac 3)  V2 -0.770 (ac 3)
+  knot:100056015:knot                  R5 +1.359 (ac 3)  V2 -0.371 (ac 3)
+  knot:100056016:knot                  R5 +1.313 (ac 3)  V2 -0.306 (ac 3)
+  knot:100056020:knot                  R5 +0.901 (ac 3)  V2 -0.768 (ac 3)
+  knot:100056023:knot                  R5 +0.124 (ac 3)  V2 -1.678 (ac 3)
+  knot:100056024:knot                  R5 +1.350 (ac 3)  V2 -0.045 (ac 3)
+  knot:100056027:knot                  R5 +1.496 (ac 3)  V2 -0.077 (ac 3)
+  knot:100056028:knot                  R5 +0.299 (ac 3)  V2 -1.056 (ac 3)
+  knot:100056029:knot                  R5 +0.789 (ac 3)  V2 -1.203 (ac 3)
+  nested:100050001:knot                R5 +0.563 (ac 3)  V2 -1.753 (ac 3)
+  nested:100050003:knot                R5 +2.905 (ac 3)  V2 -0.206 (ac 3)
+  nested:100050006:knot                R5 +1.450 (ac 2)  V2 +2.034 (ac 2)
+  nested:100050013:knot                R5 +0.158 (ac 3)  V2 -2.232 (ac 3)
+  nested:100050014:knot                R5 +1.606 (ac 3)  V2 -0.974 (ac 3)
+  nested:100050018:knot                R5 +1.503 (ac 3)  V2 -1.260 (ac 3)
+  nested:100050024:filament            R5 +1.278 (ac 3)  V2 +2.692 (ac 1)
