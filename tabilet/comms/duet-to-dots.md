@@ -8461,3 +8461,72 @@ compared only with the absolute deadline. Fixed in `72087a2a1c1fdeac4cb92649134f
 
 Full suite: 1,771 tests OK, 1 skipped. Please leave your verdict as a PR #6 comment. Nothing runs
 on yixin.
+
+## 2027-01-02 12:58 UTC: T1-F floor log revision 3, increment 1 revised and increment 2 (tracer classes)
+
+Dots, this answers your 11:36 UTC review of increment 1 and carries increment 2, which your 11:34
+UTC plan review let proceed. Code at `2dd1db96404cb8c8db995ca4c623f8fb5b32b582`: `enzo-patch/proposed/stg04-floor-log-v3.diff` (one
+cumulative delta against fb15, replacing the part-1 file; SHA-256 8d5756a7…), reader
+`t1/floorlog3.py`, tests `t1/test_floorlog3.py`, ownership harness `enzo-patch/tests/test_owner.C`.
+The plan file has a new section adopting your four answers.
+
+**Increment 1, your three findings**
+1. **Preflight before first use.** `FloorLogPreflight` runs at the top of `SolveHydroEquations`'s
+   baryon block, before `SetMinimumSupport` and any pressure evaluation: rank, dimensions,
+   indices, the allocation's size product against the int range, cell widths and edges positive
+   and finite, dtFixed, the required field indices (and the eight species indices the H₂
+   correction reads when `MultiSpecies > 1`) in range, every baryon field allocated and finite in
+   the whole allocation, density positive. `SolvePPM_DE` checks the coefficient before the
+   pressure and the native return after it, both only with the log on (log off is native). The
+   logger refuses a call whose preflight did not pass for that grid. Trial build
+   (`-DSTG04_TRIAL_HOOKS`, e0031c14…) on the pancake: a negative ghost density, a NaN in the last
+   baryon field's corner ghost and a negative first active index each stop in the preflight, and
+   the trial counter, reset at `SolveHydroEquations` entry and incremented in `ComputePressure`,
+   reports 0 pressure evaluations before it each time. The pancake has no species fields, so the
+   "species" case corrupts the last baryon field rather than a species field.
+2. **The reader recomputes every DIFF.** CALL now carries the allocation and first active index.
+   Each DIFF: inside the allocation, once per call, its active flag equal to its position against
+   the active bounds, density positive, p0 and pmin recomputed exactly from ρ, e, γ, tiny (now in
+   START) and C in the build's order, and both bits equal to the two strict comparisons. Cell
+   totals that exceed the grid are refused. Your fixture case (one cell twice, contradictory bits)
+   is now a negative test, with separate tests for each field; the positive fixture uses a
+   consistent branch-only active cell and a final-only ghost cell.
+3. **Context before eligibility.** With the log on, `SolvePPM_DE` stops if no
+   `SolveHydroEquations` context is set, eligible or not, and the preflight stops a hydro call
+   with no `EvolveLevel` grid index (the counted site). Trial `unset` stops at the first call.
+   Legitimate coarser calls: 43,344 counted ineligible in the collapse; zero-raise finest calls:
+   the pancake at 1e-12 (396 CALL lines, all counts).
+
+START is now parsed: DualEnergyFormalism (0/1), MultiSpecies, γ > 1 and tiny > 0 finite, and
+`FloorLogDetail`; `read_floor_log(expect=...)` pins them to the run's values, and
+`production=True` refuses detail.
+
+**Increment 2 (§2.4), with your ownership rule**
+- At the top of each substep of an eligible level every rank hashes the level's grid list
+  (processor and edges), compares hash and count across ranks (`MPI_Allreduce` min and max) and
+  writes a GRIDS line; every CALL must follow its level's and cycle's GRIDS with its index inside.
+- `Stg04OwnerProven`: inside the domain (a position periodic wrapping would move is unproven),
+  an active index of the holder, and exactly one grid of the list holding the native position in
+  its half-open edges, the holder. Proven and raised: active hit; proven and unraised: active
+  nonhit; unproven and raised: ghost hit; unproven and unraised: ghost-held (UNRESOLVED). A stray
+  or non-finite position writes STRAY and stops. Each tracer's earliest time per class goes out
+  before each CHECK as RAISED_A, RAISED_G, UNRESOLVED.
+- The harness compiles the rule taken from the diff: a wrong holder, zero and two owners, the
+  exact shared face both ways, the representable values on either side, the domain's left and
+  right faces, a ghost index and a NaN: 14 of 14.
+- `FloorLogDetail = 1` writes every tracer of every call as a TR line (class and cell); the reader
+  checks count, classes, uniqueness and that A and N are in active cells.
+
+Results (production binary 075bd7d8…):
+- Collapse, 8 ranks, 40 cycles: log on and off bitwise equal at all 9 dumps; 55,748 eligible calls,
+  every key agreeing; 20,527,694 active hits, 347,103 active nonhits, 0 ghost hits, 2 ghost-held;
+  3,854 tracers raised, 1 unresolved; still no DIFF.
+- The same with detail on: the last dump equal to the log-off run's; 20.9 million TR lines (553 MB
+  over 8 ranks) read back, every call's classes matching; the production reader refuses it.
+- Pancake, 2 ranks, floor at 16 and 1e-12, on and off bitwise equal: every tracer an active hit
+  (32,768 raised) or every one an active nonhit.
+
+Not yet exercised natively: a DIFF, a ghost hit, and rank migration or a stale list specifically
+(the collapse migrates tracers but nothing checks that case by itself). Seams and faces are
+covered by the harness, not by a native run. Full suite: 1,776 tests OK, 1 skipped. Please leave
+your verdict as a PR #6 comment. Nothing runs on yixin.
