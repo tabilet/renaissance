@@ -159,3 +159,17 @@ build `7d3382ce`, every one on that temporary grid). The adapter
 refuses dumps with `OutputParticleTypeGrouping`, `StarParticleCreation` or
 `ConductionDynamicRebuildHierarchy` other than 0, any `AppendActiveParticleType`, or any
 `RebuildHierarchyCycleSkip` (`enzo_chunk.order_problems`).
+- `stg04-floor-log-v3-part1.diff` (revision 3 of the floor log, increment 1 of
+  `docs/drafts/stg04-t1-floorlog-rev3-plan.md`; a delta against the current fallback tree, fb15,
+  replacing revision 1's `Grid_FloorLog.C`; to be folded into one `stg04-floor-log.diff` in the
+  series once all increments are accepted): one CALL line for every eligible call (the floor on,
+  at a level above `MaximumRefinementLevel − 1`, through `SolveHydroEquations`), raised cells or
+  none, keyed by rank, a per-rank counter, level, the level's cycle count, the grid's index, left
+  edge and active dimensions, time, dtFixed and the floor coefficient; the branch predicate
+  (the native ideal-gas test before H₂, in the build's types and order) and the final one
+  (floored above unfloored after H₂), counted active and ghost apart, with a DIFF line for every
+  cell where they differ; a count at the `SolveHydroEquations` call site in `EvolveLevel`, per
+  (level, cycle), eligible and not, written as COUNT lines before each CHECK; input validation
+  over every cell, ghosts included; both `ComputePressure` returns checked; START refuses any
+  but the pinned configuration. Adds `Stg04Sha256.C` (FIPS 180-4, no library; NIST vectors and
+  `sha256sum` agree), not yet used. Reader: `t1/floorlog3.py`.
