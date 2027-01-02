@@ -833,7 +833,9 @@ class Segment2Runner:
         start = t0
         for n, d in enumerate(ds if not bad else []):
             want = key if n == 0 else f"{key}/part-{n}"
-            if not (isinstance(d, dict) and set(d) == self.DEBIT_FIELDS and d["key"] == want
+            fields = self.DEBIT_FIELDS | ({"final"} if isinstance(d, dict) and "final" in d else set())
+            if not (isinstance(d, dict) and set(d) == fields and d.get("final", True) is True
+                    and (self.named is not None or "final" not in d) and d["key"] == want
                     and all(num(d[k]) for k in ("start", "until", "s")) and d["start"] == start
                     and d["until"] >= d["start"] and d["s"] == d["until"] - d["start"]):
                 bad.append(f"entry {n}")
@@ -841,6 +843,16 @@ class Segment2Runner:
             start = d["until"]
         if not bad and key in log["closed"] and not (ds and log["closed"][key] == ds[-1]["key"]):
             bad.append("its close marker does not name its last interval")
+        if not bad and self.named is not None:
+            # the closing part is marked as such, distinct from every pre-release part, and is never
+            # the first: a normal finish writes a part before the release and the closing one after
+            # it (Dots, Jan 2 09:58 UTC, item 2)
+            finals = [n for n, d in enumerate(ds) if "final" in d]
+            if key in log["closed"]:
+                if finals != [len(ds) - 1] or len(ds) < 2:
+                    bad.append("its close does not name a closing part written after a pre-release part")
+            elif finals:
+                bad.append("a closing part with no close marker")
         if not bad and self.named is not None:          # evidence inside the try's one interval
             iv = self.named.interval(key)
             last = self.named.last_accepted()
@@ -881,6 +893,8 @@ class Segment2Runner:
         start = ds[-1]["until"] if ds else t["t0"]
         until = max(float(end), start)
         d = {"key": key, "start": start, "until": until, "s": until - start}
+        if close and self.named is not None:
+            d["final"] = True                     # the closing part, explicitly
         log["tries"][t["key"]] = ds + [d]
         if close:                                 # the close marker and its interval, in one write
             log["closed"][t["key"]] = key

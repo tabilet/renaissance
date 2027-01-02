@@ -2369,6 +2369,92 @@ class WorkerOnLedger(V3, Worker):
                 self.assertEqual(again.failures, [])
                 self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
 
+    def test_the_admissions_own_time_is_checked_against_the_work_cutoff(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        n = self.popens(self.r)
+        owner, an, real, calls = self.r.analysis.owner, self.r.analysis, self.r.named.admit, []
+
+        def admit(name):
+            got = real(name)                                   # the real admission, written
+            if name == KEY:
+                calls.append(1)
+                if len(calls) == 2:                            # the one after the spawning record
+                    rec = owner.record()
+                    end = rec["deadline"] - an.reserve_s(rec["deadline"] - rec["started"])
+                    self.t[0] += (end + rec["deadline"]) / 2 - owner.clock()   # into the reserve
+            return got
+        self.r.named.admit = admit
+        with self.assertRaises(chain.StopRun):
+            self.r.step()
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(n, [])                                # no Popen
+        self.assertEqual(self.r.analysis.verdict(KEY)["outcome"], "paused")
+        self.assertEqual(json.load(open(os.path.join(self.root, w.RECORD)))["state"], "spawning")
+        self.assertEqual(self.r.failures, [])
+        self.t[0] += w.STARTUP_S + w.MARGIN_S + 1.0
+        again = self.restarted([["sample"]])
+        again.step()
+        ts = again.checks["0"]["tries"]
+        self.assertEqual([(x["state"], x["attempt"]) for x in ts], [("paused", "first"), ("passed", "first")])
+        self.accounted(again, ts[0])
+        self.assertEqual(again.failures, [])
+
+    def _cut_at(self, r, point):
+        def die(p):
+            if p == point:
+                raise s2.SimulatedCrash(f"died at {point}")
+        r.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            r.step()
+
+    def test_a_close_on_a_pre_release_part_is_refused_before_the_settle(self):
+        for repeats in (0, 2):
+            with self.subTest(repeats=repeats):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"], ["sample"]])
+                self.r.step()
+                r = self.r
+                for _ in range(repeats):                      # each replay adds a pre-release part
+                    self._cut_at(r, "debited")
+                    r = self.restarted([["sample"]])
+                self._cut_at(r, "released")
+                self.assertEqual(self.archived(KEY)["state"], "settled")
+                lp = os.path.join(self.root, "try-debits.json")
+                log = json.load(open(lp))
+                self.assertEqual(len(log["tries"][KEY]), repeats + 1)
+                log["closed"][KEY] = log["tries"][KEY][-1]["key"]   # an early endpoint, before cleanup
+                with open(lp, "w") as f:
+                    json.dump(log, f)
+                arch = json.dumps(self.archived(KEY), sort_keys=True)
+                with self.assertRaises(chain.StopRun):
+                    again = self.restarted([["sample"]])
+                    again.step()
+                self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])   # nothing settled
+                self.assertEqual(json.dumps(self.archived(KEY), sort_keys=True), arch)
+
+    def test_an_untouched_cut_after_the_release_charges_the_cleanup(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        owner, real_close, closed = self.r.analysis.owner, self.r.analysis.owner.close, []
+
+        def slow_close():
+            self.t[0] += 30.0                                  # the archive and cleanup
+            closed.append(self.led3.now())
+            return real_close()
+        owner.close = slow_close
+        self._cut_at(self.r, "released")
+        before = self.r.worker_debits(KEY)[-1]["until"]
+        self.assertLess(before, closed[0])                     # the pre-release part ends before it
+        again = self.restarted([["sample"]])
+        again.step()
+        t = again.checks["0"]["tries"][0]
+        ds = self.accounted(again, t)
+        self.assertGreaterEqual(ds[-1]["until"], closed[0])    # the cleanup inside the interval
+        self.assertTrue(ds[-1].get("final"))
+        self.assertEqual(self.led3.interval("a2/" + KEY)["end"], ds[-1]["until"])   # settled once
+
     def test_the_worker_and_a_chunk_overlapping_are_counted_once(self):
         from experiments.stg04_3d.driver import ledger as lg
         owner = "T2:" + "e" * 32

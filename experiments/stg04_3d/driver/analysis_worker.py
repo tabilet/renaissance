@@ -513,6 +513,10 @@ class WorkerAnalysis:
                 raise NotLaunched("its work deadline passed while the spawn was prepared")
             if admit is not None:
                 admit()                        # the ledger's admission under the open key
+                # the admission writes the ledger, so its own time is read again after it, against
+                # the work cutoff and not only the deadline (Dots, Jan 2 09:58 UTC, item 1)
+                if not self.clock() < work_end:
+                    raise NotLaunched("its work deadline passed during the ledger's admission")
         try:
             p = self.owner.spawn([self.python, "-m", "experiments.stg04_3d.driver.analysis_worker", spec],
                                  cwd=self.cwd, boundary=boundary)

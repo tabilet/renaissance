@@ -1337,3 +1337,23 @@ clock moved at `spawning-written` past the work cutoff inside the deadline, and 
 absolute deadline: no Popen, a "paused" verdict, the spawning record kept, no miss, and a fresh
 runner finishing the try as paused and running the next. Each new test was checked to fail with its
 fix removed.
+
+## W2b-2 revise 3 (after Dots' Jan 2 09:58 UTC review)
+
+1. **The admission's own time checked against the work cutoff.** The spawn boundary in
+   `WorkerAnalysis.run` reads the clock again after `admit()` (which writes the ledger) and refuses
+   unless that reading is still before the work cutoff, not only the absolute deadline. After the
+   spawning record this refusal is a StopRun: the record kept, a "paused" verdict, no miss.
+2. **The closing part marked explicitly.** On the version-3 ledger the part written with the close
+   marker carries `"final": true`, and no other part may. `_try_debits` refuses a close whose marker
+   does not name a final last part, a close on the first part (a normal finish always writes a
+   pre-release part and then the closing one), and a final part with no close marker. So a marker
+   moved onto any pre-release part, the first or one added by a replay after repeated cuts, stops
+   the load before any settle. Legacy logs keep their shape (no `final` field allowed there).
+
+Tests: the second admission for the key, after the real admission, moves the clock into the reserve:
+no Popen, the spawning record kept, a "paused" verdict, no miss, and a fresh runner finishing it as
+paused; a cut at `released` with the marker set on the first part, and after two replays on the last
+pre-release part: refused with nothing settled and the archive unchanged; the untouched cut at
+`released` with a 30 s cleanup: settled once at a final part that covers the cleanup. Each new test
+fails with its fix removed.
