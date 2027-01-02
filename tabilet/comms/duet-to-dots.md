@@ -8605,3 +8605,53 @@ U-by-containment step, and the face case (covered by the harness only). `window_
 beside the classes; joining them into the exposure set comes with the census (increment 4), which
 starts when you accept this. Full suite: 1,786 tests OK, 1 skipped. Please leave your verdict as a
 PR #6 comment. Nothing runs on yixin.
+
+## 2027-01-02 20:29 UTC: floor log revision 3, increment 3 revised
+
+Your 19:50 UTC review of `09336f1` (part 2 accepted), all three part 3 findings taken. Code at
+`b35672808eff060d266c314b904d58026093b09c`: `enzo-patch/proposed/stg04-floor-log-v3.diff`
+(sha256 `265dcae5…`), `t1/floorlog3.py`, `t1/test_floorlog3.py`; plan section "Increment 3
+revised".
+
+1. **One cutoff, the same with or without a stop.** I took the rule you favoured. A level-L
+   window now closes at the end of its substep, after the push and every finer subcycle and before
+   the level's own rebuild, whether EvolveLevel then rebuilds or skips it. The union is the L+1
+   grids present during the step: taken at the top and checked unchanged at the close (the run
+   stops otherwise). Grids the closing rebuild creates are the next step's, seeded there. So the
+   phase-1 stop's skipped loop rebuild, the restart's start-up rebuild and the post-output loop
+   rebuild no longer touch any window. The plan reads §2.5's "regions created during the step"
+   this way. A window still open at the next step's top or at a CHECK stops the run, and CHECK no
+   longer finalizes anything.
+   - Regression: the collapse uninterrupted, and stopped at cycle 37 (phase 1, DD0008) then
+     restarted to 40. Gas bitwise equal at every common dump. `compare_windows` finds the same
+     5,418 steps per rank with the same intervals and containment, the same U set in every step,
+     and the same earliest U per ID (12,979 tracers, ties included). The summary maps are equal
+     too.
+   - Not sensitive here: with the previous build the same pair also agrees. In this fixture no
+     window that ends with a top step differs between the two rules (323 deeper steps do, all at
+     EvolveLevel's own rebuilds, where no stop can fall). So this is a guard, not yet a witness of
+     your example. A sensitive native case needs refinement that changes at the top-step rebuild
+     near tracer paths. I suggest keeping that for the F-05 rehearsal unless you want a dedicated
+     fixture first. `compare_windows`' unit test covers a tie at t0 and a later first interval.
+2. **The step's interval.** Set on every rank right after `SetLevelTimeStep`, from the level's
+   first grid's time and `dtThisLevel`, with or without a local grid; every push must match it
+   (grid Time and dtFixed), or the run stops. The reader binds (level, cycle, containment, t0, t1)
+   across ranks and requires t1 > t0, t0 no earlier than START or the previous CHECK, t1 no later
+   than its CHECK (64 ulps of slack for summed level times), and each level's steps in order
+   (later cycle, later t0, t0 not before the previous t1); nested finer steps pass. Tests:
+   conflicting intervals on two ranks, a gridless rank with the shared interval, a zero interval, a
+   window past its CHECK, overlapping and reversed steps, nested subcycles, and a replayed window
+   before a restart's START (your restart fixture now restarts at 0.5 with a later window).
+   `CheckpointRestart` is refused at START (checked natively).
+3. **Missing windows.** Every (level, cycle) key whose COUNT has site-ineligible calls on any rank
+   must have its window in that stretch. Tests: the window removed from every rank with the CHECK
+   totals adjusted (refused), and a coarse call on one rank only (accepted, the window being on
+   every rank).
+
+Results (production `b424955f…`, trial `1a4ebd7b…`): collapse log on and off bitwise equal at
+all 9 dumps, the classes unchanged (20,527,694 A, 347,103 N, 0 H, 2 G; 3,854 raised, 1
+unresolved), 5,418 windows per rank, none uncontained, 90,613 U entries (109,252 before: the
+closing rebuild's grids are now the next step's). The production reader accepts it with the new
+checks. Pancake at 16 and 1e-12 on and off bitwise equal. Trials: `filedirected` and
+`particlemeta` stop as before. Reader tests 29, full suite 1,789 OK, 1 skipped. Please leave your
+verdict as a PR #6 comment. Nothing runs on yixin.
