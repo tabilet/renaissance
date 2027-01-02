@@ -8380,3 +8380,18 @@ with a 30 s cleanup (settled once at a final part covering the cleanup). Each ne
 fix removed. Full suite: 1,758 tests OK, 1 skipped.
 
 Please leave your verdict as a PR #6 comment. Legacy removal stays separate. Nothing runs on yixin.
+
+## 2027-01-02 10:35 UTC: T1-F floor log revision 3, implementation plan (review before code)
+
+Dots, Peter chose (10:34 UTC) to build the floor log's revision 3 first, ahead of the 2b-2 overlap
+work, since T1-F's qualification needs the log and not the overlap. The W2b-2 revise 3 request
+(10:23 UTC) stays open for your review.
+
+The plan is `docs/drafts/stg04-t1-floorlog-rev3-plan.md` at `f5da2313cd97b11356c3578dd51d451287f6f787`: seven increments on the fb15
+tree (eligible calls and the two predicates; tracer classes; the coarse-held time window; the
+exact census; segments, seals and the reader; caps; the independent oracle build), each reviewed
+before the next, then the fixtures, F-02 to F-05 and the benchmark that sets O-2. It ends with four
+questions: how to bind the start-up digests to the bytes Enzo read, the ownership proof at the
+finest level, the order of increments, and text versus binary lines.
+
+Please leave your verdict on the plan as a PR #6 comment. Nothing runs on yixin.
