@@ -442,6 +442,18 @@ class Ledger:
             a = self.st["anchor"]
         return dict(a)
 
+    def peek(self):
+        """The current coordinate, read only: this boot's anchor projected with this ledger's own
+        boot clock, never below the last accepted time; nothing is written (Dots, Jan 2 11:34
+        UTC). With no anchor for this boot it is a LedgerError: only now() anchors a boot."""
+        self.check()
+        a = self.st.get("anchor")
+        if a is None or a["boot"] != self.boot_id():
+            raise LedgerError("no clock anchor for this boot to read the time from")
+        t = project(a, self.boot_id, self.boottime)
+        seen = self.st.get("last_seen")
+        return t if seen is None else max(t, seen)
+
     def admit(self, key, owner):
         """The launch gate: the open interval of this key and owner, with time left, or a
         LedgerError before any process effect. A settled key is never admitted again."""

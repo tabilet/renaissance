@@ -1251,7 +1251,8 @@ class Segment2Runner:
                         # another boot (or anchor) than the try's: no worker is started under it
                         self._finish_worker_try(i, c, t, "paused", "the ledger's clock anchor is not the try's", None)
                         self.pause(f"try {t['key']}'s clock anchor is not the ledger's now: no worker is started")
-                    v3 = {"ledger": t["ledger_interval"], "admit": lambda: self.named.admit(t["key"])}
+                    v3 = {"ledger": t["ledger_interval"], "admit": lambda: self.named.admit(t["key"]),
+                          "peek": self.named.peek}
                 state, why, entry = self._worker_outcome(lambda: self.analysis.run(
                     i, path, x["digest"], prev, t["key"], authenticate=lambda: self._live_seal(x),
                     started=t["t0"], run=run, **v3))

@@ -463,7 +463,7 @@ class WorkerOwner:
                             "started": t0, "deadline": d, "bind": dict(bind or {}),
                             "anchor": dict(anchor if anchor is not None else self.anchor())})
 
-    def spawn(self, argv, cwd=None, env=None, boundary=None):
+    def spawn(self, argv, cwd=None, env=None, boundary=None, work_end=None, final_clock=None):
         """Mark the record spawning, start the worker as a new session's (and group's) leader with
         the marker, and bind it. Returns the Popen object. Call it from the controller's main
         thread: the parent-death signal follows the thread that forked. Every refusal before the
@@ -514,8 +514,11 @@ class WorkerOwner:
             # spawning record and pauses, resolved by reconciliation (Dots, Jan 2 09:28 UTC, item 2)
             if boundary is not None:
                 boundary()
-            if self.clock() >= rec["deadline"]:
-                raise RuntimeError("the worker's deadline passed after its spawning record")
+            # the last reading before Popen, against the earlier of the caller's work cutoff and
+            # the absolute deadline (Dots, Jan 2 09:58 and 11:34 UTC)
+            limit = rec["deadline"] if work_end is None else min(float(work_end), rec["deadline"])
+            if (final_clock or self.clock)() >= limit:
+                raise RuntimeError("the worker's work cutoff or deadline passed after its spawning record")
             return self._launch(rec, cmd, cwd, e)
         except Exception as x:
             # from here a process may exist: never "not launched"; the record stands for its

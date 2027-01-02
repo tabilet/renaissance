@@ -262,6 +262,11 @@ class Named:
         LedgerStop before any process effect."""
         return self._ledger(self.ledger.admit, self.key(name), self.owner)
 
+    def peek(self):
+        """The ledger's current coordinate, read only (no write), for a last check after durable
+        operations (Dots, Jan 2 11:34 UTC)."""
+        return self._ledger(self.ledger.peek)
+
     def anchor(self):
         """The ledger's clock anchor for this boot ({boot, wall0, boot0}), read only."""
         return self._ledger(self.ledger.projection)

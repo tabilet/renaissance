@@ -469,7 +469,7 @@ class WorkerAnalysis:
 
     # -- one try -------------------------------------------------------------------------------
     def run(self, i, path, seal, prev, attempt, authenticate=None, started=None, run=0, ledger=None,
-            admit=None):
+            admit=None, peek=None):
         """One try. On the run's version-3 ledger (`ledger`: the try's interval, {owner, deadline,
         anchor}, begun by the runner before this), the record's deadline and anchor are the
         interval's exactly, its reserve and margin come from that interval's own allowance, and
@@ -518,8 +518,11 @@ class WorkerAnalysis:
                 if not self.clock() < work_end:
                     raise NotLaunched("its work deadline passed during the ledger's admission")
         try:
+            # the owner's last reading, after the spawning record, against the earlier of the work
+            # cutoff and the absolute deadline, read only where the run's ledger offers it (Dots,
+            # Jan 2 11:34 UTC)
             p = self.owner.spawn([self.python, "-m", "experiments.stg04_3d.driver.analysis_worker", spec],
-                                 cwd=self.cwd, boundary=boundary)
+                                 cwd=self.cwd, boundary=boundary, work_end=work_end, final_clock=peek)
         except w.SpawnRefused as e:            # typed and proved: refused before any process effect
             refused(str(e), e.__cause__)
         except chain.StopRun:                  # after the spawn: the record stands for ownership,

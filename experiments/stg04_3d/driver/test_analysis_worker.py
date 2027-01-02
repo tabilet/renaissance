@@ -2400,6 +2400,47 @@ class WorkerOnLedger(V3, Worker):
         self.accounted(again, ts[0])
         self.assertEqual(again.failures, [])
 
+    def test_the_owners_last_reading_is_checked_against_the_work_cutoff(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        n = self.popens(self.r)
+        owner, an, real, peeks, admits = self.r.analysis.owner, self.r.analysis, self.r.named.peek, [], []
+        real_admit = self.r.named.admit
+
+        def admit(name):
+            admits.append(name)
+            return real_admit(name)
+
+        def peek():                                          # only the owner's last reading
+            peeks.append(1)
+            rec = owner.record()
+            end = rec["deadline"] - an.reserve_s(rec["deadline"] - rec["started"])
+            self.t[0] += (end + rec["deadline"]) / 2 - owner.clock()   # into the reserve
+            return real()
+        self.r.named.admit, self.r.named.peek = admit, peek
+        with self.assertRaises(chain.StopRun):
+            self.r.step()
+        self.assertEqual((admits.count(KEY), peeks), (2, [1]))      # both admissions passed first
+        self.assertEqual(n, [])                                # no Popen
+        self.assertEqual(self.r.analysis.verdict(KEY)["outcome"], "paused")
+        self.assertEqual(json.load(open(os.path.join(self.root, w.RECORD)))["state"], "spawning")
+        self.assertEqual(self.r.failures, [])
+        self.t[0] += w.STARTUP_S + w.MARGIN_S + 1.0
+        again = self.restarted([["sample"]])
+        again.step()
+        ts = again.checks["0"]["tries"]
+        self.assertEqual([(x["state"], x["attempt"]) for x in ts], [("paused", "first"), ("passed", "first")])
+        self.accounted(again, ts[0])
+        self.assertEqual(again.failures, [])
+
+    def test_the_ledgers_peek_writes_nothing(self):
+        self.runner_with([["sample"], ["sample"]])
+        self.r.step()
+        before = open(self.ledger_path).read()
+        t = self.r.named.peek()
+        self.assertGreaterEqual(t, self.r.named.last_accepted())
+        self.assertEqual(open(self.ledger_path).read(), before)
+
     def _cut_at(self, r, point):
         def die(p):
             if p == point:
