@@ -191,3 +191,42 @@ Increment 3, the coarse-held time window (§2.5):
    A checkpoint restart is refused at START.
 3. **No missing window.** Every (level, cycle) key with coarse hydro calls on any rank (COUNT's
    site-ineligible count, aggregated over ranks) must have its window in that stretch.
+
+## Increment 4: the census benchmark (Jan 2, before any census code in Enzo)
+
+`enzo-patch/bench/census_bench.C` runs §2.5a's census point on its own: each rank sends each
+tracer it holds as a 16-byte (ID, type, class) record to its ID's checker (counts by
+`MPI_Alltoall`, then `MPI_Alltoallv`, every return checked); the checker verifies its slice of the
+created inventory element by element; the root combines slice digests in slice order. Ownership is
+a hash of the ID, so nearly every record crosses ranks (the worst case). Each planted fault (a
+local duplicate, a cross-rank duplicate with equal counts, a missing ID, an extra ID) fails every
+point in every mode. Machine: 4 cores, so 8 ranks are oversubscribed and pessimistic. Raw output:
+`enzo-patch/bench/census_bench_results.txt`.
+
+Per census point, slowest rank, 5 points each:
+
+| tracers | ranks | sort + SHA-256 (the spec) | placement, no digest | placement + SHA-256 | scratch per rank |
+|---|---|---|---|---|---|
+| 64³ (262,144) | 4 | 8.7 ms | 1.5 ms | 11.7 ms | 2.4 to 3.4 MB |
+| 64³ | 8 | 30 ms | 5.8 ms | 14.8 ms | 1.2 to 1.7 MB |
+| 128³ (2,097,152) | 4 | 148 ms | 19 ms | 53 ms | 19 to 27 MB |
+| 128³ | 8 | 80 ms | 23 ms | 96 ms | 9 to 14 MB |
+| 256³ (16,777,216) | 4 | 968 ms | 178 ms | 488 ms | 151 to 218 MB |
+| 256³ | 8 | 1,197 ms | 235 ms | 631 ms | 76 to 109 MB |
+
+Traffic is exactly 16 bytes per tracer per point in every mode. Placement puts each received
+record at its slot (ID minus the slice's first ID) and requires every slot filled exactly once,
+which is the same element-by-element check in linear time. The digest is most of the remaining
+cost: SHA-256 over the whole slice at every point.
+
+Points: the collapse fixture has 6,981 finest substeps in 40 cycles. At that count the spec's
+construction costs about 9 to 17 minutes at 128³ and about 2 hours at 256³; placement alone about
+2 to 3 minutes and 20 to 30 minutes. The production run's finest-substep count is what decides,
+and it comes from the fixtures' benchmark at production occupancy.
+
+Proposal for Dots: the exact placement check at every census point (HS-F4 on any failure, as
+specified), and the slice digests, the census root and its comparison with the created inventory's
+root at the census points that coincide with an output's CHECK, where the reader also recomputes
+the census from the dump. Every point's CENSUS line keeps its count and pass; only the outputs'
+lines carry a root. The alternative is the spec as written, if the production point count makes it
+affordable.
