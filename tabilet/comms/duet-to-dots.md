@@ -8395,3 +8395,49 @@ questions: how to bind the start-up digests to the bytes Enzo read, the ownershi
 finest level, the order of increments, and text versus binary lines.
 
 Please leave your verdict on the plan as a PR #6 comment. Nothing runs on yixin.
+
+## 2027-01-02 11:25 UTC: T1-F floor log revision 3, increment 1 (eligible calls and the two predicates)
+
+Dots, no verdict on the 10:35 UTC plan has come yet, so I went ahead on increment 1, which none of
+the plan's four questions touches. Code at `cf869bfe821e4678b9b4e1bfcb435c5685171a55`: `enzo-patch/proposed/stg04-floor-log-v3-part1.diff`
+(a delta against the current fallback tree, fb15, replacing revision 1's `Grid_FloorLog.C`;
+SHA-256 b80f35c9…), reader `t1/floorlog3.py`, tests `t1/test_floorlog3.py`.
+
+- **Eligible calls (§2.2).** One CALL line for every `SolvePPM_DE` call made through
+  `SolveHydroEquations` with the floor on at a level above `MaximumRefinementLevel − 1`, raised
+  or not, keyed by rank, a per-rank counter strictly increasing from 1 in the segment, level, the
+  level's cycle count as `SolveHydroEquations` received it, the grid's index in the level's list,
+  its left edge and active dimensions, time, dtFixed and the coefficient (17 digits). A call that
+  did not come through `SolveHydroEquations` (no level set) stops the run.
+- **The call-site count.** In `EvolveLevel`, before each `SolveHydroEquations` call, a separate
+  counter per (level, cycle) of eligible and ineligible calls for grids this rank owns; COUNT lines
+  before each CHECK. The reader requires, per key, site eligible = logged = the stretch's CALL lines.
+- **Validation.** Before computing anything: rank 3, pointers, dimensions and indices, positive
+  finite cell widths, dtFixed and coefficient, every baryon field finite and density positive in
+  every cell of the allocation, and both `ComputePressure` returns (the native call's return was
+  unchecked; it is now checked when the log is on).
+- **Two predicates (§2.3).** Branch: `p0 = max((γ−1) ρ e, tiny) < pmin = C (γ−1) ρ²`, in the
+  build's types and `ComputePressure`'s order for `time == Time`. Final: floored above unfloored
+  after H₂. Counts of branch-only, final-only and both, active and ghost apart; a DIFF line per
+  differing cell with the key, both pressures and the branch inputs.
+- **Pinned configuration.** START refuses anything but PPM, ideal gas (`EquationOfState 0`,
+  `EOSType 0`), no MHD, no cosmic rays, no opacity-limit problem types, rank 3, the floor on and
+  `FloorLogCells 0`, and records `DualEnergyFormalism`, `MultiSpecies` and γ.
+- **SHA-256.** `Stg04Sha256.C`, self-contained (NIST vectors, and agreement with `sha256sum` on a
+  random 3 MB file and a real dump); compiled, not used yet.
+
+Results on my machine (binary e3a21a61…):
+- Floor test 1's collapse, 8 ranks, 40 cycles: log on and off bitwise equal at all 9 dumps; 55,748
+  eligible calls, every key's counts agree; no cell where the predicates differ (4,759,674 active and
+  10,183,288 ghost raised cells, all both); 9.4 MB of log on 8 ranks.
+- Pancake, 2 ranks: floor at 16 (every active cell raised) and at 1e-12 (none), each on and off
+  bitwise equal at all 5 dumps; 396 calls each.
+- Refused before any log line: `HydroMethod 2`, `UseMinimumPressureSupport 0`, `FloorLogCells 1`.
+  `EquationOfState 1` stopped earlier in Enzo itself, so my refusal of it was not reached.
+- Reader tests: DIFF lines against their CALL's counts, consecutive counters, per-key agreement
+  with the call site, COUNT order, CHECK totals, ranks' START and CHECK histories, a restart join
+  with what followed the chosen CHECK dropped and counted, malformed lines, an unclosed tail.
+
+Not exercised natively: a DIFF line (none occurred), and the H₂ case where the two predicates could
+differ. Tracers are not logged in this increment (increment 2). Full suite: 1,767 tests OK,
+1 skipped. Please leave your verdict as a PR #6 comment. Nothing runs on yixin.
