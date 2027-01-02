@@ -98,8 +98,10 @@ def _inside(ijk, first, act):
 
 
 def _tol(t):
-    """The slack for comparing a level's time with the top grid's: the level's times are sums of
-    its own steps, so they can differ from the top grid's by a few units in the last place."""
+    """The slack for comparing a level's time with the top grid's: 64 times the binary64 epsilon
+    times max(1, |t|) (96 local ulps at t = 1.5), because a level's times are sums of its own steps
+    and can differ from the top grid's in the last places. It is used only for the windows'
+    interval consistency, never for a scientific comparison or tie."""
     return 64 * 2.220446049250313e-16 * max(1.0, abs(t))
 
 

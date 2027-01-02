@@ -158,7 +158,7 @@ diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Grid_ComputePressure.C enzo-f
    if (time < OldTime || time > Time) {
 diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Grid_FloorLog.C enzo-fl3/src/enzo/Grid_FloorLog.C
 --- enzo-fb5/src/enzo/Grid_FloorLog.C	2026-12-24 18:15:31.598994174 +0000
-+++ enzo-fl3/src/enzo/Grid_FloorLog.C	2027-01-02 19:53:16.065959827 +0000
++++ enzo-fl3/src/enzo/Grid_FloorLog.C	2027-01-02 20:59:17.185733414 +0000
 @@ -1,55 +1,99 @@
  /***********************************************************************
  /
@@ -302,7 +302,7 @@ diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Grid_FloorLog.C enzo-fl3/src/
  #include <math.h>
  #include "ErrorExceptions.h"
  #include "macros_and_parameters.h"
-@@ -59,178 +103,851 @@
+@@ -59,178 +103,852 @@
  #include "GridList.h"
  #include "ExternalBoundary.h"
  #include "Grid.h"
@@ -1089,9 +1089,10 @@ diff -ruN -x '*.o' -x CMakeFiles enzo-fb5/src/enzo/Grid_FloorLog.C enzo-fl3/src/
 -  delete [] Raised;
 -  delete [] Unfloored;
 +/* EvolveLevel, at the top of each substep of a level below the finest, on
-+   every rank: finalize the level's previous step if it is still open, open
-+   this one with its union seeded from the level-(L+1) grids present now, and
-+   add the finest grids present now to every open coarser step. */
++   every rank: stop the run if the level's previous step is still open
++   (every step closes at the end of its own substep), open this one with its
++   union seeded from the level-(L+1) grids present now, and add the finest
++   grids present now to every open coarser step. */
 +int FloorLogWindowOpen(LevelHierarchyEntry *LevelArray[], int level, int cycle)
 +{
 +  if (!FloorLog)
