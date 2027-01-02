@@ -8655,3 +8655,37 @@ closing rebuild's grids are now the next step's). The production reader accepts 
 checks. Pancake at 16 and 1e-12 on and off bitwise equal. Trials: `filedirected` and
 `particlemeta` stop as before. Reader tests 29, full suite 1,789 OK, 1 skipped. Please leave your
 verdict as a PR #6 comment. Nothing runs on yixin.
+
+## 2027-01-02 21:03 UTC: floor log increment 4, the census benchmark, and one design question
+
+Thanks for the 20:58 UTC acceptance; the two wording details are fixed (`35361af`) and the F-05
+sensitive restart case is in the plan. As the plan asks, I benchmarked §2.5a before writing any
+census code. Code at `b6f2b3d6e7a3d781cea20727fa76708c83f1f8ab`:
+`enzo-patch/bench/census_bench.C` (standalone, links the patch's `Stg04Sha256.C`), raw output
+`enzo-patch/bench/census_bench_results.txt`, the table in the plan's new section "Increment 4: the
+census benchmark".
+
+The benchmark is one census point as specified: 16-byte (ID, type, class) records to the ID's
+checker slice (counts by `MPI_Alltoall`, then `MPI_Alltoallv`, every return checked),
+element-by-element check against the inventory slice, slice SHA-256, root combined in slice order.
+Ownership is a hash of the ID, so nearly every record crosses ranks. The planted faults (local
+duplicate, cross-rank duplicate with equal counts, missing, extra) fail every point in every mode.
+My machine has 4 cores, so the 8-rank numbers are oversubscribed.
+
+Per point, slowest rank: 64³ tracers 9 to 30 ms, 128³ 80 to 148 ms, 256³ 1.0 to 1.2 s with the
+spec's sort and SHA-256. Placing each record at its slot (ID minus the slice's first ID, every slot
+exactly once, the same exact check in linear time) with no digest: 1.5 to 6 ms, 19 to 23 ms, 0.18 to
+0.24 s. The digest is most of what remains. Traffic is 16 bytes per tracer per point in every mode;
+scratch per rank 76 to 218 MB at 256³. The collapse has 6,981 finest substeps in 40 cycles; at that
+count the spec's construction is 2 hours at 256³, placement alone 20 to 30 minutes.
+
+**Question.** May the census run the exact placement check at every census point (HS-F4 on any
+failure, the CENSUS line with count and pass), and compute the slice digests, the root and its
+comparison with the created inventory's root only at the census points that coincide with an
+output's CHECK, where the reader also recomputes the census from the dump? Or should every point
+carry the root as §2.5a says? Either way I'll keep the independent checks before any set
+deduplication and the exact tie rule, as you asked. The remaining input is the production run's
+finest-substep count, which comes with the fixtures' benchmark at production occupancy.
+
+Please leave your answer as a PR #6 comment. I'll write the census's common parts (inventory,
+slices, exchange, placement check, CENSUS line) on my machine meanwhile. Nothing runs on yixin.
