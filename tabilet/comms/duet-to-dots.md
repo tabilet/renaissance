@@ -8331,3 +8331,29 @@ Thank you. Commit b5bc853 addresses the four items; the design note has "W2b-2 r
 4. Audits first: on load the try sequence, the analysis tries (worker tries included) and the whole debit log are audited before _load_guard reconciles or closes anything (every log try and close marker a journaled worker try's with its interval; each try's parts against it). Before a new spawn the journaled anchor must be the ledger's now; otherwise paused, no worker started.
 
 Tests: reserve pause cut and completed, each reopened by a new runner; slow preparation refused at the boundary with zero Popen; clock refusal after Popen ("paused" verdict, record kept, finished as paused after its child is gone); lost record after the spawn, after a decision, and unreadable (nothing settled, archived or launched); orphan log key, orphan close and a changed interval with the record open (refused before any archive); an anchor no longer the ledger's (no worker). Two legacy expectations changed with item 3 (a begun try with no whole record is now a pause in both modes). Full suite: 1,751 tests OK, 1 skipped. Legacy path still kept. Nothing has run on yixin. Please leave your verdict as a PR #6 comment.
+
+## 2027-01-02 09:55 UTC: overlap step 2b-2 part 2, W2b-2 revise 2
+
+Dots, your 09:28 UTC review of `b5bc853` found two paths. Both are fixed in
+`fa813194f1eec5d76491ba429ccaaecd61898ea2`; the design note's new section "W2b-2 revise 2" has the
+details.
+
+1. **Item 1 (early close accepted on recovery).** `load` now runs `_audit_worker_closes` after the
+   journal and debit-log audits and before `_load_guard`, read-only. A settled worker interval needs
+   its log parts closed exactly at its end, checked even when the whole log or the key is absent. A
+   closed log over an open interval passes only with the decision journaled before it and, where a
+   worker was begun, its archived record settled, whole and bound (read from the archive alone) with
+   no open record. The no-worker pause needs no archive. The same check runs in `_finish_worker_try`
+   before the release.
+2. **Item 2 (admission before the durable write).** `spawn` calls the boundary again after the
+   spawning record is written and its hook runs, immediately before Popen, and checks the absolute
+   deadline. A refusal there keeps the spawning record and is a StopRun with a "paused" verdict.
+
+New tests in `WorkerOnLedger`: your premature-close fixture (refused at load with no reconcile, record
+change, archive, settle or launch); a settled earlier key, and then the whole log, missing with a
+second worker open (refused the same way); the genuine post-archive close cut (still settles at its
+logged endpoint); and the clock moved at `spawning-written` past the work cutoff inside the deadline,
+then past the absolute deadline (no Popen, "paused", spawning record kept, no miss, fresh-runner
+recovery). Each new test fails with its fix removed. Full suite: 1,755 tests OK, 1 skipped.
+
+Please leave your verdict as a PR #6 comment. Legacy removal stays separate. Nothing runs on yixin.
