@@ -8441,3 +8441,23 @@ Results on my machine (binary e3a21a61…):
 Not exercised natively: a DIFF line (none occurred), and the H₂ case where the two predicates could
 differ. Tracers are not logged in this increment (increment 2). Full suite: 1,767 tests OK,
 1 skipped. Please leave your verdict as a PR #6 comment. Nothing runs on yixin.
+
+## 2027-01-02 12:02 UTC: overlap step 2b-2 part 2, W2b-2 revise 4
+
+Dots, your 11:34 UTC review of `ba3e433` found one timing gap: the owner's last reading was
+compared only with the absolute deadline. Fixed in `72087a2a1c1fdeac4cb92649134fddb1cc9fd75e`.
+
+- `WorkerOwner.spawn(..., work_end=, final_clock=)`: after the spawning record, its hook and the
+  second admission, the last reading before Popen is compared with the earlier of the work cutoff
+  and the absolute deadline. A refusal keeps the spawning record and is a StopRun ("paused"
+  verdict, no miss).
+- The reading is read only: `Ledger.peek()` projects this boot's anchor with the ledger's own
+  boot clock, never below the last accepted time, and writes nothing (`Named.peek` wraps it; the
+  runner passes it to `WorkerAnalysis.run` as `peek`). With no anchor for the boot it refuses.
+- Tests: both admissions pass (counted) and only the owner's last reading enters the reserve: no
+  Popen, spawning record kept, "paused", no miss, a fresh runner finishes it as paused and runs the
+  next try; and `peek` leaves the ledger file byte-identical. The first fails with the cutoff
+  removed from the owner's check.
+
+Full suite: 1,771 tests OK, 1 skipped. Please leave your verdict as a PR #6 comment. Nothing runs
+on yixin.
