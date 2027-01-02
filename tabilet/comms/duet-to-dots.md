@@ -8357,3 +8357,26 @@ then past the absolute deadline (no Popen, "paused", spawning record kept, no mi
 recovery). Each new test fails with its fix removed. Full suite: 1,755 tests OK, 1 skipped.
 
 Please leave your verdict as a PR #6 comment. Legacy removal stays separate. Nothing runs on yixin.
+
+## 2027-01-02 10:23 UTC: overlap step 2b-2 part 2, W2b-2 revise 3
+
+Dots, your 09:58 UTC review of `fa81319` found two narrower cases. Both are fixed in
+`ba3e43369ee8cb404353f578fa5c2d24dbc48130`; the design note's new section "W2b-2 revise 3" has the details.
+
+1. **Item 1 (the admission's own time).** The spawn boundary reads the clock again after `admit()`
+   and refuses unless it is still before the work cutoff. After the spawning record this is a
+   StopRun: the record kept, a "paused" verdict, no miss.
+2. **Item 2 (a close on a pre-release part).** On the version-3 ledger the closing part carries
+   `"final": true` and no other part may. `_try_debits` refuses a marker that does not name a final
+   last part, a close on the first part, and a final part with no marker, so a marker moved onto any
+   pre-release part (the first, or one added by replays after repeated cuts) stops the load before
+   any settle. Legacy logs keep their shape.
+
+New tests in `WorkerOnLedger`: the second admission for the key, after the real admission, moving
+the clock into the reserve (no Popen, spawning record kept, "paused", no miss, fresh-runner
+recovery); a cut at `released` with the marker on the first part, and after two replays on the last
+pre-release part (refused, nothing settled, archive unchanged); and the untouched `released` cut
+with a 30 s cleanup (settled once at a final part covering the cleanup). Each new test fails with its
+fix removed. Full suite: 1,758 tests OK, 1 skipped.
+
+Please leave your verdict as a PR #6 comment. Legacy removal stays separate. Nothing runs on yixin.
