@@ -159,17 +159,27 @@ build `7d3382ce`, every one on that temporary grid). The adapter
 refuses dumps with `OutputParticleTypeGrouping`, `StarParticleCreation` or
 `ConductionDynamicRebuildHierarchy` other than 0, any `AppendActiveParticleType`, or any
 `RebuildHierarchyCycleSkip` (`enzo_chunk.order_problems`).
-- `stg04-floor-log-v3-part1.diff` (revision 3 of the floor log, increment 1 of
+- `stg04-floor-log-v3.diff` (revision 3 of the floor log, increments 1 and 2 of
   `docs/drafts/stg04-t1-floorlog-rev3-plan.md`; a delta against the current fallback tree, fb15,
   replacing revision 1's `Grid_FloorLog.C`; to be folded into one `stg04-floor-log.diff` in the
-  series once all increments are accepted): one CALL line for every eligible call (the floor on,
-  at a level above `MaximumRefinementLevel − 1`, through `SolveHydroEquations`), raised cells or
+  series once all increments are accepted): a CALL line for every eligible call, raised cells or
   none, keyed by rank, a per-rank counter, level, the level's cycle count, the grid's index, left
-  edge and active dimensions, time, dtFixed and the floor coefficient; the branch predicate
-  (the native ideal-gas test before H₂, in the build's types and order) and the final one
-  (floored above unfloored after H₂), counted active and ghost apart, with a DIFF line for every
-  cell where they differ; a count at the `SolveHydroEquations` call site in `EvolveLevel`, per
-  (level, cycle), eligible and not, written as COUNT lines before each CHECK; input validation
-  over every cell, ghosts included; both `ComputePressure` returns checked; START refuses any
-  but the pinned configuration. Adds `Stg04Sha256.C` (FIPS 180-4, no library; NIST vectors and
-  `sha256sum` agree), not yet used. Reader: `t1/floorlog3.py`.
+  edge, active dimensions, allocation and first active index, time, dtFixed and the floor
+  coefficient; the branch and final predicates, counted active and ghost apart, with a DIFF line
+  per cell where they differ; a count at the `SolveHydroEquations` call site per (level, cycle);
+  a preflight in `SolveHydroEquations` before `SetMinimumSupport` and any pressure evaluation
+  (rank, dimensions, indices, size, cell widths, dtFixed, field indices, every baryon field
+  finite and density positive in the whole allocation), the coefficient checked before the
+  pressure and the native `ComputePressure` return after it (both only with the log on); with the
+  log on, a hydro call with no context stops the run; the level's grid list checked equal on every
+  rank at the top of each substep of an eligible level (GRIDS lines); each tracer classed by the
+  ownership rule in `Stg04FloorLogOwner.h` (inside the domain, an active index, exactly one grid
+  of the level holding the position in its half-open edges, the holder): active hit, active
+  nonhit, ghost hit, ghost-held, with each tracer's earliest time per class written before each
+  CHECK; a stray or non-finite position stops the run; `FloorLogDetail = 1` (tests and the
+  oracle only) writes every tracer of every call as a TR line. START refuses any but the pinned
+  configuration and records DualEnergyFormalism, MultiSpecies, Gamma, tiny_number and
+  FloorLogDetail. `Stg04Sha256.C` (FIPS 180-4, no library) hashes the grid lists. With
+  `-DSTG04_TRIAL_HOOKS`, `STG04_TRIAL_FLOORLOG` plants a bad ghost density, a non-finite value in
+  the last baryon field, a bad active index or an unset call context. Reader: `t1/floorlog3.py`;
+  the ownership rule's standalone harness: `enzo-patch/tests/test_owner.C`.

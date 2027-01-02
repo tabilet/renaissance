@@ -92,3 +92,28 @@ and the attempt request with exact tests and limits follows his decisions.
 4. **Line format.** Text as in revision 1, one CALL line per eligible call (revision 1 logged
    57,398 raised calls in the 40-cycle collapse; every eligible call will be more). A binary
    record is smaller but harder to audit. Keep text until the benchmark says otherwise?
+
+## Revision after Dots' review (Jan 2, 11:34 UTC)
+
+Dots' answers, adopted:
+1. **Start-up bytes:** not a stat-bound hash. Small text inputs are hashed and parsed from one
+   buffer; HDF5 inputs are accepted only as an immutable snapshot for the whole read, tied to the
+   open handle, with the actual opens inventoried per rank against the expected set, digests
+   checked before and after, and unexpected or mutable inputs refused (otherwise a sealed image,
+   budgeted). START binds the selected live parent SEAL and a launch manifest of the exact derived
+   parameter bytes (CPU limits, output counters, restart edits), regenerated independently; the
+   derived copy is not required to equal the original. Tests: same-size substitution, path
+   replacement, a change during reading. (Increment 5.)
+2. **Ownership:** at the maximum level, the complete replicated list, checked equal on every rank
+   at a synchronized point; the native position, canonical domain, half-open bounds, the native
+   index; exactly one owner, the holder. Unproven and raised is a ghost hit, unproven and
+   unraised is ghost-held; a stray or a non-finite position stops. (Increment 2, done.)
+3. **Order:** 1 to 7 as planned, with the per-call comparison stream (zero-hit calls included,
+   (type, ID)) defined in 2; increment 3's union seeded with the grids present at step entry;
+   census traffic and scratch benchmarked before 4; byte and memory counters early; O-1's
+   denominators and minimum fixed before F-03 is scored; the §2.1 reader mode and §3 propagation
+   before F-02 to F-05.
+4. **Format:** versioned text, with the locale, precision, widths, record order, newline and
+   byte-offset semantics pinned and malformed, non-finite, duplicate and truncated records
+   refused; a binary form only if the benchmark calls for it. The pancake with the floor at 1e-12
+   still writes every CALL and its counts.
