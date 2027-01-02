@@ -469,7 +469,8 @@ class WorkerOwner:
         thread: the parent-death signal follows the thread that forked. Every refusal before the
         spawning record is written is a SpawnRefused (no process was asked for); `boundary()`, the
         caller's last check (its deadline and the ledger's admission), runs after all preparation,
-        immediately before that record and Popen (W2b-2; Dots, Dec 31 00:28 UTC, item 2)."""
+        before that record, and again after it, immediately before Popen (W2b-2; Dots, Dec 31 00:28
+        UTC, item 2, and Jan 2 09:28 UTC, item 2): a refusal the second time is a StopRun."""
         try:
             rec = self.record()
         except (OSError, ValueError) as e:
@@ -508,6 +509,13 @@ class WorkerOwner:
         rec = self._write(dict(rec, state="spawning", spawning_at=self.clock()))
         self.hook("spawning-written")
         try:
+            # the final admission after the durable write, immediately before Popen: the exact key
+            # and the work time left, again, and the absolute deadline; a refusal here keeps the
+            # spawning record and pauses, resolved by reconciliation (Dots, Jan 2 09:28 UTC, item 2)
+            if boundary is not None:
+                boundary()
+            if self.clock() >= rec["deadline"]:
+                raise RuntimeError("the worker's deadline passed after its spawning record")
             return self._launch(rec, cmd, cwd, e)
         except Exception as x:
             # from here a process may exist: never "not launched"; the record stands for its

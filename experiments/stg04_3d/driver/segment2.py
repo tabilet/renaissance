@@ -279,6 +279,7 @@ class Segment2Runner:
             self.tries.audit()
             self._audit_named_checks(state.get("checks"))
             self._audit_debit_log(state.get("checks"))
+            self._audit_worker_closes(state)
         self._load_guard(state)                       # before any shared record is touched or debited
         bad = self._schedule_problems()
         done, resume = state["done"], state["resume"]
@@ -502,6 +503,60 @@ class Segment2Runner:
         for k, t in ts.items():
             if k in log["tries"]:
                 self._try_debits(t, log)
+
+    def _audit_worker_closes(self, state):
+        """Read-only, before the load guard and any recovery effect (Dots, Jan 2 09:28 UTC, item
+        1): each journaled worker try's close against its interval and its ownership as found.
+        A settled interval needs its log's parts closed exactly at its end, with the whole log or
+        the key absent refused too; a closed log over an open interval (the one transient) needs
+        its decision journaled before and, where a worker was begun, its archived record settled
+        and bound, with no open record."""
+        checks = state.get("checks") if isinstance(state.get("checks"), dict) else {}
+        ts = {t["key"]: t for c in checks.values() for t in (c or {}).get("tries", [])
+              if isinstance(t, dict) and t.get("worker") and isinstance(t.get("key"), str)}
+        if not ts:
+            return
+        _, log = self._debit_log()
+        for k, t in ts.items():
+            iv = self.named.interval(k)
+            if iv is None:
+                continue
+            ds = log["tries"].get(k) or []
+            if iv["end"] is not None:
+                if not (ds and log["closed"].get(k) == ds[-1]["key"] and ds[-1]["until"] == iv["end"]):
+                    self.pause(f"worker try {k}'s interval is settled and the debit log does not hold "
+                               "its close at that endpoint")
+            elif k in log["closed"]:
+                bad = self._closed_open_problems(t, state)
+                if bad:
+                    self.pause(f"worker try {k}'s log is closed over its open interval: " + "; ".join(bad))
+
+    def _closed_open_problems(self, t, state):
+        """Why a worker try's closed log over its still-open interval is not the legitimate
+        transient (the endpoint written after the worker was proved gone and archived, before the
+        settle), read-only: [] when it is."""
+        key, bad = t["key"], []
+        if not (t.get("state") == "started" and isinstance(t.get("pending"), dict)):
+            bad.append("no decision was journaled before its close")
+        if self.analysis is None:
+            return bad + ["this runner has no analysis worker to prove its worker gone"]
+        if self.analysis.begun(key):                   # a no-worker pause needs no archive
+            from experiments.stg04_3d.driver import worker as wk
+            if os.path.exists(os.path.join(self.root, wk.RECORD)):
+                bad.append("a worker record is still open")
+            rec = self.analysis.archived_of(key)
+            if rec is None:
+                bad.append("its worker has no settled archived record")
+            else:
+                done = state.get("done") if isinstance(state.get("done"), list) else []
+                processed = state.get("processed") if isinstance(state.get("processed"), list) else []
+                checks = state.get("checks") if isinstance(state.get("checks"), dict) else {}
+                found = self._try_of(checks, done, processed)(key)
+                if found is None or self.analysis.binding_problems(
+                        rec, found["save"], found["path"], found["seal"], found["prev"], t.get("t0"),
+                        t.get("run", 0), t.get("ledger_interval")):
+                    bad.append("its archived record is not bound to its journaled try")
+        return bad
 
     def _check_worker_try(self, key, t, q, st, phase):
         """A worker try's own journal fields on the version-3 ledger (W2b-2): its interval's owner
@@ -945,6 +1000,12 @@ class Segment2Runner:
         p = t["pending"]
         if p["state"] in ("failed", "interrupted", "predecessor changed"):
             self.processor.set_aside(i, t["key"])      # records with no on-time receipt, or no predecessor
+        if self.named is not None and t["key"] in self._debit_log()[1]["closed"] \
+                and (self.named.interval(t["key"]) or {}).get("end", 0) is None:
+            bad = self._closed_open_problems(t, {"checks": self.checks, "done": self.done,
+                                                 "processed": self.processed})
+            if bad:                                    # before anything is released or archived
+                self.pause(f"try {t['key']}'s log is closed over its open interval: " + "; ".join(bad))
         self._charge_worker_try(t)
         self._hook("debited")
         self.analysis.release(t["key"])                # owners proved gone, settled and archived

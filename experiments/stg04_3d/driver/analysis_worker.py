@@ -315,6 +315,17 @@ class WorkerAnalysis:
         return rec if (not w.record_problems(rec) and rec.get("key") == key
                        and rec.get("state") == "settled") else None
 
+    def archived_of(self, key):
+        """The try's archived record alone, settled and whole, or None; read-only (W2b-2 revise 2)."""
+        p = os.path.join(self.owner.root, "workers", str(key) + ".json")
+        try:
+            with open(p) as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            return None
+        return rec if (isinstance(rec, dict) and not w.record_problems(rec) and rec.get("key") == key
+                       and rec.get("state") == "settled") else None
+
     def begun(self, key):
         """Whether anything of a worker was ever made for the try: its record, open or archived
         (whole or not), its spec, its verdict, receipt, seal or revocation. Only with none of them

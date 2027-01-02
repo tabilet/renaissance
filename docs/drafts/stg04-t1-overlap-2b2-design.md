@@ -1310,3 +1310,30 @@ record kept, then finished as paused once its child is gone); a lost record afte
 decision and unreadable (nothing settled, archived or launched); an orphan log key, an orphan close
 and a changed interval with the record open (refused before any archive); an anchor that is no
 longer the ledger's (no worker started).
+
+## W2b-2 revise 2 (after Dots' Jan 2 09:28 UTC review)
+
+1. **The close validated against the ownership as found, read-only, before any recovery effect.**
+   `load` now runs `_audit_worker_closes(state)` after the journal and debit-log audits and before
+   `_load_guard` (so before any reconcile, archive, publication or settle). For every journaled
+   worker try with an interval: a settled interval needs the log's parts, closed by its marker,
+   ending exactly at that endpoint, and this is checked even when the whole log or that try's key is
+   absent; a closed log over an open interval is accepted only as the one transient, by
+   `_closed_open_problems`: the decision journaled before it (the try still started, with its
+   pending decision) and, where anything of a worker was begun, its archived record settled, whole
+   and bound to the journaled try (`AnalysisWorker.archived_of`, the archive alone) with no open
+   record. A no-worker pause (nothing begun) needs no archive. The same read-only check runs in
+   `_finish_worker_try` before the release, so a live process never archives over a premature close.
+2. **The final admission after the durable write.** `WorkerOwner.spawn` calls `boundary()` a second
+   time after the spawning record is written and synced and its hook has run, immediately before
+   Popen, and checks the absolute deadline there too. A refusal then keeps the spawning record, is a
+   StopRun (a "paused" verdict, no miss), and is resolved by reconciliation on recovery.
+
+Tests: the premature close (decision pending, first part logged, record open, the close marker set
+to that part) refused at load with no reconcile, record change, archive, settle or launch; a settled
+earlier worker interval whose key, or whole log, is missing while a second worker is open, refused
+the same way; the genuine post-archive close cut still settling at its logged endpoint; and the
+clock moved at `spawning-written` past the work cutoff inside the deadline, and separately past the
+absolute deadline: no Popen, a "paused" verdict, the spawning record kept, no miss, and a fresh
+runner finishing the try as paused and running the next. Each new test was checked to fail with its
+fix removed.

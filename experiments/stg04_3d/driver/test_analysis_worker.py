@@ -2252,6 +2252,123 @@ class WorkerOnLedger(V3, Worker):
         self.assertFalse(self.r.analysis.begun(KEY))
         self.accounted(self.r, t)
 
+    def _cut_at_debited(self, steps=1):
+        """A runner cut with a worker's record open, its decision pending and a first part logged."""
+        self.runner_with([["sample"], ["sample"], ["sample"], ["sample"]])
+        for _ in range(steps):
+            self.r.step()
+
+        def die(point):
+            if point == "debited":
+                raise s2.SimulatedCrash("died with the record open, after a part")
+        self.r.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        return [x for c in self.r.checks.values() for x in c["tries"] if x["state"] == "started"][0]
+
+    def _refused_on_reload(self, key):
+        """A fresh runner refuses the journal at load; the open record, its archive, the ledger and
+        what was published are all as the cut left them."""
+        rp = os.path.join(self.root, w.RECORD)
+        before = open(rp).read()
+        n, led = self.launches(), open(self.ledger_path).read()
+        again = self.proc_runner(FakeEnzo([["sample"]]), self.processor())
+        self.analysis(again)
+        touched, real = [], again.analysis.owner.reconcile
+        again.analysis.owner.reconcile = lambda *a, **k: touched.append(1) or real(*a, **k)
+        with self.assertRaises(chain.StopRun):
+            again.load(self.read())
+        self.assertEqual(touched, [])                                # refused before any recovery
+        self.assertEqual(open(rp).read(), before)                  # the record unchanged
+        self.assertIsNone(self.archived(key))                        # nothing archived
+        self.assertIsNone(self.led3.interval("a2/" + key)["end"])     # nothing settled
+        self.assertEqual(open(self.ledger_path).read(), led)
+        self.assertEqual(self.launches(), n)                         # nothing launched
+
+    def test_a_premature_close_over_a_live_worker_stops_before_any_effect(self):
+        t = self._cut_at_debited()
+        self.assertIn("pending", t)
+        lp = os.path.join(self.root, "try-debits.json")
+        log = json.load(open(lp))
+        log["closed"][KEY] = log["tries"][KEY][-1]["key"]            # contiguous, inside the interval
+        with open(lp, "w") as f:
+            json.dump(log, f)
+        self._refused_on_reload(KEY)
+
+    def test_a_settled_worker_interval_needs_its_close_in_the_log(self):
+        for case in ("key absent", "log absent"):
+            with self.subTest(case):
+                self.tearDown()
+                self.setUp()
+                t = self._cut_at_debited(steps=2)                    # the second worker open
+                self.assertNotEqual(t["key"], KEY)
+                self.assertIsNotNone(self.led3.interval("a2/" + KEY)["end"])
+                lp = os.path.join(self.root, "try-debits.json")
+                if case == "log absent":
+                    os.remove(lp)
+                else:
+                    log = json.load(open(lp))
+                    log["tries"].pop(KEY)
+                    log["closed"].pop(KEY)
+                    with open(lp, "w") as f:
+                        json.dump(log, f)
+                self._refused_on_reload(t["key"])
+
+    def test_the_genuine_transient_after_the_archive_still_settles(self):
+        self.runner_with([["sample"], ["sample"], ["sample"]])
+        self.r.step()
+        intents = []
+
+        def die(point):
+            if point == "intent-written":
+                intents.append(1)
+                if len(intents) == 2:
+                    raise s2.SimulatedCrash("died after the closing part, before the settle")
+        self.r.hook = die
+        with self.assertRaises(s2.SimulatedCrash):
+            self.r.step()
+        self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+        self.assertEqual(self.archived(KEY)["state"], "settled")
+        self.assertIsNone(self.led3.interval("a2/" + KEY)["end"])
+        until = self.r.worker_debits(KEY)[-1]["until"]
+        again = self.restarted([["sample"]])
+        again.step()
+        self.assertEqual(self.led3.interval("a2/" + KEY)["end"], until)
+
+    def test_the_final_admission_after_the_spawning_record_refuses_with_no_process(self):
+        for past in ("work cutoff", "absolute deadline"):
+            with self.subTest(past):
+                self.tearDown()
+                self.setUp()
+                self.runner_with([["sample"], ["sample"]])
+                self.r.step()
+                n = self.popens(self.r)
+                owner, an = self.r.analysis.owner, self.r.analysis
+
+                def hook(point):
+                    if point == "spawning-written":
+                        rec = owner.record()
+                        end = rec["deadline"] - an.reserve_s(rec["deadline"] - rec["started"])
+                        to = (end + rec["deadline"]) / 2 if past == "work cutoff" else rec["deadline"] + 1.0
+                        self.assertLess(end + 0.0, to)
+                        self.t[0] += to - owner.clock()
+                owner.hook = hook
+                with self.assertRaises(chain.StopRun):
+                    self.r.step()
+                self.assertEqual(n, [])                            # no Popen
+                self.assertEqual(self.r.analysis.verdict(KEY)["outcome"], "paused")
+                rec = json.load(open(os.path.join(self.root, w.RECORD)))
+                self.assertEqual(rec["state"], "spawning")         # kept for reconciliation
+                self.assertEqual(self.r.failures, [])              # no miss
+                self.t[0] += w.STARTUP_S + w.MARGIN_S + 1.0
+                again = self.restarted([["sample"]])
+                again.step()
+                ts = again.checks["0"]["tries"]
+                self.assertEqual([(x["state"], x["attempt"]) for x in ts], [("paused", "first"), ("passed", "first")])
+                self.accounted(again, ts[0])
+                self.assertEqual(again.failures, [])
+                self.assertFalse(os.path.exists(os.path.join(self.root, w.RECORD)))
+
     def test_the_worker_and_a_chunk_overlapping_are_counted_once(self):
         from experiments.stg04_3d.driver import ledger as lg
         owner = "T2:" + "e" * 32
